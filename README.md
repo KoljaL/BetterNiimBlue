@@ -26,6 +26,8 @@ Dann <http://localhost:8080> in **Chrome oder Edge** öffnen. `file://` funktion
 
 Vorlagen (`.json`), Datensätze (`.json`, `.csv`, `.tsv`) lassen sich auch per Drag-and-Drop ins Fenster laden. Vorlage, Datensätze, Kalibrierung sowie Einstellungen und das zuletzt gekoppelte Bluetooth-Gerät liegen im LocalStorage des Browsers. Wichtige Vorlagen zusätzlich exportieren.
 
+Das vollständige JSON-Format mit Beispielen und Pflichtfeldern steht in [JSON-Import.md](./JSON-Import.md).
+
 ## Drucken
 
 1. Reiter **Drucker** öffnen und per Bluetooth oder USB verbinden.

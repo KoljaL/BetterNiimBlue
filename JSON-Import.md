@@ -1,0 +1,288 @@
+# JSON-Import: Vorlagen und Datensätze
+
+Diese Referenz beschreibt das aktuell implementierte Format, damit Menschen und
+LLMs importierbare Dateien erstellen können. Es gibt **zwei getrennte Formate**:
+
+| Datei | Wurzel | Zweck | Import |
+| --- | --- | --- | --- |
+| Vorlage | Objekt `{ ... }` | Etikettengröße, Druckeinstellungen und Elemente | Oben **Import**, oder `.json` per Drag-and-Drop |
+| Datensätze | Array `[ ... ]` | Werte für die Platzhalter einer Vorlage | **Serie & Kontaktbogen** → **Daten importieren**, Einfügefeld oder Drag-and-Drop |
+
+Beim Drag-and-Drop wird eine `.json`-Datei, deren Inhalt mit `[` beginnt, als
+Datensatzdatei behandelt; andere `.json`-Dateien als Vorlage. Der Importknopf
+oben erwartet immer eine Vorlage. Ein Datensatz-Array gehört nicht in eine
+Vorlagendatei und ein Vorlagenobjekt nicht in die Datensatzliste.
+
+Dateien als UTF-8 und gültiges JSON speichern: doppelte Anführungszeichen,
+keine Kommentare, keine abschließenden Kommas, Zahlen ohne Anführungszeichen
+und Dezimalpunkt statt Dezimalkomma. Ein UTF-8-BOM am Dateianfang ist erlaubt.
+
+## Vorlagenformat
+
+### Vollständiges Beispiel
+
+Als `vorlage.json` speichern. Es zeigt alle unterstützten Elementtypen und
+passt zu den Beispieldatensätzen weiter unten:
+
+```json
+{
+  "version": 1,
+  "label": {
+    "widthMm": 50,
+    "heightMm": 30,
+    "cornerRadiusMm": 2,
+    "dpi": 203,
+    "marginsMm": { "top": 1, "right": 1, "bottom": 1, "left": 1 }
+  },
+  "print": { "density": 3, "threshold": 128 },
+  "elements": [
+    {
+      "id": "rahmen",
+      "type": "rect",
+      "x": 1, "y": 1, "w": 48, "h": 28,
+      "cornerRadiusMm": 1.5,
+      "strokeWidthMm": 0.35,
+      "strokeAlign": "inside",
+      "fill": "none",
+      "locked": true
+    },
+    {
+      "id": "titel",
+      "type": "text",
+      "groupId": "inhalt",
+      "x": 3, "y": 3, "w": 44, "h": 8,
+      "value": "{{titel}}",
+      "fontSizePt": 11,
+      "fontFamily": "Arial, Helvetica, sans-serif",
+      "fontWeight": "bold",
+      "align": "left",
+      "verticalAlign": "middle",
+      "lineHeight": 1.2,
+      "overflow": "shrink"
+    },
+    {
+      "id": "trennlinie",
+      "type": "line",
+      "x1": 3, "y1": 12, "x2": 47, "y2": 12,
+      "strokeWidthMm": 0.25
+    },
+    {
+      "id": "barcode",
+      "type": "barcode",
+      "groupId": "inhalt",
+      "x": 3, "y": 15, "w": 28, "h": 11,
+      "value": "{{nr}}",
+      "symbology": "code128",
+      "quietZoneModules": 10,
+      "showText": true
+    },
+    {
+      "id": "qr",
+      "type": "qr",
+      "groupId": "inhalt",
+      "x": 34, "y": 15, "w": 12, "h": 12,
+      "value": "{{nr}}",
+      "errorCorrection": "M",
+      "quietZoneModules": 2
+    }
+  ]
+}
+```
+
+### Grundregeln
+
+- Die Wurzel muss ein Objekt sein. Die Eigenschaften heißen exakt wie in den
+  Tabellen; Groß- und Kleinschreibung ist wichtig.
+- **Pflicht** bedeutet: Die Eigenschaft muss vorhanden sein. **Standard**
+  bedeutet: Der Wert wird nur beim Weglassen eingesetzt; `null` ist kein
+  Ersatz dafür, außer bei `groupId`.
+- Zahlen müssen endliche JSON-Zahlen sein; Ganzzahlen dürfen keine Nachkommastellen
+  haben. Längen und Koordinaten sind in Millimetern, Schriftgrößen in Punkt (pt).
+- Nicht aufgeführte Eigenschaften werden beim Import verworfen. Es gibt keine
+  weiteren Elementtypen wie Bild, EAN oder ein eigenes Gruppenobjekt.
+- Die Prüfung sammelt Fehler mit Feldpfaden und lehnt die gesamte Vorlage ab.
+  Sie prüft nicht, ob Elemente im Etikett liegen oder Codes tatsächlich lesbar
+  sind. Vorschau und Probedruck prüfen.
+
+### Wurzelobjekt
+
+| Feld | Pflicht / Standard | Typ und Bedeutung |
+| --- | --- | --- |
+| `version` | Pflicht | Ganzzahl `1`; andere Versionen werden derzeit abgelehnt. |
+| `label` | Pflicht | Objekt mit Etikettenmaßen und Rändern. |
+| `print` | optional, siehe unten | Objekt mit Druckeinstellungen. |
+| `elements` | Pflicht | Array von Elementobjekten; `[]` ist erlaubt. Die Reihenfolge ist die Zeichenreihenfolge: spätere Elemente liegen über früheren. |
+
+### `label`
+
+| Feld | Pflicht / Standard | Typ und Bedeutung |
+| --- | --- | --- |
+| `widthMm` | Pflicht | Zahl > 0 und ≤ 500; Etikettenbreite. |
+| `heightMm` | Pflicht | Zahl > 0 und ≤ 500; Etikettenhöhe. |
+| `cornerRadiusMm` | `0` | Zahl ≥ 0; Eckenradius der Etikettendarstellung. Er beschneidet den Druckinhalt nicht automatisch. |
+| `dpi` | `203` | Ganzzahl 1–1200; Zielauflösung. |
+| `marginsMm` | Pflicht | Objekt mit allen vier folgenden Randwerten. |
+| `marginsMm.top` | Pflicht | Zahl ≥ 0; oberer Rand. |
+| `marginsMm.right` | Pflicht | Zahl ≥ 0; rechter Rand. |
+| `marginsMm.bottom` | Pflicht | Zahl ≥ 0; unterer Rand. |
+| `marginsMm.left` | Pflicht | Zahl ≥ 0; linker Rand. |
+
+Ränder dienen als Hilfslinien bzw. für die Drucksimulation; sie verschieben oder
+beschneiden Elemente nicht automatisch. Sinnvolle Werte passend zum verwendeten
+Etikett wählen. Die Eingabefelder im Editor können strengere Grenzen als der
+Dateiimport haben.
+
+### `print`
+
+`print` darf fehlen; dann gelten beide Standardwerte. Ist es vorhanden, muss es
+ein Objekt sein. Einzelne Eigenschaften dürfen ebenfalls fehlen.
+
+| Feld | Pflicht / Standard | Typ und Bedeutung |
+| --- | --- | --- |
+| `density` | `3` | Ganzzahl 1–5; Druckdichte. Beim Drucken zusätzlich auf den vom Modell unterstützten Bereich begrenzt. |
+| `threshold` | `128` | Ganzzahl 1–254; Helligkeitsschwelle für die Schwarz-Weiß-Umwandlung. Dunklere Pixel werden schwarz. |
+
+### Gemeinsame Elementfelder
+
+Jeder Eintrag in `elements` muss ein Objekt sein:
+
+| Feld | Pflicht / Standard | Typ und Bedeutung |
+| --- | --- | --- |
+| `id` | Pflicht | Nichtleerer String, innerhalb der Vorlage eindeutig; nur Leerzeichen reichen nicht. |
+| `type` | Pflicht | Exakt `text`, `rect`, `line`, `qr` oder `barcode`. |
+| `groupId` | `null` | String oder `null`; Elemente mit derselben nichtleeren Gruppen-ID bilden im Editor eine Gruppe. Kein separates Gruppenobjekt nötig. |
+| `locked` | `false` | Boolean; sperrt das Verschieben und Skalieren im Editor. |
+
+Für `text`, `rect`, `qr` und `barcode` sind zusätzlich diese Boxfelder Pflicht:
+
+| Feld | Typ und Bedeutung |
+| --- | --- |
+| `x`, `y` | Endliche Zahlen; linke obere Ecke relativ zur linken oberen Etikettenecke. X wächst nach rechts, Y nach unten. Negative Werte sind beim Import erlaubt. |
+| `w`, `h` | Zahlen > 0; Breite und Höhe der Box. |
+
+Koordinaten und Abmessungen werden bei der Darstellung auf Zielpixel umgerechnet
+und gerundet. Außerhalb liegende Inhalte können abgeschnitten werden; die
+Validierung erzwingt keine Einhaltung der Etiketten- oder Randgrenzen.
+
+### `text`
+
+Neben den gemeinsamen Feldern und Boxfeldern:
+
+| Feld | Pflicht / Standard | Typ und Bedeutung |
+| --- | --- | --- |
+| `value` | Pflicht | String, auch leer; Text und optionale Platzhalter. Zeilenumbruch in JSON als `\n`. |
+| `fontSizePt` | Pflicht | Zahl > 0; Schriftgröße in pt. |
+| `fontFamily` | Pflicht | Nichtleerer String mit CSS-Schriftfamilie, z. B. `Arial, Helvetica, sans-serif`. Die Schrift muss im Browser verfügbar sein. |
+| `fontWeight` | `"normal"` | `normal` oder `bold`. |
+| `align` | Pflicht | `left`, `center` oder `right`; horizontale Ausrichtung. |
+| `verticalAlign` | `"top"` | `top`, `middle` oder `bottom`; vertikale Ausrichtung. |
+| `lineHeight` | `1.2` | Zahl ≥ 0.8; Faktor relativ zur Schriftgröße. |
+| `overflow` | Pflicht | `clip`, `wrap`, `shrink` oder `warn`; siehe unten. |
+
+- `clip`: kein automatischer Zeilenumbruch; Inhalt wird an der Box beschnitten.
+- `wrap`: automatischer Umbruch, zu lange Wörter werden aufgeteilt; überzählige
+  Zeilen werden abgeschnitten.
+- `shrink`: Umbruch und bei Bedarf kleinere Schrift, in 0,5-pt-Schritten bis
+  4 pt bzw. bis zur ursprünglichen Größe, falls diese unter 4 pt liegt. Wenn
+  der Text trotzdem nicht passt, erscheint eine Warnung.
+- `warn`: automatischer Umbruch; bei Überlauf erscheint eine Warnung. Auch
+  hier bleibt die Darstellung auf die Box begrenzt.
+
+### `rect`
+
+Neben den gemeinsamen Feldern und Boxfeldern:
+
+| Feld | Pflicht / Standard | Typ und Bedeutung |
+| --- | --- | --- |
+| `cornerRadiusMm` | `0` | Zahl ≥ 0; Radius der Rechteckecken. Bei der Darstellung auf die halbe kleinere Seitenlänge begrenzt. |
+| `strokeWidthMm` | Pflicht | Zahl ≥ 0; Breite des schwarzen Rahmens. `0` bedeutet kein Rahmen. |
+| `strokeAlign` | Pflicht | `center`, `inside` oder `outside`; Lage des Rahmens zur Boxkante. |
+| `fill` | Pflicht | `none` für transparent, `black` für Schwarz, `white` für Weiß. |
+
+### `line`
+
+Linien verwenden **keine Boxfelder**, sondern zwei Endpunkte:
+
+| Feld | Pflicht / Standard | Typ und Bedeutung |
+| --- | --- | --- |
+| `x1`, `y1` | Pflicht | Endliche Zahlen; Anfangspunkt in mm. |
+| `x2`, `y2` | Pflicht | Endliche Zahlen; Endpunkt in mm. |
+| `strokeWidthMm` | Pflicht | Zahl > 0; schwarze Linienbreite in mm. |
+
+### `qr`
+
+Neben den gemeinsamen Feldern und Boxfeldern:
+
+| Feld | Pflicht / Standard | Typ und Bedeutung |
+| --- | --- | --- |
+| `value` | Pflicht | String, auch leer; Inhalt oder Platzhalter. Leerer Inhalt erzeugt keinen Code. |
+| `errorCorrection` | `"M"` | `L`, `M`, `Q` oder `H`; QR-Fehlerkorrektur. |
+| `quietZoneModules` | `2` | Ganzzahl ≥ 0; weiße Ruhezone rund um den Code, in Modulen. |
+
+Der QR-Code wird quadratisch innerhalb der Box zentriert und als UTF-8-Bytes
+kodiert. Längerer Inhalt oder mehr Fehlerkorrektur benötigt meist mehr Platz.
+
+### `barcode`
+
+Neben den gemeinsamen Feldern und Boxfeldern:
+
+| Feld | Pflicht / Standard | Typ und Bedeutung |
+| --- | --- | --- |
+| `value` | Pflicht | String, auch leer; Inhalt oder Platzhalter. Leerer Inhalt erzeugt keinen Code. |
+| `symbology` | Pflicht | Nur `code128`. |
+| `quietZoneModules` | `10` | Ganzzahl ≥ 0; weiße Ruhezone links und rechts, in Modulen. |
+| `showText` | `true` | Boolean; zeigt den Inhalt unter dem Strichcode an und benötigt dafür einen Teil der Boxhöhe. |
+
+Code 128 unterstützt hier nur ASCII-Zeichen, keine Umlaute oder sonstigen
+Unicode-Zeichen. Nummern mit führenden Nullen als JSON-Strings übergeben.
+
+Bei QR und Barcode können gültige JSON-Werte dennoch nicht darstellbar oder für
+die Box und DPI zu groß sein. Module müssen mindestens ein Zielpixel breit sein;
+die App warnt bei zu kleinen oder nicht kodierbaren Codes. Lesbarkeit immer mit
+dem tatsächlichen Drucker und Scanner prüfen.
+
+## Datensatzformat und Platzhalter
+
+### Beispiel
+
+Als `daten.json` speichern und in **Serie & Kontaktbogen** importieren:
+
+```json
+[
+  { "titel": "Schraube M4", "nr": "00123456" },
+  { "titel": "Mutter M4", "nr": "00123457" }
+]
+```
+
+Jeder Array-Eintrag muss ein Objekt sein; `[]` ist erlaubt. Andere Einträge
+wie Strings, Zahlen, `null` oder Arrays werden abgelehnt. Jeder Eintrag ist ein
+Datensatz; zusätzliche Felder sind erlaubt.
+
+In `value` von `text`, `qr` und `barcode` wird `{{feldname}}` durch den
+gleichnamigen eigenen Schlüssel des aktuellen Datensatzes ersetzt. Die Namen
+sind exakt und unterscheiden Groß- und Kleinschreibung; Leerraum direkt
+innerhalb der Klammern wird ignoriert: `{{ titel }}` verwendet `titel`.
+Mehrere Platzhalter und fester Text sind kombinierbar, z. B.
+`"Artikel: {{titel}} ({{nr}})"`. Schlüssel mit Punkten sind wörtliche Namen,
+keine Pfade in verschachtelte Objekte.
+
+- Fehlende Schlüssel und `null` werden zu leerem Text und als fehlend gemeldet.
+- Strings bleiben unverändert; Zahlen und Booleans werden in Text umgewandelt
+  (`0` → `0`, `false` → `false`). Ein leerer String ist nicht fehlend.
+- Objekte und Arrays sind zulässig, werden aber als JSON-Text eingesetzt, nicht
+  als verschachtelte Felder ausgewertet. Für vorhersehbare Ergebnisse flache
+  Datensätze mit Strings verwenden.
+- Platzhalter werden nur einmal ersetzt; Platzhaltertext innerhalb eines
+  Datensatzwerts wird nicht erneut ausgewertet. Leere Platzhalter wie `{{}}`
+  nicht verwenden.
+
+## Checkliste vor dem Import
+
+1. Das richtige Wurzelformat wählen: Vorlagenobjekt oder Datensatz-Array.
+2. Alle Pflichtfelder und Typen aus den Tabellen einhalten; IDs eindeutig halten.
+3. Für Platzhalter passende Datensatzschlüssel und bei Codes passende Inhalte
+   angeben. Führende Nullen als String erhalten.
+4. Elemente innerhalb der nutzbaren Fläche platzieren; Reihenfolge und
+   Überlappungen beachten.
+5. Importieren und alle Datensätze in Vorschau bzw. Simulation prüfen. Bei
+   Codes zusätzlich einen Probedruck scannen.

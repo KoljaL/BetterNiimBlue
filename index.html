@@ -1,124 +1,121 @@
 <!doctype html>
 <html lang="de">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>BetterNimBlue – NIIMBOT Etiketten-Editor</title>
-  <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="styles.css">
-</head>
-<body>
-  <header class="toolbar">
-    <strong class="brand">BetterNimBlue</strong>
-    <div class="group">
-      <select id="preset" aria-label="Etikettengröße"></select>
-      <button type="button" data-action="new" title="Neue Vorlage in gewählter Größe">Neu</button>
-      <button type="button" data-action="import">Import</button>
-      <button type="button" data-action="export" title="Strg/Cmd+S">Export</button>
-      <input type="file" id="template-file" accept=".json,application/json" hidden>
-    </div>
-    <div class="group">
-      <button type="button" data-action="undo" title="Rückgängig (Strg/Cmd+Z)">↶</button>
-      <button type="button" data-action="redo" title="Wiederholen (Strg/Cmd+Y)">↷</button>
-    </div>
-    <div class="group">
-      <button type="button" data-add="text">+ Text</button>
-      <button type="button" data-add="rect">+ Rechteck</button>
-      <button type="button" data-add="line">+ Linie</button>
-      <button type="button" data-add="qr">+ QR</button>
-      <button type="button" data-add="barcode">+ Barcode</button>
-    </div>
-    <div class="group">
-      <button type="button" data-action="duplicate" title="Strg/Cmd+D">Duplizieren</button>
-      <button type="button" data-action="delete" title="Entf">Löschen</button>
-      <button type="button" data-action="group" title="Strg/Cmd+G">Gruppieren</button>
-      <button type="button" data-action="ungroup" title="Strg/Cmd+Shift+G">Lösen</button>
-    </div>
-    <div class="group">
-      <label>Raster
-        <select id="grid">
-          <option value="0">aus</option>
-          <option value="0.25">0,25 mm</option>
-          <option value="0.5">0,5 mm</option>
-          <option value="1">1 mm</option>
-          <option value="2">2 mm</option>
-        </select>
-      </label>
-      <label class="check"><input type="checkbox" id="guides"> Hilfslinien</label>
-    </div>
-  </header>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>BetterNimBlue – NIIMBOT Etiketten-Editor</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="toolbar">
+      <strong class="brand">BetterNimBlue</strong>
+      <div class="group">
+        <select id="preset" aria-label="Etikettengröße"></select>
+        <button type="button" data-action="new" title="Neue Vorlage in gewählter Größe">Neu</button>
+        <button type="button" data-action="import">Import</button>
+        <button type="button" data-action="export" title="Strg/Cmd+S">Export</button>
+        <input type="file" id="template-file" accept=".json,application/json" hidden />
+      </div>
+      <div class="group">
+        <button type="button" data-action="undo" title="Rückgängig (Strg/Cmd+Z)">↶</button>
+        <button type="button" data-action="redo" title="Wiederholen (Strg/Cmd+Y)">↷</button>
+      </div>
+      <div class="group">
+        <button type="button" data-add="text">+ Text</button>
+        <button type="button" data-add="rect">+ Rechteck</button>
+        <button type="button" data-add="line">+ Linie</button>
+        <button type="button" data-add="qr">+ QR</button>
+        <button type="button" data-add="barcode">+ Barcode</button>
+      </div>
+      <div class="group">
+        <button type="button" data-action="duplicate" title="Strg/Cmd+D">Duplizieren</button>
+        <button type="button" data-action="delete" title="Entf">Löschen</button>
+        <button type="button" data-action="group" title="Strg/Cmd+G">Gruppieren</button>
+        <button type="button" data-action="ungroup" title="Strg/Cmd+Shift+G">Lösen</button>
+      </div>
+      <div class="group">
+        <label
+          >Raster
+          <select id="grid">
+            <option value="0">aus</option>
+            <option value="0.25">0,25 mm</option>
+            <option value="0.5">0,5 mm</option>
+            <option value="1">1 mm</option>
+            <option value="2">2 mm</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" id="guides" /> Hilfslinien</label>
+      </div>
+    </header>
 
-  <main>
-    <section class="workspace">
-      <nav class="tabs" role="tablist">
-        <button type="button" role="tab" data-view="edit">Entwurf</button>
-        <button type="button" role="tab" data-view="sim">Drucksimulation</button>
-        <button type="button" role="tab" data-view="batch">Serie &amp; Kontaktbogen</button>
-      </nav>
-      <div id="stage" class="stage"></div>
-      <div id="batch" class="batch" hidden></div>
-      <footer id="statusbar" class="statusbar">
-        <div id="record-nav" class="record-nav">
-          <button type="button" data-action="record-prev" aria-label="Vorheriger Datensatz">◀</button>
-          <span id="record-label"></span>
-          <button type="button" data-action="record-next" aria-label="Nächster Datensatz">▶</button>
-        </div>
-        <span id="status-info"></span>
-        <span id="status-warnings" class="status-warnings"></span>
-        <div class="zoom">
-          <button type="button" data-action="zoom-out" aria-label="Verkleinern">−</button>
-          <button type="button" data-action="zoom-fit">Einpassen</button>
-          <button type="button" data-action="zoom-in" aria-label="Vergrößern">+</button>
-        </div>
-      </footer>
-    </section>
+    <main>
+      <section class="workspace">
+        <nav class="tabs" role="tablist">
+          <button type="button" role="tab" data-view="edit">Entwurf</button>
+          <button type="button" role="tab" data-view="sim">Drucksimulation</button>
+          <button type="button" role="tab" data-view="batch">Serie &amp; Kontaktbogen</button>
+        </nav>
+        <div id="stage" class="stage"></div>
+        <div id="batch" class="batch" hidden></div>
+        <footer id="statusbar" class="statusbar">
+          <div id="record-nav" class="record-nav">
+            <button type="button" data-action="record-prev" aria-label="Vorheriger Datensatz">◀</button>
+            <span id="record-label"></span>
+            <button type="button" data-action="record-next" aria-label="Nächster Datensatz">▶</button>
+          </div>
+          <span id="status-info"></span>
+          <span id="status-warnings" class="status-warnings"></span>
+          <div class="zoom">
+            <button type="button" data-action="zoom-out" aria-label="Verkleinern">−</button>
+            <button type="button" data-action="zoom-fit">Einpassen</button>
+            <button type="button" data-action="zoom-in" aria-label="Vergrößern">+</button>
+          </div>
+        </footer>
+      </section>
 
-    <aside class="sidebar">
-      <nav class="tabs" role="tablist">
-        <button type="button" role="tab" data-panel="inspector">Eigenschaften</button>
-        <button type="button" role="tab" data-panel="printer">Drucker</button>
-      </nav>
-      <div id="panel-inspector" class="panel"></div>
-      <div id="panel-printer" class="panel" hidden></div>
-      <footer class="statusbar sidebar-footer">
-        <a class="repo-link" href="https://github.com/KoljaL/BetterNiimBlue">
-          <img src="img/LK-Logo.svg" alt="" width="28" height="28">
-          <span>BetterNiimBlue auf GitHub</span>
-        </a>
-        <span id="commit-stand" class="commit-stand"></span>
-      </footer>
-    </aside>
-  </main>
+      <aside class="sidebar">
+        <nav class="tabs" role="tablist">
+          <button type="button" role="tab" data-panel="inspector">Eigenschaften</button>
+          <button type="button" role="tab" data-panel="printer">Drucker</button>
+        </nav>
+        <div id="panel-inspector" class="panel"></div>
+        <div id="panel-printer" class="panel" hidden></div>
+        <footer class="statusbar sidebar-footer">
+          <span id="commit-stand" class="commit-stand"></span>
+          <a class="repo-link" target="_blank" href="https://github.com/KoljaL/BetterNiimBlue">
+            <span>auf GitHub</span>
+            <img src="img/LK-Logo.svg" alt="" width="28" height="28" />
+          </a>
+        </footer>
+      </aside>
+    </main>
 
-  <div id="toasts" class="toasts" aria-live="polite"></div>
-  <dialog id="dialog">
-    <h2 id="dialog-title"></h2>
-    <pre id="dialog-message"></pre>
-    <form method="dialog"><button class="primary">Schließen</button></form>
-  </dialog>
+    <div id="toasts" class="toasts" aria-live="polite"></div>
+    <dialog id="dialog">
+      <h2 id="dialog-title"></h2>
+      <pre id="dialog-message"></pre>
+      <form method="dialog"><button class="primary">Schließen</button></form>
+    </dialog>
 
-  <script src="vendor/niimbluelib.min.js"></script>
-  <script src="vendor/qrcode.js"></script>
-  <script src="version.js"></script>
-  <script>
-    (() => {
-      const label = document.getElementById('commit-stand');
-      const stand = globalThis.STAND;
-      let valid = typeof stand === 'string' && /^\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}$/.test(stand);
-      if (valid) {
-        const [datePart, timePart] = stand.split(' ');
-        const [day, month, year] = datePart.split('.').map(Number);
-        const [hour, minute] = timePart.split(':').map(Number);
-        const date = new Date(year, month - 1, day, hour, minute);
-        valid = date.getFullYear() === year
-          && date.getMonth() === month - 1
-          && date.getDate() === day
-          && date.getHours() === hour
-          && date.getMinutes() === minute;
-      }
-      label.textContent = valid ? `Stand: ${stand}` : 'Stand: unbekannt';
-    })();
-  </script>
-  <script type="module" src="src/main.js"></script>
-</body>
+    <script src="vendor/niimbluelib.min.js"></script>
+    <script src="vendor/qrcode.js"></script>
+    <script src="version.js"></script>
+    <script>
+      (() => {
+        const label = document.getElementById('commit-stand');
+        const stand = globalThis.STAND;
+        let valid = typeof stand === 'string' && /^\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}$/.test(stand);
+        if (valid) {
+          const [datePart, timePart] = stand.split(' ');
+          const [day, month, year] = datePart.split('.').map(Number);
+          const [hour, minute] = timePart.split(':').map(Number);
+          const date = new Date(year, month - 1, day, hour, minute);
+          valid = date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day && date.getHours() === hour && date.getMinutes() === minute;
+        }
+        label.textContent = valid ? `${stand}` : 'Stand unbekannt';
+      })();
+    </script>
+    <script type="module" src="src/main.js"></script>
+  </body>
 </html>
