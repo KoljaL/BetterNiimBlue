@@ -1,0 +1,34 @@
+#!/usr/bin/env sh
+
+set -eu
+
+repo_root=$(git rev-parse --show-toplevel) || {
+  echo "pre-commit: Repository konnte nicht ermittelt werden." >&2
+  exit 1
+}
+
+cd "$repo_root"
+
+stand=$(date '+%d.%m.%Y %H:%M') || {
+  echo "pre-commit: Datum und Uhrzeit konnten nicht ermittelt werden." >&2
+  exit 1
+}
+
+tmp_file="$repo_root/.version.js.$$"
+trap 'rm -f "$tmp_file"' EXIT HUP INT TERM
+
+if ! printf "window.STAND = '%s';\n" "$stand" >"$tmp_file"; then
+  echo "pre-commit: $repo_root/version.js konnte nicht aktualisiert werden." >&2
+  exit 1
+fi
+
+if ! mv "$tmp_file" "$repo_root/version.js"; then
+  echo "pre-commit: $repo_root/version.js konnte nicht gespeichert werden." >&2
+  exit 1
+fi
+trap - EXIT HUP INT TERM
+
+if ! git add -- version.js; then
+  echo "pre-commit: $repo_root/version.js konnte nicht zum Commit vorgemerkt werden." >&2
+  exit 1
+fi
