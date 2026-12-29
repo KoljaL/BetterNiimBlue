@@ -1,0 +1,159 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { PATTERNS, encodeCode128, encodeCode128Symbols } from '../src/render/code128.js';
+import { layoutCode, layoutCode128, layoutQr } from '../src/render/barcodeLayout.js';
+import { layoutText } from '../src/render/textLayout.js';
+import { rectGeometry, buildScene } from '../src/render/scene.js';
+import { createDefaultTemplate } from '../src/model/schema.js';
+import { loadVendor, fakeMeasurer } from './helpers.js';
+
+loadVendor('qrcode.js');
+const services = { measurer: fakeMeasurer, qrcodeLib: globalThis.qrcode };
+
+/** Independent decoder: bit array → symbol values → text, verifying stop and checksum. */
+function decode(bits) {
+  const widths = [];
+  for (let i = 0, run = 1; i < bits.length; i += 1, run += 1) {
+    if (bits[i] !== bits[i + 1]) {
+      widths.push(run);
+      run = 0;
+    }
+  }
+  const symbols = [];
+  for (let i = 0; i < widths.length;) {
+    const size = widths.length - i === 7 ? 7 : 6;
+    const value = PATTERNS.indexOf(widths.slice(i, i + size).join(''));
+    assert.ok(value >= 0, 'unknown pattern');
+    symbols.push(value);
+    i += size;
+  }
+  assert.equal(symbols.at(-1), 106, 'stop symbol');
+  const check = symbols.at(-2);
+  const data = symbols.slice(0, -2);
+  assert.equal(data.reduce((s, v, i) => s + v * (i || 1), 0) % 103, check, 'checksum');
+  let set = { 103: 'A', 104: 'B', 105: 'C' }[data[0]];
+  assert.ok(set, 'start symbol');
+  let text = '';
+  for (const v of data.slice(1)) {
+    if (set === 'C' && v < 100) text += String(v).padStart(2, '0');
+    else if (v === 99) set = 'C';
+    else if (v === 100) set = 'B';
+    else if (v === 101) set = 'A';
+    else text += String.fromCharCode(set === 'A' && v >= 64 ? v - 64 : v + 32);
+  }
+  return text;
+}
+
+test('Code 128 pattern table is consistent', () => {
+  assert.equal(PATTERNS.length, 107);
+  assert.equal(new Set(PATTERNS).size, 107);
+  PATTERNS.forEach((p, i) => assert.equal([...p].reduce((s, d) => s + Number(d), 0), i === 106 ? 13 : 11, `symbol ${i}`));
+});
+
+test('Code 128 start, checksum and stop', () => {
+  // 104 + 48·1 + 42·2 + 42·3 + 17·4 + 18·5 + 19·6 + 35·7 = 879 → 879 mod 103 = 55
+  assert.deepEqual(encodeCode128Symbols('PJJ123C'), [104, 48, 42, 42, 17, 18, 19, 35, 55, 106]);
+  // digits use set C: (105 + 12 + 34·2) mod 103 = 82
+  assert.deepEqual(encodeCode128Symbols('1234'), [105, 12, 34, 82, 106]);
+  const bits = encodeCode128('A');
+  assert.equal(bits.length, 3 * 11 + 13);
+  assert.equal(bits[0], 1);
+  assert.equal(bits.at(-1), 1);
+});
+
+test('Code 128 round-trips through set switching', () => {
+  const samples = ['A-01', '00', '12345', '123456789012', 'AB123456CD', 'x1234', 'x12345', 'abc\tDEF', '\nabc', 'a\u007f1'];
+  let seed = 7;
+  const random = (n) => { seed = (seed * 48271) % 2147483647; return seed % n; };
+  for (let i = 0; i < 400; i += 1) {
+    samples.push(Array.from({ length: 1 + random(20) }, () => (
+      random(3) ? String(random(10)) : String.fromCharCode(random(128))
+    )).join(''));
+  }
+  for (const sample of samples) assert.equal(decode(encodeCode128(sample)), sample, JSON.stringify(sample));
+});
+
+test('Code 128 rejects empty and non-ASCII values', () => {
+  assert.throws(() => encodeCode128(''), /leer/);
+  assert.throws(() => encodeCode128('Müller'), /nicht darstellbar/);
+});
+
+test('module sizes are integers, centred and flagged when below 1 px', () => {
+  const box = { x: 10, y: 20, w: 240, h: 90 };
+  const bar = layoutCode128(79, box, 10);
+  assert.equal(bar.modulePx, 2);
+  assert.equal(bar.background.x, 10 + Math.floor((240 - 99 * 2) / 2));
+  assert.equal(bar.originX, bar.background.x + 20);
+  assert.deepEqual([layoutCode128(230, box, 10).modulePx, layoutCode128(230, box, 10).isUnreadable], [0, true]);
+
+  const qr = layoutQr(21, { x: 0, y: 0, w: 96, h: 100 }, 2);
+  assert.equal(qr.modulePx, 3);
+  assert.deepEqual(qr.background, { x: 10, y: 12, w: 75, h: 75 });
+  assert.equal(layoutQr(21, { x: 0, y: 0, w: 24, h: 24 }, 2).isUnreadable, true);
+});
+
+test('code layout handles barcode text, empty values, tiny boxes and encode errors', () => {
+  const el = { type: 'barcode', quietZoneModules: 10, showText: true };
+  const box = { x: 0, y: 0, w: 240, h: 88 };
+  const ok = layoutCode(el, 'A-01', box, 203);
+  assert.ok(ok.rects.every((r) => [r.x, r.y, r.w, r.h].every(Number.isInteger)));
+  assert.equal(ok.rects[0].h + ok.text.box.h, 88);
+  assert.equal(ok.text.value, 'A-01');
+  assert.equal(layoutCode(el, '', box, 203).isEmpty, true);
+  assert.equal(layoutCode(el, 'A-01', { ...box, w: 50 }, 203).isUnreadable, true);
+  assert.match(layoutCode(el, 'ß', box, 203).error, /ASCII|darstellbar/);
+  const qr = { type: 'qr', errorCorrection: 'H', quietZoneModules: 2 };
+  assert.match(layoutCode(qr, 'x'.repeat(5000), box, 203, services.qrcodeLib).error, /QR/);
+  assert.ok(layoutCode(qr, 'Grüße €', box, 203, services.qrcodeLib).rects.length > 0);
+});
+
+const textSpec = (over) => ({
+  value: 'eins zwei drei vier', box: { x: 0, y: 0, w: 100, h: 50 }, dpi: 72, fontSizePt: 20,
+  fontFamily: 'Arial', overflow: 'wrap', lineHeight: 1.2, ...over,
+});
+
+test('wrap breaks at spaces, then inside over-long words, and stops at the box height', () => {
+  const r = layoutText(textSpec({}), fakeMeasurer);
+  assert.deepEqual(r.lines.map((l) => l.text), ['eins zwei', 'drei vier']);
+  const long = layoutText(textSpec({ value: 'abcdefghijklmno', box: { x: 0, y: 0, w: 50, h: 100 } }), fakeMeasurer);
+  assert.deepEqual(long.lines.map((l) => l.text), ['abcde', 'fghij', 'klmno']);
+  assert.equal(layoutText(textSpec({ box: { x: 0, y: 0, w: 100, h: 25 } }), fakeMeasurer).lines.length, 1);
+});
+
+test('clip keeps explicit lines only, warn flags overflow', () => {
+  const clip = layoutText(textSpec({ overflow: 'clip', value: 'eins zwei drei vier\nfünf' }), fakeMeasurer);
+  assert.equal(clip.lines.length, 2);
+  assert.equal(clip.hasOverflow, false);
+  assert.equal(clip.overflows, true);
+  assert.equal(layoutText(textSpec({ overflow: 'warn', box: { x: 0, y: 0, w: 100, h: 25 } }), fakeMeasurer).hasOverflow, true);
+  assert.equal(layoutText(textSpec({ overflow: 'warn' }), fakeMeasurer).hasOverflow, false);
+});
+
+test('shrink reduces in 0.5 pt steps until everything fits, not below 4 pt', () => {
+  const r = layoutText(textSpec({ overflow: 'shrink', box: { x: 0, y: 0, w: 100, h: 25 } }), fakeMeasurer);
+  assert.ok(r.fontSizePt < 20 && r.fontSizePt * 2 === Math.round(r.fontSizePt * 2));
+  assert.equal(r.hasOverflow, false);
+  assert.ok(r.lines.length * r.fontSizePx * 1.2 <= 25.5);
+  const impossible = layoutText(textSpec({ overflow: 'shrink', box: { x: 0, y: 0, w: 10, h: 5 } }), fakeMeasurer);
+  assert.equal(impossible.fontSizePt, 4);
+  assert.equal(impossible.hasOverflow, true);
+});
+
+test('rectangle geometry follows strokeAlign and clamps the radius', () => {
+  const el = { x: 10, y: 10, w: 20, h: 10, strokeWidthMm: 1, cornerRadiusMm: 2 };
+  const at = (strokeAlign, extra) => rectGeometry({ ...el, strokeAlign, ...extra }, 254); // 10 px per mm
+  assert.deepEqual(at('center'), { x: 100, y: 100, w: 200, h: 100, r: 20, sw: 10 });
+  assert.deepEqual(at('inside'), { x: 105, y: 105, w: 190, h: 90, r: 15, sw: 10 });
+  assert.deepEqual(at('outside'), { x: 95, y: 95, w: 210, h: 110, r: 25, sw: 10 });
+  assert.equal(at('center', { cornerRadiusMm: 99 }).r, 50);
+});
+
+test('scene reports missing fields, unreadable codes and text overflow', () => {
+  const t = createDefaultTemplate('50x30');
+  const scene = buildScene(t, { titel: 'T' }, services);
+  assert.deepEqual(scene.missingFields, ['nr']);
+  assert.ok(scene.warnings.includes('missingFields'));
+  assert.equal(scene.items.find((i) => i.id === 'code').value, '');
+  const long = buildScene(t, { titel: 'T', nr: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' }, services);
+  assert.ok(long.warnings.includes('quietZone'));
+});

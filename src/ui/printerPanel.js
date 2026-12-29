@@ -1,0 +1,364 @@
+/** Printer connection, calibration and job protocol (pause, abort, retry, resume). */
+import { createJob, createJobControl, pendingEntries, failedEntries } from '../printer/niimbotAdapter.js';
+import { renderPrintCanvas, renderCalibrationCanvas, fitToPrinthead, DEFAULT_CALIBRATION } from '../render/printCanvas.js';
+import { loadCalibration, saveCalibration } from '../state.js';
+import { h, select, toast } from './dom.js';
+
+const STATUS_LABELS = {
+  pending: 'wartet', printing: 'druckt …', sent: 'gesendet (unbestätigt)', printed: 'gedruckt',
+  failed: 'fehlgeschlagen', aborted: 'abgebrochen',
+};
+const JOB_LABELS = {
+  idle: 'bereit', running: 'läuft', paused: 'pausiert', aborted: 'abgebrochen', error: 'Fehler', done: 'fertig',
+};
+const CALIBRATION_FIELDS = [
+  ['offsetXMm', 'Versatz X (mm)', 0.1], ['offsetYMm', 'Versatz Y (mm)', 0.1], ['rotationDeg', 'Drehung (°)', 0.1],
+  ['scaleX', 'Skalierung X', 0.001], ['scaleY', 'Skalierung Y', 0.001],
+];
+
+export function createPrinterPanel({ host, store, adapter, getBatchItems, onProfileChange, storage = globalThis.localStorage }) {
+  let job = null;
+  let control = null;
+  let statusSignature = null;
+
+  const settings = () => store.state.settings;
+  const label = () => store.state.template.label;
+
+  /** Effective hardware parameters: manual override, then connected printer, then defaults. */
+  function getPrintProfile() {
+    const info = adapter.getInfo();
+    const model = info?.knownModel ?? null;
+    return {
+      model,
+      printDirection: settings().printDirection || info?.printDirection || 'top',
+      printheadPx: settings().printheadPx || info?.printheadPx || null,
+      taskType: settings().taskType || info?.taskType || null,
+      calibration: loadCalibration(storage, model, label()),
+    };
+  }
+
+  const renderForPrint = (template) => (item, direction) => {
+    const profile = getPrintProfile();
+    const canvas = renderPrintCanvas(template, item.data, loadCalibration(storage, profile.model, template.label), direction);
+    return fitToPrinthead(canvas, direction, profile.printheadPx);
+  };
+
+  // ---- connection ------------------------------------------------------------
+
+  const statusHost = h('div', { class: 'printer-status' });
+  const connectButtons = h('div', { class: 'buttons' });
+
+  async function connect(transport) {
+    try {
+      connectButtons.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+      statusHost.replaceChildren(h('p', {}, 'Verbinde …'));
+      await adapter.connect(transport);
+      toast('Drucker verbunden');
+    } catch (e) {
+      toast(e?.name === 'NotFoundError' ? 'Keine Geräteauswahl getroffen' : `Verbindung fehlgeschlagen: ${e?.message ?? e}`, 'error');
+    } finally {
+      statusSignature = null;
+      renderStatus();
+    }
+  }
+
+  function renderStatus() {
+    renderActions();
+    const available = adapter.availability();
+    const info = adapter.getInfo();
+    const signature = JSON.stringify([available, info, adapter.printing, label().dpi]);
+    if (signature === statusSignature) return;
+    statusSignature = signature;
+    const notes = [];
+    if (!available.secure) notes.push('Kein Secure Context: Bitte über http://localhost:8080 oder https öffnen.');
+    if (available.secure && !available.bluetooth && !available.serial) {
+      notes.push('Dieser Browser unterstützt weder Web Bluetooth noch Web Serial (Chrome oder Edge verwenden).');
+    }
+
+    connectButtons.replaceChildren(...(info
+      ? [h('button', { type: 'button', onclick: () => adapter.disconnect(), disabled: adapter.printing }, 'Trennen')]
+      : [
+        h('button', { type: 'button', class: 'primary', disabled: !available.bluetooth, onclick: () => connect('bluetooth') }, 'Bluetooth verbinden'),
+        h('button', { type: 'button', disabled: !available.serial, onclick: () => connect('serial') }, 'USB (Seriell) verbinden'),
+      ]));
+
+    const rows = info ? [
+      ['Gerät', info.deviceName || '–'],
+      ['Modell', info.model],
+      ['Auflösung', info.dpi ? `${info.dpi} dpi` : '–'],
+      ['Druckrichtung', info.printDirection ?? '–'],
+      ['Druckkopf', info.printheadPx ? `${info.printheadPx} px` : '–'],
+      ['Druckaufgabe', info.taskType ?? 'unbekannt (B1)'],
+      info.battery !== null && ['Akku', `${info.battery} %`],
+      info.lidClosed !== null && ['Deckel', info.lidClosed ? 'geschlossen' : 'offen'],
+      info.rfid?.tagPresent && ['Rolle (RFID)', info.rfid.barCode || info.rfid.serialNumber || 'erkannt'],
+    ].filter(Boolean) : [];
+
+    const dpiMismatch = info?.dpi && info.dpi !== label().dpi;
+    statusHost.replaceChildren(...[
+      h('p', { class: `state ${info ? 'on' : 'off'}` }, info ? '● Verbunden' : '○ Nicht verbunden'),
+      rows.length && h('dl', {}, rows.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])),
+      dpiMismatch && h('div', { class: 'warning' },
+        `Vorlage nutzt ${label().dpi} dpi, der Drucker ${info.dpi} dpi. `,
+        h('button', { type: 'button', onclick: () => store.update((t) => { t.label.dpi = info.dpi; }) }, `Auf ${info.dpi} dpi umstellen`)),
+      ...notes.map((n) => h('div', { class: 'warning' }, n)),
+    ].filter(Boolean));
+  }
+
+  // ---- overrides ---------------------------------------------------------------
+
+  const setOverride = (patch) => {
+    store.setSettings(patch);
+    onProfileChange();
+  };
+  const taskNames = globalThis.niimbluelib?.printTaskNames ?? [];
+  const overrides = h('div', { class: 'form' },
+    h('label', { class: 'field' }, h('span', {}, 'Druckaufgabe'), select(
+      [['', 'Automatisch'], ...taskNames.map((n) => [n, n])],
+      settings().taskType ?? '',
+      (v) => setOverride({ taskType: v }),
+      { name: 'taskType' },
+    )),
+    h('label', { class: 'field' }, h('span', {}, 'Druckrichtung'), select(
+      [['', 'Automatisch'], ['top', 'top (B1, B21)'], ['left', 'left (D11, D110)']],
+      settings().printDirection ?? '',
+      (v) => setOverride({ printDirection: v }),
+      { name: 'printDirection' },
+    )),
+    h('label', { class: 'field wide' }, h('span', {}, 'Druckkopfbreite (px, leer = automatisch)'), h('input', {
+      type: 'number', name: 'printheadPx', min: 8, step: 8, value: settings().printheadPx ?? '',
+      onchange: (e) => setOverride({ printheadPx: e.target.valueAsNumber > 0 ? e.target.valueAsNumber : null }),
+    })),
+  );
+
+  // ---- calibration ------------------------------------------------------------
+
+  const calibrationTitle = h('p', { class: 'help' });
+  const calibrationInputs = CALIBRATION_FIELDS.map(([key, text, step]) => {
+    const input = h('input', {
+      type: 'number', step: 'any', name: key, dataset: { step },
+      onchange: () => {
+        const value = input.valueAsNumber;
+        if (!Number.isFinite(value) || (key.startsWith('scale') && value <= 0)) {
+          renderCalibration();
+          return;
+        }
+        const profile = getPrintProfile();
+        storeCalibration({ ...profile.calibration, [key]: value });
+      },
+    });
+    return { key, input, node: h('label', { class: 'field' }, h('span', {}, text), input) };
+  });
+  const calibrationPreview = h('div', { class: 'calibration-preview' });
+
+  function storeCalibration(calibration) {
+    if (!saveCalibration(storage, getPrintProfile().model, label(), calibration)) {
+      toast('Kalibrierung konnte nicht gespeichert werden', 'error');
+    }
+    renderCalibration();
+    onProfileChange();
+  }
+
+  const testCanvas = (direction, profile) => fitToPrinthead(
+    renderCalibrationCanvas(label(), profile.calibration, direction), direction, profile.printheadPx,
+  );
+
+  function renderCalibration() {
+    const profile = getPrintProfile();
+    calibrationTitle.textContent = `Profil: ${profile.model ?? 'Standard'} · ${label().widthMm}×${label().heightMm} mm (wird nicht in der Vorlage gespeichert)`;
+    for (const { key, input } of calibrationInputs) {
+      if (document.activeElement !== input) input.value = profile.calibration[key];
+    }
+    if (calibrationPreview.childElementCount) calibrationPreview.replaceChildren(testCanvas(profile.printDirection, profile));
+  }
+
+  // ---- printing ----------------------------------------------------------------
+
+  async function run(entries) {
+    if (!adapter.connected) {
+      toast('Bitte zuerst einen Drucker verbinden', 'error');
+      return;
+    }
+    if (adapter.printing) {
+      toast('Es läuft bereits ein Druckauftrag', 'error');
+      return;
+    }
+    const profile = getPrintProfile();
+    control = createJobControl();
+    const running = job;
+    renderJob();
+    try {
+      await adapter.print({
+        job: running,
+        entries,
+        control,
+        taskType: profile.taskType,
+        printDirection: profile.printDirection,
+        density: running.template.print.density,
+        render: running.render,
+        onUpdate: renderJob,
+      });
+      if (running.status === 'done') toast('Druckauftrag abgeschlossen');
+      if (running.status === 'error') toast(`Druckfehler: ${running.error}`, 'error');
+    } catch (e) {
+      toast(e?.message ?? String(e), 'error');
+    } finally {
+      control = null;
+      renderStatus();
+      renderJob();
+    }
+  }
+
+  /** Starts a new job with a snapshot of the template, so later edits do not change it. */
+  function printItems(items) {
+    if (adapter.printing) {
+      toast('Es läuft bereits ein Druckauftrag', 'error');
+      return;
+    }
+    if (!items.length) {
+      toast('Keine Etiketten ausgewählt', 'error');
+      return;
+    }
+    if (!adapter.connected) {
+      toast('Bitte zuerst einen Drucker verbinden', 'error');
+      return;
+    }
+    const template = structuredClone(store.state.template);
+    job = createJob(items.map((i) => structuredClone(i)), { template, render: renderForPrint(template) });
+    run(job.entries);
+  }
+
+  function printTestPage() {
+    const template = structuredClone(store.state.template);
+    job = createJob([{ data: {}, copies: 1, label: 'Kalibrierungs-Testdruck' }], {
+      template,
+      render: (item, direction) => testCanvas(direction, getPrintProfile()),
+    });
+    run(job.entries);
+  }
+
+  // Built once: status updates arrive every few seconds and must not reset inputs.
+  const copiesInput = h('input', {
+    type: 'number', min: 1, max: 999, value: 1, class: 'narrow', name: 'copies',
+    onchange: (e) => {
+      e.target.value = Math.max(1, Math.min(999, Math.round(e.target.valueAsNumber) || 1));
+    },
+  });
+  const printCurrent = h('button', {
+    type: 'button', class: 'primary',
+    onclick: () => printItems([{ data: store.activeData() ?? {}, copies: copiesInput.valueAsNumber || 1, label: 'Aktuelles Etikett' }]),
+  }, 'Aktuelles Etikett drucken');
+  const printSelected = h('button', { type: 'button', onclick: () => printItems(getBatchItems()) }, 'Ausgewählte drucken');
+  const testPrint = h('button', { type: 'button', onclick: printTestPage }, 'Testdruck');
+
+  const printButtons = h('div', { class: 'buttons' }, h('label', {}, 'Kopien ', copiesInput), printCurrent, printSelected);
+  const testButtons = h('div', { class: 'buttons' },
+    testPrint,
+    h('button', {
+      type: 'button',
+      onclick: () => {
+        const profile = getPrintProfile();
+        if (calibrationPreview.childElementCount) calibrationPreview.replaceChildren();
+        else calibrationPreview.replaceChildren(testCanvas(profile.printDirection, profile));
+      },
+    }, 'Testbild anzeigen'),
+    h('button', { type: 'button', onclick: () => storeCalibration({ ...DEFAULT_CALIBRATION }) }, 'Zurücksetzen'),
+  );
+
+  function renderActions() {
+    for (const button of [printCurrent, printSelected, testPrint]) {
+      button.disabled = !adapter.connected || adapter.printing;
+      button.title = adapter.connected ? '' : 'Erst einen Drucker verbinden';
+    }
+  }
+
+  // ---- job protocol -----------------------------------------------------------
+
+  const jobHost = h('div', { class: 'job' });
+
+  function renderJob() {
+    if (!job) {
+      jobHost.replaceChildren(h('p', { class: 'help' }, 'Noch kein Druckauftrag.'));
+      return;
+    }
+    const running = adapter.printing;
+    const pending = pendingEntries(job);
+    const failed = failedEntries(job);
+    const finished = job.entries.filter((e) => e.status === 'printed' || e.status === 'sent').length;
+
+    const actions = running
+      ? [
+        h('button', { type: 'button', disabled: !control || Boolean(control.stopRequested), onclick: () => { control.pause(); renderJob(); } }, 'Pause'),
+        h('button', { type: 'button', class: 'danger', onclick: () => { control?.abort(); renderJob(); } }, 'Abbrechen'),
+      ]
+      : [
+        failed.length && h('button', { type: 'button', onclick: () => run(failed) }, 'Fehlgeschlagenes Etikett wiederholen'),
+        pending.length && h('button', { type: 'button', class: 'primary', onclick: () => run(pending) },
+          failed.length ? 'Ab nächstem Etikett fortsetzen' : 'Fortsetzen'),
+      ].filter(Boolean);
+
+    jobHost.replaceChildren(...[
+      h('p', { class: `state job-${job.status}` }, `${job.id}: ${JOB_LABELS[job.status]} · ${finished}/${job.entries.length}`),
+      control?.stopRequested === 'pause' && h('p', { class: 'help' }, 'Pausiert nach der laufenden Seite …'),
+      job.error && h('div', { class: 'warning' }, job.error),
+      h('progress', { max: job.entries.length, value: finished }),
+      actions.length && h('div', { class: 'buttons' }, actions),
+      h('div', { class: 'table-wrap' }, h('table', {},
+        h('thead', {}, h('tr', {}, ['Seite', 'Etikett', 'Gesendet', 'Status', ''].map((t) => h('th', {}, t)))),
+        h('tbody', {}, job.entries.map((entry) => h('tr', { class: `entry-${entry.status}`, title: entry.error ?? '' },
+          h('td', {}, String(entry.pageIndex)),
+          h('td', {}, entry.item.label),
+          h('td', {}, `${entry.sentQuantity}/${entry.item.copies}`),
+          h('td', {}, STATUS_LABELS[entry.status]),
+          h('td', {}, !running && entry.status !== 'pending' && h('button', {
+            type: 'button', title: 'Dieses Etikett erneut drucken', onclick: () => run([entry]),
+          }, '↻')),
+        ))),
+      )),
+    ].filter(Boolean));
+  }
+
+  host.append(
+    h('h2', {}, 'Drucker'),
+    connectButtons,
+    statusHost,
+    h('h3', {}, 'Einstellungen'),
+    overrides,
+    h('h2', {}, 'Drucken'),
+    printButtons,
+    h('h3', {}, 'Job-Protokoll'),
+    jobHost,
+    h('h2', {}, 'Kalibrierung'),
+    calibrationTitle,
+    h('div', { class: 'form' }, calibrationInputs.map((c) => c.node)),
+    testButtons,
+    calibrationPreview,
+  );
+
+  adapter.subscribe((type) => {
+    if (type === 'progress') return;
+    renderStatus();
+    if (type === 'connection') {
+      renderCalibration();
+      renderJob();
+      onProfileChange();
+    }
+  });
+
+  window.addEventListener('beforeunload', (event) => {
+    if (adapter.printing) event.preventDefault();
+  });
+
+  renderStatus();
+  renderCalibration();
+  renderJob();
+
+  return {
+    getPrintProfile,
+    printItems,
+    refresh() {
+      renderStatus();
+      renderCalibration();
+    },
+  };
+}

@@ -1,0 +1,136 @@
+/**
+ * Turns template + record into pixel primitives. SVG preview and print canvas both
+ * draw exactly this, so geometry, line breaks and module sizes cannot diverge.
+ */
+import { mmToPx } from '../model/units.js';
+import { resolveValue, findPlaceholders } from '../data/merge.js';
+import { createCanvasMeasurer, layoutText } from './textLayout.js';
+import { layoutCode } from './barcodeLayout.js';
+
+let defaultServices;
+export function getDefaultServices() {
+  defaultServices ??= { measurer: createCanvasMeasurer(), qrcodeLib: globalThis.qrcode };
+  return defaultServices;
+}
+
+/** Stroke path rectangle for the given strokeAlign (px, not yet snapped). */
+export function rectGeometry(el, dpi) {
+  const x = mmToPx(el.x, dpi);
+  const y = mmToPx(el.y, dpi);
+  const w = mmToPx(el.w, dpi);
+  const h = mmToPx(el.h, dpi);
+  const sw = el.strokeWidthMm > 0 ? Math.max(1, mmToPx(el.strokeWidthMm, dpi)) : 0;
+  const r = Math.min(mmToPx(el.cornerRadiusMm ?? 0, dpi), Math.min(w, h) / 2);
+  if (el.strokeAlign === 'inside') {
+    return { x: x + sw / 2, y: y + sw / 2, w: Math.max(0, w - sw), h: Math.max(0, h - sw), r: Math.max(0, r - sw / 2), sw };
+  }
+  if (el.strokeAlign === 'outside') {
+    return { x: x - sw / 2, y: y - sw / 2, w: w + sw, h: h + sw, r: r > 0 ? r + sw / 2 : 0, sw };
+  }
+  return { x, y, w, h, r, sw };
+}
+
+/**
+ * Outer and inner outline of the stroke ring, aligned to whole pixels so straight
+ * edges stay crisp after binarisation.
+ */
+export function rectOutline(el, dpi) {
+  const g = rectGeometry(el, dpi);
+  const { sw } = g;
+  const half = Math.floor(sw / 2);
+  // For "center" with odd widths the extra pixel goes inwards.
+  const left = el.strokeAlign === 'center' ? g.x - half : g.x - sw / 2;
+  const top = el.strokeAlign === 'center' ? g.y - half : g.y - sw / 2;
+  const width = g.w + sw;
+  const height = g.h + sw;
+  const outerR = g.r > 0 ? g.r + sw / 2 : 0;
+  const outer = { x: left, y: top, w: width, h: height, r: Math.min(outerR, width / 2, height / 2) };
+  const inner = width - 2 * sw > 0 && height - 2 * sw > 0
+    ? { x: left + sw, y: top + sw, w: width - 2 * sw, h: height - 2 * sw, r: Math.max(0, outer.r - sw) }
+    : null;
+  return { outer, inner, sw };
+}
+
+export function lineGeometry(el, dpi) {
+  const x1 = mmToPx(el.x1, dpi);
+  const y1 = mmToPx(el.y1, dpi);
+  const x2 = mmToPx(el.x2, dpi);
+  const y2 = mmToPx(el.y2, dpi);
+  const width = Math.max(1, mmToPx(el.strokeWidthMm, dpi));
+  const half = Math.floor(width / 2);
+  let rect = null;
+  if (y1 === y2) rect = { x: Math.min(x1, x2), y: y1 - half, w: Math.abs(x2 - x1), h: width };
+  else if (x1 === x2) rect = { x: x1 - half, y: Math.min(y1, y2), w: width, h: Math.abs(y2 - y1) };
+  return { x1, y1, x2, y2, width, rect };
+}
+
+const boxPx = (el, dpi) => ({ x: mmToPx(el.x, dpi), y: mmToPx(el.y, dpi), w: mmToPx(el.w, dpi), h: mmToPx(el.h, dpi) });
+
+export function buildElement(el, record, dpi, services) {
+  const item = { id: el.id, type: el.type, el, warnings: [], missing: [], placeholders: [] };
+  let value = '';
+  if (typeof el.value === 'string') {
+    const resolved = resolveValue(el.value, record);
+    value = resolved.text;
+    item.missing = resolved.missing;
+    item.placeholders = findPlaceholders(el.value);
+    item.value = value;
+    if (item.missing.length) item.warnings.push('missingFields');
+  }
+
+  switch (el.type) {
+    case 'text': {
+      item.box = boxPx(el, dpi);
+      item.text = layoutText({ ...el, value, box: item.box, dpi }, services.measurer);
+      if (item.text.hasOverflow) item.warnings.push('overflow');
+      break;
+    }
+    case 'rect': {
+      item.box = boxPx(el, dpi);
+      Object.assign(item, rectOutline(el, dpi));
+      item.fill = el.fill;
+      break;
+    }
+    case 'line':
+      item.line = lineGeometry(el, dpi);
+      break;
+    case 'qr':
+    case 'barcode': {
+      item.box = boxPx(el, dpi);
+      const code = layoutCode(el, value, item.box, dpi, services.qrcodeLib);
+      item.code = code;
+      if (code.text) {
+        item.text = layoutText({
+          value: code.text.value, box: code.text.box, dpi, fontSizePt: code.text.fontSizePt,
+          fontFamily: 'Arial, Helvetica, sans-serif', align: 'center', verticalAlign: 'middle',
+          lineHeight: code.text.lineHeight, overflow: 'shrink',
+        }, services.measurer);
+      }
+      if (code.isUnreadable) item.warnings.push('quietZone');
+      if (code.error) item.warnings.push('encodeError');
+      break;
+    }
+    default:
+      break;
+  }
+  return item;
+}
+
+export function buildScene(template, record, services = getDefaultServices()) {
+  const { dpi } = template.label;
+  const items = template.elements.map((el) => buildElement(el, record ?? {}, dpi, services));
+  return {
+    widthPx: mmToPx(template.label.widthMm, dpi),
+    heightPx: mmToPx(template.label.heightMm, dpi),
+    items,
+    warnings: [...new Set(items.flatMap((i) => i.warnings))],
+    missingFields: [...new Set(items.flatMap((i) => i.missing))],
+  };
+}
+
+export const WARNING_LABELS = {
+  overflow: 'Text läuft über',
+  missingFields: 'Fehlende Felder',
+  quietZone: 'Code zu klein für Ziel-DPI',
+  encodeError: 'Code nicht darstellbar',
+};

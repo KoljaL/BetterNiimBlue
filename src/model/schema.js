@@ -1,0 +1,299 @@
+export const CURRENT_VERSION = 1;
+
+export const PRESETS = [
+  { id: '50x30', name: '50 × 30 mm', widthMm: 50, heightMm: 30 },
+  { id: '40x30', name: '40 × 30 mm', widthMm: 40, heightMm: 30 },
+  { id: '30x20', name: '30 × 20 mm', widthMm: 30, heightMm: 20 },
+];
+
+export const FONT_FAMILIES = [
+  'Arial, Helvetica, sans-serif',
+  'Courier New, monospace',
+  'Times New Roman, serif',
+];
+
+export const ELEMENT_TYPES = ['text', 'rect', 'line', 'qr', 'barcode'];
+
+// Upper bounds keep a broken file from allocating gigantic canvases.
+const MAX_LABEL_MM = 500;
+const MAX_DPI = 1200;
+
+export class ValidationError extends Error {
+  constructor(errors) {
+    super(`Ungültige Vorlage:\n• ${errors.join('\n• ')}`);
+    this.name = 'ValidationError';
+    this.errors = errors;
+  }
+}
+
+export function createId(prefix, taken = new Set()) {
+  let id;
+  do {
+    id = `${prefix}-${Math.random().toString(36).slice(2, 8)}`;
+  } while (taken.has(id));
+  return id;
+}
+
+/** Default element of the given type, placed inside the label. */
+export function createElement(type, label, taken = new Set()) {
+  const W = label.widthMm;
+  const H = label.heightMm;
+  const fit = (v, max) => Math.min(v, Math.max(1, max));
+  const base = { id: createId(type, taken), type, groupId: null, locked: false };
+  switch (type) {
+    case 'text':
+      return {
+        ...base, x: 2, y: 2, w: fit(25, W - 4), h: fit(6, H - 4), value: 'Text',
+        fontSizePt: 10, fontFamily: FONT_FAMILIES[0], fontWeight: 'normal',
+        align: 'left', verticalAlign: 'top', lineHeight: 1.2, overflow: 'shrink',
+      };
+    case 'rect':
+      return {
+        ...base, x: 2, y: 2, w: fit(15, W - 4), h: fit(10, H - 4), cornerRadiusMm: 0,
+        strokeWidthMm: 0.35, strokeAlign: 'inside', fill: 'none',
+      };
+    case 'line':
+      return { ...base, x1: 2, y1: H / 2, x2: fit(W - 2, W), y2: H / 2, strokeWidthMm: 0.25 };
+    case 'qr': {
+      const side = fit(12, Math.min(W, H) - 4);
+      return { ...base, x: 2, y: 2, w: side, h: side, value: 'https://example.com', errorCorrection: 'M', quietZoneModules: 2 };
+    }
+    case 'barcode':
+      return {
+        ...base, x: 2, y: 2, w: fit(30, W - 4), h: fit(11, H - 4), value: '1234567890',
+        symbology: 'code128', quietZoneModules: 10, showText: true,
+      };
+    default:
+      throw new Error(`Unbekannter Elementtyp: ${type}`);
+  }
+}
+
+export function createDefaultTemplate(presetId = '50x30') {
+  const preset = PRESETS.find((p) => p.id === presetId) ?? PRESETS[0];
+  const W = preset.widthMm;
+  const H = preset.heightMm;
+  const small = H < 25;
+  const qrSide = small ? 8 : 12;
+  const codeY = small ? 10 : 16;
+  const codeH = small ? 8 : 11;
+  const margin = 1;
+  const inset = small ? 2 : 2.5;
+  return {
+    version: CURRENT_VERSION,
+    label: {
+      widthMm: W,
+      heightMm: H,
+      cornerRadiusMm: 2,
+      dpi: 203,
+      marginsMm: { top: margin, right: margin, bottom: margin, left: margin },
+    },
+    print: { density: 3, threshold: 128 },
+    elements: [
+      {
+        id: 'title', type: 'text', groupId: null, x: inset, y: small ? 2 : 3, w: W - 2 * inset,
+        h: small ? 6 : 10, value: '{{titel}}', fontSizePt: small ? 8 : 11,
+        fontFamily: FONT_FAMILIES[0], fontWeight: 'bold', align: 'left', verticalAlign: 'top',
+        lineHeight: 1.2, overflow: 'shrink', locked: false,
+      },
+      {
+        id: 'border', type: 'rect', groupId: null, x: 1, y: 1, w: W - 2, h: H - 2,
+        cornerRadiusMm: 1.5, strokeWidthMm: 0.35, strokeAlign: 'inside', fill: 'none', locked: true,
+      },
+      {
+        id: 'divider', type: 'line', groupId: null, x1: inset, y1: small ? 9 : 14,
+        x2: W - inset, y2: small ? 9 : 14, strokeWidthMm: 0.25, locked: false,
+      },
+      {
+        id: 'code', type: 'qr', groupId: null, x: W - (small ? 1.5 : 4) - qrSide, y: codeY,
+        w: qrSide, h: qrSide, value: '{{nr}}', errorCorrection: 'M', quietZoneModules: 2, locked: false,
+      },
+      {
+        id: 'ean', type: 'barcode', groupId: null, x: inset, y: codeY,
+        w: W - inset - qrSide - (small ? 2.5 : 5.5), h: codeH, value: '{{nr}}',
+        symbology: 'code128', quietZoneModules: 10, showText: true, locked: false,
+      },
+    ],
+  };
+}
+
+const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const isNumber = (v) => typeof v === 'number' && Number.isFinite(v);
+const describe = (v) => (v === undefined ? 'fehlt' : `ist ${JSON.stringify(v)}`);
+
+/**
+ * Reads one object field by field, applies defaults and collects errors.
+ */
+function reader(source, path, errors) {
+  const out = {};
+  const field = (key, check, expected, fallback) => {
+    let v = source[key];
+    if (v === undefined && fallback !== undefined) v = fallback;
+    if (!check(v)) {
+      errors.push(`${path}.${key}: erwartet ${expected}, ${describe(v)}`);
+    }
+    out[key] = v;
+    return v;
+  };
+  return {
+    out,
+    num: (k, fallback) => field(k, isNumber, 'eine Zahl', fallback),
+    positive: (k, fallback) => field(k, (v) => isNumber(v) && v > 0, 'eine Zahl > 0', fallback),
+    nonNegative: (k, fallback) => field(k, (v) => isNumber(v) && v >= 0, 'eine Zahl >= 0', fallback),
+    atLeast: (k, min, fallback) => field(k, (v) => isNumber(v) && v >= min, `eine Zahl >= ${min}`, fallback),
+    int: (k, min, max, fallback) => field(
+      k,
+      (v) => Number.isInteger(v) && v >= min && v <= max,
+      max === Infinity ? `eine Ganzzahl >= ${min}` : `eine Ganzzahl ${min}..${max}`,
+      fallback,
+    ),
+    str: (k, fallback) => field(k, (v) => typeof v === 'string', 'einen String', fallback),
+    nonEmpty: (k) => field(k, (v) => typeof v === 'string' && v.trim() !== '', 'einen nicht-leeren String'),
+    bool: (k, fallback) => field(k, (v) => typeof v === 'boolean', 'true oder false', fallback),
+    oneOf: (k, values, fallback) => field(
+      k,
+      (v) => values.includes(v),
+      values.map((x) => `"${x}"`).join(' | '),
+      fallback,
+    ),
+  };
+}
+
+function validateLabel(raw, errors) {
+  if (!isObject(raw)) {
+    errors.push(`label: erwartet ein Objekt, ${describe(raw)}`);
+    return null;
+  }
+  const r = reader(raw, 'label', errors);
+  for (const key of ['widthMm', 'heightMm']) {
+    const v = r.positive(key);
+    if (isNumber(v) && v > MAX_LABEL_MM) errors.push(`label.${key}: maximal ${MAX_LABEL_MM} mm`);
+  }
+  r.nonNegative('cornerRadiusMm', 0);
+  r.int('dpi', 1, MAX_DPI, 203);
+  if (!isObject(raw.marginsMm)) {
+    errors.push(`label.marginsMm: erwartet ein Objekt { top, right, bottom, left }, ${describe(raw.marginsMm)}`);
+  } else {
+    const m = reader(raw.marginsMm, 'label.marginsMm', errors);
+    for (const side of ['top', 'right', 'bottom', 'left']) m.nonNegative(side);
+    r.out.marginsMm = m.out;
+  }
+  return r.out;
+}
+
+function validateElement(raw, index, ids, errors) {
+  const path = `elements[${index}]`;
+  if (!isObject(raw)) {
+    errors.push(`${path}: erwartet ein Objekt, ${describe(raw)}`);
+    return null;
+  }
+  const r = reader(raw, path, errors);
+  const id = r.nonEmpty('id');
+  if (typeof id === 'string' && id.trim() !== '') {
+    if (ids.has(id)) errors.push(`${path}.id: "${id}" ist nicht eindeutig`);
+    ids.add(id);
+  }
+  const type = r.oneOf('type', ELEMENT_TYPES);
+  const groupId = raw.groupId === undefined ? null : raw.groupId;
+  if (groupId !== null && typeof groupId !== 'string') {
+    errors.push(`${path}.groupId: erwartet String oder null, ${describe(groupId)}`);
+  }
+  r.out.groupId = groupId;
+  r.bool('locked', false);
+
+  const box = () => {
+    r.num('x');
+    r.num('y');
+    r.positive('w');
+    r.positive('h');
+  };
+
+  switch (type) {
+    case 'text':
+      box();
+      r.str('value');
+      r.positive('fontSizePt');
+      r.nonEmpty('fontFamily');
+      r.oneOf('fontWeight', ['normal', 'bold'], 'normal');
+      r.oneOf('align', ['left', 'center', 'right']);
+      r.oneOf('verticalAlign', ['top', 'middle', 'bottom'], 'top');
+      r.atLeast('lineHeight', 0.8, 1.2);
+      r.oneOf('overflow', ['clip', 'wrap', 'shrink', 'warn']);
+      break;
+    case 'rect':
+      box();
+      r.nonNegative('cornerRadiusMm', 0);
+      r.nonNegative('strokeWidthMm');
+      r.oneOf('strokeAlign', ['center', 'inside', 'outside']);
+      r.oneOf('fill', ['none', 'black', 'white']);
+      break;
+    case 'line':
+      r.num('x1');
+      r.num('y1');
+      r.num('x2');
+      r.num('y2');
+      r.positive('strokeWidthMm');
+      break;
+    case 'qr':
+      box();
+      r.str('value');
+      r.oneOf('errorCorrection', ['L', 'M', 'Q', 'H'], 'M');
+      r.int('quietZoneModules', 0, Infinity, 2);
+      break;
+    case 'barcode':
+      box();
+      r.str('value');
+      r.oneOf('symbology', ['code128']);
+      r.int('quietZoneModules', 0, Infinity, 10);
+      r.bool('showText', true);
+      break;
+    default:
+      break;
+  }
+  return r.out;
+}
+
+/** Returns a normalized copy of the template or throws {@link ValidationError}. */
+export function validateTemplate(raw) {
+  const errors = [];
+  if (!isObject(raw)) throw new ValidationError(['Wurzel: erwartet ein JSON-Objekt']);
+
+  if (!Number.isInteger(raw.version) || raw.version < 1) {
+    errors.push(`version: erwartet eine Ganzzahl >= 1, ${describe(raw.version)}`);
+  } else if (raw.version > CURRENT_VERSION) {
+    errors.push(`version: ${raw.version} wird nicht unterstützt (aktuell: ${CURRENT_VERSION})`);
+  }
+
+  const label = validateLabel(raw.label, errors);
+
+  const printRaw = raw.print === undefined ? {} : raw.print;
+  let print = null;
+  if (!isObject(printRaw)) {
+    errors.push(`print: erwartet ein Objekt, ${describe(printRaw)}`);
+  } else {
+    const p = reader(printRaw, 'print', errors);
+    p.int('density', 1, 5, 3);
+    p.int('threshold', 1, 254, 128);
+    print = p.out;
+  }
+
+  let elements = [];
+  if (!Array.isArray(raw.elements)) {
+    errors.push(`elements: erwartet ein Array, ${describe(raw.elements)}`);
+  } else {
+    const ids = new Set();
+    elements = raw.elements.map((el, i) => validateElement(el, i, ids, errors));
+  }
+
+  if (errors.length) throw new ValidationError(errors);
+  return { version: raw.version, label, print, elements };
+}
+
+export function parseTemplateJson(text) {
+  let data;
+  try {
+    data = JSON.parse(text.replace(/^\uFEFF/, ''));
+  } catch (e) {
+    throw new ValidationError([`Kein gültiges JSON: ${e.message}`]);
+  }
+  return validateTemplate(data);
+}

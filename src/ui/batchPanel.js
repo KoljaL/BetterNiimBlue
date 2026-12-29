@@ -1,0 +1,309 @@
+/** Data import (JSON/CSV/TSV), column mapping, contact sheet and PNG export. */
+import { parseTable, autoMap, applyMapping } from '../data/csvImport.js';
+import { extractFields, parseJsonRecords } from '../data/merge.js';
+import { renderPrintCanvas } from '../render/printCanvas.js';
+import { buildScene, WARNING_LABELS } from '../render/scene.js';
+import { h, select, toast, downloadBlob } from './dom.js';
+
+const MAX_SHEET_HEIGHT = 16_000;
+const SHEET_GAP = 16;
+
+/** Lays canvases out in a grid; returns one canvas per page so browser size limits are not exceeded. */
+export function composeContactSheets(canvases, columns) {
+  const cellW = Math.max(...canvases.map((c) => c.width));
+  const cellH = Math.max(...canvases.map((c) => c.height));
+  const cols = Math.max(1, Math.min(columns, canvases.length));
+  const rowsPerSheet = Math.max(1, Math.floor((MAX_SHEET_HEIGHT - SHEET_GAP) / (cellH + SHEET_GAP)));
+  const sheets = [];
+  for (let start = 0; start < canvases.length; start += cols * rowsPerSheet) {
+    const chunk = canvases.slice(start, start + cols * rowsPerSheet);
+    const sheet = document.createElement('canvas');
+    sheet.width = cols * (cellW + SHEET_GAP) + SHEET_GAP;
+    sheet.height = Math.ceil(chunk.length / cols) * (cellH + SHEET_GAP) + SHEET_GAP;
+    const ctx = sheet.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, sheet.width, sheet.height);
+    ctx.strokeStyle = '#999999';
+    chunk.forEach((canvas, i) => {
+      const x = SHEET_GAP + (i % cols) * (cellW + SHEET_GAP);
+      const y = SHEET_GAP + Math.floor(i / cols) * (cellH + SHEET_GAP);
+      ctx.drawImage(canvas, x, y);
+      ctx.strokeRect(x - 0.5, y - 0.5, canvas.width + 1, canvas.height + 1);
+    });
+    sheets.push(sheet);
+  }
+  return sheets;
+}
+
+const recordSummary = (record) => Object.values(record).filter((v) => v !== '' && v != null).slice(0, 3).join(' · ');
+
+export function createBatchPanel({ host, store, onOpenRecord, onPrint }) {
+  let mode = 'sim';
+  let columns = 3;
+  let csv = null;
+  let dirty = true;
+  let visible = false;
+  let singleSelected = true;
+  let singleCopies = 1;
+  let observer = null;
+  let refreshTimer = null;
+
+  const fileInput = h('input', {
+    type: 'file', accept: '.csv,.tsv,.txt,.json', hidden: true,
+    onchange: async (e) => {
+      const [file] = e.target.files;
+      e.target.value = '';
+      if (file) importText(await file.text(), file.name);
+    },
+  });
+  const pasteArea = h('textarea', {
+    rows: 3, spellcheck: false, placeholder: 'CSV/TSV (z. B. aus Excel) oder JSON-Array hier einfügen …', 'aria-label': 'Daten einfügen',
+  });
+  const mappingHost = h('div', { class: 'mapping', hidden: true });
+  const summary = h('p', { class: 'summary' });
+  const grid = h('div', { class: 'sheet-grid' });
+
+  const toolbar = h('div', { class: 'batch-toolbar' },
+    h('button', { type: 'button', onclick: () => setAll(true) }, 'Alle'),
+    h('button', { type: 'button', onclick: () => setAll(false) }, 'Keine'),
+    h('label', {}, 'Vorschau ', select([['sim', '1-Bit-Simulation'], ['layout', 'Layout']], mode, (v) => { mode = v; renderGrid(); })),
+    h('label', {}, 'PNG-Spalten ', h('input', {
+      type: 'number', min: 1, max: 12, value: columns, class: 'narrow',
+      onchange: (e) => { columns = Math.max(1, Math.min(12, Math.round(e.target.valueAsNumber) || 3)); e.target.value = columns; },
+    })),
+    h('button', { type: 'button', onclick: exportPng }, 'PNG exportieren'),
+    h('button', { type: 'button', class: 'primary', onclick: () => onPrint(selectedItems()) }, 'Ausgewählte drucken'),
+  );
+
+  host.append(
+    h('div', { class: 'import' },
+      h('div', { class: 'buttons' },
+        h('button', { type: 'button', onclick: () => fileInput.click() }, 'Daten importieren (CSV/TSV/JSON) …'),
+        h('button', { type: 'button', onclick: () => { if (pasteArea.value.trim()) importText(pasteArea.value, 'Zwischenablage'); } }, 'Eingefügtes übernehmen'),
+        h('button', { type: 'button', onclick: () => { csv = null; renderMapping(); store.setRecords([]); } }, 'Datensätze leeren'),
+        fileInput,
+      ),
+      pasteArea,
+      mappingHost,
+    ),
+    toolbar,
+    summary,
+    grid,
+  );
+
+  function importText(text, name) {
+    try {
+      const trimmed = text.replace(/^\uFEFF/, '').trimStart();
+      const isJson = /\.json$/i.test(name)
+        || (!/\.(csv|tsv)$/i.test(name) && (trimmed.startsWith('[') || trimmed.startsWith('{')));
+      if (isJson) {
+        const records = parseJsonRecords(text);
+        csv = null;
+        renderMapping();
+        store.setRecords(records);
+        pasteArea.value = '';
+        toast(`${records.length} Datensätze aus ${name} übernommen`);
+        return;
+      }
+      const table = parseTable(text, { placeholders: extractFields(store.state.template) });
+      if (!table.rows.length) throw new Error('Keine Datenzeilen gefunden');
+      csv = { text, name, delimiter: '', table, mapping: autoMap(table, extractFields(store.state.template)) };
+      renderMapping();
+    } catch (e) {
+      toast(e.message, 'error');
+    }
+  }
+
+  function reparse(patch) {
+    try {
+      const placeholders = extractFields(store.state.template);
+      const delimiter = patch.delimiter ?? csv.delimiter;
+      const table = parseTable(csv.text, {
+        delimiter, placeholders, hasHeader: patch.hasHeader ?? csv.table.hasHeader,
+      });
+      Object.assign(csv, { delimiter, table, mapping: autoMap(table, placeholders) });
+      renderMapping();
+    } catch (e) {
+      toast(e.message, 'error');
+    }
+  }
+
+  function renderMapping() {
+    mappingHost.hidden = !csv;
+    if (!csv) {
+      mappingHost.replaceChildren();
+      return;
+    }
+    const { table, mapping } = csv;
+    const columnOptions = [['', '— nicht zuordnen —'], ...table.headers.map((name, i) => [String(i), name])];
+    const names = { ',': 'Komma', ';': 'Semikolon', '\t': 'Tabulator' };
+    const fields = Object.keys(mapping);
+
+    mappingHost.replaceChildren(
+      h('h3', {}, `Spalten-Zuordnung: ${csv.name}`),
+      h('div', { class: 'batch-toolbar' },
+        h('label', {}, 'Trennzeichen ', select(
+          [['', `Automatisch (${names[table.delimiter]})`], ...Object.entries(names)],
+          csv.delimiter,
+          (v) => reparse({ delimiter: v }),
+        )),
+        h('label', { class: 'check' }, h('input', {
+          type: 'checkbox', checked: table.hasHeader, onchange: (e) => reparse({ hasHeader: e.target.checked }),
+        }), 'Erste Zeile ist Kopfzeile'),
+      ),
+      h('div', { class: 'mapping-fields' },
+        fields.length
+          ? fields.map((field) => h('label', { class: 'field' }, h('span', {}, `{{${field}}}`), select(
+            columnOptions,
+            mapping[field] === null ? '' : String(mapping[field]),
+            (v) => { mapping[field] = v === '' ? null : Number(v); },
+            { dataset: { field } },
+          )))
+          : h('p', { class: 'help' }, 'Die Vorlage enthält keine Platzhalter; alle Spalten stehen unter ihrem Namen zur Verfügung.'),
+      ),
+      h('div', { class: 'table-wrap' }, h('table', {},
+        h('thead', {}, h('tr', {}, table.headers.map((c) => h('th', {}, c)))),
+        h('tbody', {}, table.rows.slice(0, 5).map((row) => h('tr', {}, table.headers.map((_, i) => h('td', {}, row[i] ?? ''))))),
+      )),
+      h('div', { class: 'buttons' },
+        h('button', {
+          type: 'button', class: 'primary',
+          onclick: () => {
+            const records = applyMapping(csv.table, csv.mapping);
+            csv = null;
+            pasteArea.value = '';
+            renderMapping();
+            store.setRecords(records);
+            toast(`${records.length} Datensätze übernommen`);
+          },
+        }, `${table.rows.length} Datensätze übernehmen`),
+        h('button', { type: 'button', onclick: () => { csv = null; renderMapping(); } }, 'Abbrechen'),
+      ),
+    );
+  }
+
+  /** Selected labels as print/export items. Without data the current label is the only item. */
+  function selectedItems() {
+    const { records, recordOptions } = store.state;
+    if (!records.length) {
+      return singleSelected ? [{ data: {}, copies: singleCopies, label: 'Etikett' }] : [];
+    }
+    return records
+      .map((data, i) => ({ data, copies: recordOptions[i].copies, label: `#${i + 1} ${recordSummary(data)}`, index: i }))
+      .filter((item) => recordOptions[item.index].selected);
+  }
+
+  function setAll(selected) {
+    singleSelected = selected;
+    store.setAllSelected(selected);
+    grid.querySelectorAll('input[type="checkbox"]').forEach((box) => { box.checked = selected; });
+    updateSummary();
+  }
+
+  const renderLabel = (data) => renderPrintCanvas(store.state.template, data, null, 'top', { binarize: mode === 'sim' });
+
+  async function exportPng() {
+    const items = selectedItems();
+    if (!items.length) {
+      toast('Keine Etiketten ausgewählt', 'error');
+      return;
+    }
+    const sheets = composeContactSheets(items.map((item) => renderLabel(item.data)), columns);
+    for (const [i, sheet] of sheets.entries()) {
+      const blob = await new Promise((resolve) => sheet.toBlob(resolve, 'image/png'));
+      if (!blob) {
+        toast('PNG konnte nicht erzeugt werden', 'error');
+        return;
+      }
+      downloadBlob(blob, sheets.length > 1 ? `etiketten-${i + 1}.png` : 'etiketten.png');
+    }
+    toast(`${items.length} Etiketten exportiert`);
+  }
+
+  let warningCount = 0;
+  function updateSummary() {
+    const total = store.state.records.length;
+    summary.textContent = total
+      ? `${total} Datensätze · ${selectedItems().length} ausgewählt · ${warningCount} mit Warnungen`
+      : `Keine Datensätze – Vorschau des aktuellen Etiketts · ${warningCount ? 'mit Warnungen' : 'ohne Warnungen'}`;
+  }
+
+  function card(data, index, scene) {
+    const options = index === null ? { selected: singleSelected, copies: singleCopies } : store.state.recordOptions[index];
+    const set = (patch) => {
+      if (index === null) {
+        singleSelected = patch.selected ?? singleSelected;
+        singleCopies = patch.copies ?? singleCopies;
+      } else {
+        store.setRecordOption(index, patch);
+      }
+      updateSummary();
+    };
+    const preview = h('button', {
+      type: 'button', class: 'preview', title: 'Im Editor öffnen', onclick: () => onOpenRecord(index ?? 0),
+    });
+    preview.render = () => preview.replaceChildren(renderLabel(data));
+    // Placeholder with the label's aspect ratio until the card scrolls into view.
+    preview.style.aspectRatio = `${scene.widthPx} / ${scene.heightPx}`;
+
+    return h('div', { class: 'card' },
+      h('div', { class: 'card-head' },
+        h('label', { class: 'check' },
+          h('input', { type: 'checkbox', checked: options.selected, onchange: (e) => set({ selected: e.target.checked }) }),
+          index === null ? 'Etikett' : `#${index + 1}`),
+        h('label', {}, '× ', h('input', {
+          type: 'number', min: 1, max: 999, value: options.copies, class: 'narrow', title: 'Kopien',
+          onchange: (e) => {
+            const copies = Math.max(1, Math.min(999, Math.round(e.target.valueAsNumber) || 1));
+            e.target.value = copies;
+            set({ copies });
+          },
+        })),
+      ),
+      preview,
+      h('div', { class: 'badges' }, scene.warnings.map((key) => h('span', {
+        class: `badge badge-${key}`,
+        title: key === 'missingFields' ? scene.missingFields.join(', ') : WARNING_LABELS[key],
+      }, key === 'missingFields' ? `${WARNING_LABELS[key]}: ${scene.missingFields.join(', ')}` : WARNING_LABELS[key]))),
+    );
+  }
+
+  function renderGrid() {
+    dirty = false;
+    observer?.disconnect();
+    observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        entry.target.render();
+        observer.unobserve(entry.target);
+      }
+    }, { root: null, rootMargin: '200px' });
+
+    const { records } = store.state;
+    const list = records.length ? records.map((r, i) => [r, i]) : [[{}, null]];
+    warningCount = 0;
+    const cards = list.map(([data, index]) => {
+      const scene = buildScene(store.state.template, data);
+      if (scene.warnings.length) warningCount += 1;
+      return card(data, index, scene);
+    });
+    grid.replaceChildren(...cards);
+    grid.querySelectorAll('.preview').forEach((p) => observer.observe(p));
+    updateSummary();
+  }
+
+  return {
+    selectedItems,
+    importText,
+    setVisible(value) {
+      visible = value;
+      if (visible && dirty) renderGrid();
+    },
+    invalidate() {
+      dirty = true;
+      clearTimeout(refreshTimer);
+      // Debounced: typing in the inspector must not rebuild hundreds of cards per keystroke.
+      if (visible) refreshTimer = setTimeout(renderGrid, 150);
+    },
+  };
+}
