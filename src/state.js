@@ -7,8 +7,9 @@ export const HISTORY_LIMIT = 50;
 const TEMPLATE_KEY = 'bnb.template';
 const RECORDS_KEY = 'bnb.records';
 const SETTINGS_KEY = 'bnb.settings';
+const BT_DEVICE_KEY = 'bnb.btDevice';
 
-export const DEFAULT_SETTINGS = { gridMm: 0.5, smartGuides: true, preset: '50x30' };
+export const DEFAULT_SETTINGS = { gridMm: 0.5, smartGuides: true, preset: '50x30', btAutoConnect: false };
 export const SAMPLE_RECORDS = [{ titel: 'M3 × 12 Zylinderschraube', nr: 'A-01' }];
 
 // ---- element geometry ------------------------------------------------------
@@ -164,6 +165,27 @@ export function loadCalibration(storage, model, label) {
 
 export function saveCalibration(storage, model, label, calibration) {
   return writeJson(storage, calibrationKey(model, label), calibration);
+}
+
+export function loadBluetoothDevice(storage) {
+  const stored = readJson(storage, BT_DEVICE_KEY);
+  if (!stored || typeof stored.id !== 'string' || !stored.id) return null;
+  return { id: stored.id, name: typeof stored.name === 'string' ? stored.name : '' };
+}
+
+export function saveBluetoothDevice(storage, device) {
+  if (!device || typeof device.id !== 'string' || !device.id) return false;
+  return writeJson(storage, BT_DEVICE_KEY, { id: device.id, name: device.name ?? '' });
+}
+
+export function clearBluetoothDevice(storage) {
+  try {
+    if (typeof storage?.removeItem === 'function') storage.removeItem(BT_DEVICE_KEY);
+    else storage?.setItem?.(BT_DEVICE_KEY, '');
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 const withRecordOptions = (records) => records.map(() => ({ selected: true, copies: 1 }));

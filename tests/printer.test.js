@@ -5,7 +5,7 @@ import {
   NiimbotAdapter, createJob, createJobControl, pendingEntries, failedEntries,
 } from '../src/printer/niimbotAdapter.js';
 import { fitToPrinthead } from '../src/render/printCanvas.js';
-import { loadVendor } from './helpers.js';
+import { loadVendor, memoryStorage } from './helpers.js';
 
 loadVendor('niimbluelib.min.js');
 const lib = globalThis.niimbluelib;
@@ -157,4 +157,192 @@ test('connect refuses insecure contexts and unsupported transports', async () =>
   await assert.rejects(insecure.connect('bluetooth'), /Secure Context/);
   const unsupported = new NiimbotAdapter({ getLib: () => lib, env: { isSecureContext: true } });
   await assert.rejects(unsupported.connect('serial'), /nicht unterstützt/);
+});
+
+function createFakeBluetoothRig({ withGetDevices = true } = {}) {
+  const listeners = new Map();
+  let watching = false;
+  let online = true;
+  let activeClient = null;
+  const connectCalls = [];
+
+  const device = {
+    id: 'dev-b1-mac',
+    name: 'B1-Lab',
+    get watchingAdvertisements() { return watching; },
+    addEventListener(type, fn) {
+      if (!listeners.has(type)) listeners.set(type, new Set());
+      listeners.get(type).add(fn);
+    },
+    removeEventListener(type, fn) {
+      listeners.get(type)?.delete(fn);
+    },
+    emitAd() {
+      listeners.get('advertisementreceived')?.forEach((fn) => fn({ device }));
+    },
+    async watchAdvertisements({ signal } = {}) {
+      watching = true;
+      signal?.addEventListener('abort', () => { watching = false; }, { once: true });
+    },
+  };
+
+  class MockBtClient extends lib.NiimbotAbstractClient {
+    constructor() {
+      super();
+      this.connectedState = false;
+      this.gattServer = undefined;
+    }
+
+    isConnected() { return this.connectedState; }
+
+    async fetchRfidInfo() { return {}; }
+
+    startHeartbeat() {}
+
+    stopHeartbeat() {}
+
+    async connect(opts) {
+      connectCalls.push(opts?.authorizedDevice ?? null);
+      if (!online) throw new Error('NetworkError: Printer offline');
+      const target = opts?.authorizedDevice ?? device;
+      this.gattServer = { device: target };
+      this.connectedState = true;
+      this.printerInfo.modelId = MODEL_B1;
+      this.printerInfo.printheadWidth = 384;
+      activeClient = this;
+      return { deviceName: target.name, result: 90 };
+    }
+
+    async disconnect() {
+      this.connectedState = false;
+      this.gattServer = undefined;
+    }
+
+    dropLink() {
+      this.connectedState = false;
+      this.gattServer = undefined;
+      this.emit('disconnect', new lib.DisconnectEvent());
+    }
+  }
+
+  const fakeBluetooth = {
+    requestDevice: async () => device,
+    ...(withGetDevices ? { getDevices: async () => [device] } : {}),
+  };
+
+  const fakeLib = {
+    ...lib,
+    NiimbotBluetoothClient: MockBtClient,
+  };
+
+  return {
+    device,
+    fakeLib,
+    env: { isSecureContext: true, navigator: { bluetooth: fakeBluetooth } },
+    connectCalls,
+    setOnline: (v) => { online = v; },
+    getActiveClient: () => activeClient,
+  };
+}
+
+const waitUntil = async (predicate, timeoutMs = 1000) => {
+  const start = Date.now();
+  while (!predicate()) {
+    if (Date.now() - start > timeoutMs) throw new Error('Timed out waiting for condition');
+    await new Promise((r) => setTimeout(r, 5));
+  }
+};
+
+test('pairing persists device id and auto-connects after reload via getDevices and advertisements', async () => {
+  const storage = memoryStorage();
+  const rig = createFakeBluetoothRig();
+
+  const first = new NiimbotAdapter({
+    getLib: () => rig.fakeLib,
+    env: rig.env,
+    storage,
+    reconnectOptions: { baseDelayMs: 20, maxDelayMs: 80, adWaitMs: 60 },
+  });
+  await first.connect('bluetooth');
+  assert.equal(first.connected, true);
+  assert.deepEqual(first.getSavedBluetoothDevice(), { id: 'dev-b1-mac', name: 'B1-Lab' });
+  await first.disconnect();
+
+  // Simulate page reload with a fresh adapter sharing storage.
+  rig.connectCalls.length = 0;
+  const reloaded = new NiimbotAdapter({
+    getLib: () => rig.fakeLib,
+    env: rig.env,
+    storage,
+    reconnectOptions: { baseDelayMs: 20, maxDelayMs: 80, adWaitMs: 60 },
+  });
+  reloaded.setAutoConnect(true);
+  await waitUntil(() => rig.device.watchingAdvertisements);
+  rig.device.emitAd();
+  await waitUntil(() => reloaded.connected);
+
+  assert.equal(rig.connectCalls.length, 1);
+  assert.equal(rig.connectCalls[0], rig.device);
+  assert.equal(reloaded.deviceName, 'B1-Lab');
+  assert.equal(rig.device.watchingAdvertisements, false);
+  await reloaded.disconnect();
+});
+
+test('unexpected disconnect retries with backoff, wakes on advertisement, and manual disconnect pauses', async () => {
+  const storage = memoryStorage();
+  const rig = createFakeBluetoothRig();
+  const adapter = new NiimbotAdapter({
+    getLib: () => rig.fakeLib,
+    env: rig.env,
+    storage,
+    reconnectOptions: { baseDelayMs: 500, maxDelayMs: 2000, adWaitMs: 15 },
+  });
+
+  await adapter.connect('bluetooth');
+  adapter.setAutoConnect(true);
+
+  // Printer powers off and drops BLE link -> enters long backoff wait (500 ms).
+  rig.setOnline(false);
+  rig.getActiveClient().dropLink();
+  await waitUntil(() => adapter.getAutoConnectStatus().state === 'waiting');
+  assert.equal(adapter.connected, false);
+  assert.equal(adapter.getAutoConnectStatus().attempt, 1);
+
+  // Printer switches back on and sends an advertisement -> wakes immediately without waiting 500 ms.
+  rig.setOnline(true);
+  const beforeWake = Date.now();
+  rig.device.emitAd();
+  await waitUntil(() => adapter.connected, 200);
+  assert.ok(Date.now() - beforeWake < 200);
+
+  // Manual disconnect pauses auto-reconnect; reconnectNow resumes on demand.
+  await adapter.disconnect();
+  assert.equal(adapter.connected, false);
+  assert.equal(adapter.getAutoConnectStatus().paused, true);
+  assert.equal(adapter.getAutoConnectStatus().state, 'idle');
+
+  await adapter.reconnectNow();
+  assert.equal(adapter.connected, true);
+  assert.equal(adapter.getAutoConnectStatus().paused, false);
+
+  await adapter.disconnect();
+});
+
+test('auto-connect reports needs-flag without getDevices and needs-pairing after forgetting device', async () => {
+  const storage = memoryStorage();
+  const initialRig = createFakeBluetoothRig({ withGetDevices: false });
+  const pairSession = new NiimbotAdapter({ getLib: () => initialRig.fakeLib, env: initialRig.env, storage });
+  await pairSession.connect('bluetooth');
+  await pairSession.disconnect();
+
+  // Reload in browser without experimental getDevices() flag enabled.
+  const reloadedNoFlag = new NiimbotAdapter({ getLib: () => initialRig.fakeLib, env: initialRig.env, storage });
+  reloadedNoFlag.setAutoConnect(true);
+  await waitUntil(() => reloadedNoFlag.getAutoConnectStatus().state === 'needs-flag');
+  assert.equal(reloadedNoFlag.canReconnectNow(), false);
+
+  reloadedNoFlag.forgetBluetoothDevice();
+  assert.equal(reloadedNoFlag.getSavedBluetoothDevice(), null);
+  assert.equal(reloadedNoFlag.getAutoConnectStatus().state, 'needs-pairing');
+  reloadedNoFlag.setAutoConnect(false);
 });

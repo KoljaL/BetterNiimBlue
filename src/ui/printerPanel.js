@@ -47,6 +47,21 @@ export function createPrinterPanel({ host, store, adapter, getBatchItems, onProf
 
   const statusHost = h('div', { class: 'printer-status' });
   const connectButtons = h('div', { class: 'buttons' });
+  const autoConnectInput = h('input', {
+    type: 'checkbox',
+    name: 'btAutoConnect',
+    checked: Boolean(settings().btAutoConnect),
+    onchange: (e) => {
+      const enabled = e.target.checked;
+      store.setSettings({ btAutoConnect: enabled });
+      adapter.setAutoConnect(enabled);
+      statusSignature = null;
+      renderStatus();
+    },
+  });
+  const autoConnectToggle = h('div', { class: 'buttons' },
+    h('label', { class: 'check' }, autoConnectInput, 'Bluetooth automatisch verbinden & halten'),
+  );
 
   async function connect(transport) {
     try {
@@ -62,11 +77,27 @@ export function createPrinterPanel({ host, store, adapter, getBatchItems, onProf
     }
   }
 
+  async function reconnectSaved() {
+    try {
+      connectButtons.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+      statusHost.replaceChildren(h('p', {}, 'Verbinde automatisch …'));
+      await adapter.reconnectNow();
+      toast('Drucker verbunden');
+    } catch (e) {
+      toast(`Wiederverbindung fehlgeschlagen: ${e?.message ?? e}`, 'error');
+    } finally {
+      statusSignature = null;
+      renderStatus();
+    }
+  }
+
   function renderStatus() {
+    autoConnectInput.checked = Boolean(settings().btAutoConnect);
     renderActions();
     const available = adapter.availability();
     const info = adapter.getInfo();
-    const signature = JSON.stringify([available, info, adapter.printing, label().dpi]);
+    const auto = adapter.getAutoConnectStatus();
+    const signature = JSON.stringify([available, info, auto, adapter.printing, label().dpi]);
     if (signature === statusSignature) return;
     statusSignature = signature;
     const notes = [];
@@ -74,13 +105,24 @@ export function createPrinterPanel({ host, store, adapter, getBatchItems, onProf
     if (available.secure && !available.bluetooth && !available.serial) {
       notes.push('Dieser Browser unterstützt weder Web Bluetooth noch Web Serial (Chrome oder Edge verwenden).');
     }
+    if (auto.enabled && !info) {
+      if (auto.state === 'needs-flag') {
+        notes.push('Für Auto-Verbindung nach Neuladen der Seite muss in Chrome chrome://flags/#enable-experimental-web-platform-features aktiviert sein.');
+      } else if (auto.state === 'needs-pairing' && auto.savedDevice) {
+        notes.push(`Keine aktive Browser-Freigabe für „${auto.savedDevice.name || auto.savedDevice.id}“. Bitte einmalig erneut über „Bluetooth verbinden“ koppeln.`);
+      }
+    }
 
+    const canManualReconnect = !info && Boolean(auto.savedDevice) && !auto.connecting
+      && available.bluetooth && auto.state !== 'needs-flag' && auto.state !== 'needs-pairing'
+      && (available.bluetoothAutoReconnect || Boolean(adapter.bluetoothDevice));
     connectButtons.replaceChildren(...(info
       ? [h('button', { type: 'button', onclick: () => adapter.disconnect(), disabled: adapter.printing }, 'Trennen')]
       : [
-        h('button', { type: 'button', class: 'primary', disabled: !available.bluetooth, onclick: () => connect('bluetooth') }, 'Bluetooth verbinden'),
-        h('button', { type: 'button', disabled: !available.serial, onclick: () => connect('serial') }, 'USB (Seriell) verbinden'),
-      ]));
+        h('button', { type: 'button', class: 'primary', disabled: !available.bluetooth || auto.connecting, onclick: () => connect('bluetooth') }, 'Bluetooth verbinden'),
+        h('button', { type: 'button', disabled: !available.serial || auto.connecting, onclick: () => connect('serial') }, 'USB (Seriell) verbinden'),
+        canManualReconnect && h('button', { type: 'button', onclick: reconnectSaved }, 'Jetzt wiederverbinden'),
+      ].filter(Boolean)));
 
     const rows = info ? [
       ['Gerät', info.deviceName || '–'],
@@ -94,9 +136,30 @@ export function createPrinterPanel({ host, store, adapter, getBatchItems, onProf
       info.rfid?.tagPresent && ['Rolle (RFID)', info.rfid.barCode || info.rfid.serialNumber || 'erkannt'],
     ].filter(Boolean) : [];
 
+    let stateText = '○ Nicht verbunden';
+    if (info) {
+      stateText = '● Verbunden';
+    } else if (auto.enabled && auto.connecting) {
+      stateText = `◌ Verbinde automatisch${auto.savedDevice?.name ? ` mit ${auto.savedDevice.name}` : ''} …`;
+    } else if (auto.state === 'waiting') {
+      const secs = Math.max(1, Math.round(auto.delayMs / 1000));
+      stateText = `◌ Warte auf ${auto.savedDevice?.name || 'Bluetooth-Drucker'} (Versuch ${auto.attempt}, erneut in ${secs} s) …`;
+    } else if (auto.enabled && auto.paused) {
+      stateText = '○ Nicht verbunden (Auto-Verbindung pausiert)';
+    }
+
+    const savedRow = !info && auto.savedDevice && h('div', { class: 'buttons help' },
+      h('span', {}, `Gespeichertes Gerät: ${auto.savedDevice.name || auto.savedDevice.id}`),
+      h('button', { type: 'button', disabled: auto.connecting, onclick: () => adapter.forgetBluetoothDevice() }, 'Vergessen'),
+    );
+    const setupHelp = !info && auto.enabled && !auto.savedDevice
+      && h('p', { class: 'help' }, 'Einmalig über „Bluetooth verbinden“ koppeln, damit der Drucker für künftige Sitzungen gespeichert wird.');
+
     const dpiMismatch = info?.dpi && info.dpi !== label().dpi;
     statusHost.replaceChildren(...[
-      h('p', { class: `state ${info ? 'on' : 'off'}` }, info ? '● Verbunden' : '○ Nicht verbunden'),
+      h('p', { class: `state ${info ? 'on' : 'off'}` }, stateText),
+      savedRow,
+      setupHelp,
       rows.length && h('dl', {}, rows.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])),
       dpiMismatch && h('div', { class: 'warning' },
         `Vorlage nutzt ${label().dpi} dpi, der Drucker ${info.dpi} dpi. `,
@@ -176,8 +239,20 @@ export function createPrinterPanel({ host, store, adapter, getBatchItems, onProf
 
   async function run(entries) {
     if (!adapter.connected) {
-      toast('Bitte zuerst einen Drucker verbinden', 'error');
-      return;
+      if (adapter.canReconnectNow()) {
+        try {
+          statusHost.replaceChildren(h('p', {}, 'Verbinde automatisch …'));
+          await adapter.reconnectNow();
+        } catch (e) {
+          statusSignature = null;
+          renderStatus();
+          toast(`Automatische Verbindung fehlgeschlagen: ${e?.message ?? e}`, 'error');
+          return;
+        }
+      } else {
+        toast('Bitte zuerst einen Drucker verbinden', 'error');
+        return;
+      }
     }
     if (adapter.printing) {
       toast('Es läuft bereits ein Druckauftrag', 'error');
@@ -219,7 +294,7 @@ export function createPrinterPanel({ host, store, adapter, getBatchItems, onProf
       toast('Keine Etiketten ausgewählt', 'error');
       return;
     }
-    if (!adapter.connected) {
+    if (!adapter.connected && !adapter.canReconnectNow()) {
       toast('Bitte zuerst einen Drucker verbinden', 'error');
       return;
     }
@@ -266,9 +341,12 @@ export function createPrinterPanel({ host, store, adapter, getBatchItems, onProf
   );
 
   function renderActions() {
+    const canPrint = adapter.connected || adapter.canReconnectNow();
     for (const button of [printCurrent, printSelected, testPrint]) {
-      button.disabled = !adapter.connected || adapter.printing;
-      button.title = adapter.connected ? '' : 'Erst einen Drucker verbinden';
+      button.disabled = !canPrint || adapter.printing;
+      button.title = adapter.connected
+        ? ''
+        : (canPrint ? 'Verbindet bei Bedarf automatisch vor dem Druck' : 'Erst einen Drucker verbinden');
     }
   }
 
@@ -321,6 +399,7 @@ export function createPrinterPanel({ host, store, adapter, getBatchItems, onProf
   host.append(
     h('h2', {}, 'Drucker'),
     connectButtons,
+    autoConnectToggle,
     statusHost,
     h('h3', {}, 'Einstellungen'),
     overrides,
@@ -352,6 +431,9 @@ export function createPrinterPanel({ host, store, adapter, getBatchItems, onProf
   renderStatus();
   renderCalibration();
   renderJob();
+  if (settings().btAutoConnect) {
+    adapter.setAutoConnect(true);
+  }
 
   return {
     getPrintProfile,

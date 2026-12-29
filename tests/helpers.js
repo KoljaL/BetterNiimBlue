@@ -17,6 +17,7 @@ export function memoryStorage(initial = {}) {
   return {
     getItem: (k) => map.get(k) ?? null,
     setItem: (k, v) => map.set(k, String(v)),
+    removeItem: (k) => map.delete(k),
     map,
   };
 }

@@ -1,7 +1,14 @@
 /** Wraps @mmote/niimbluelib (global `niimbluelib`) and runs print jobs. */
+import { loadBluetoothDevice, saveBluetoothDevice, clearBluetoothDevice } from '../state.js';
 
 // The model metadata has no print head width; used when the printer does not report one.
 export const PRINTHEAD_FALLBACK = { B1: 384, B21: 384, D11: 96, D110: 96 };
+
+export const DEFAULT_RECONNECT_OPTIONS = {
+  baseDelayMs: 1000,
+  maxDelayMs: 30_000,
+  adWaitMs: 1500,
+};
 
 const DRAIN_TIMEOUT_MS = 60_000;
 
@@ -141,9 +148,16 @@ const safe = (fn, fallback) => {
 };
 
 export class NiimbotAdapter {
-  constructor({ getLib = () => globalThis.niimbluelib, env = globalThis } = {}) {
+  constructor({
+    getLib = () => globalThis.niimbluelib,
+    env = globalThis,
+    storage = env?.localStorage,
+    reconnectOptions = {},
+  } = {}) {
     this.getLib = getLib;
     this.env = env;
+    this.storage = storage;
+    this.reconnectOptions = { ...DEFAULT_RECONNECT_OPTIONS, ...reconnectOptions };
     this.client = null;
     this.deviceName = '';
     this.transport = null;
@@ -151,6 +165,31 @@ export class NiimbotAdapter {
     this.progress = null;
     this.listeners = new Set();
     this.printing = false;
+    this.connecting = false;
+
+    this.autoConnect = false;
+    this.reconnectPaused = false;
+    this.bluetoothDevice = null;
+    this.reconnectState = 'idle';
+    this.reconnectAttempt = 0;
+    this.reconnectDelayMs = 0;
+    this.lastReconnectError = null;
+
+    this._connectSeq = 0;
+    this._reconnectAbort = null;
+    this._wakeBackoff = null;
+    this._visibilityBound = false;
+    this._onVisibilityChange = () => {
+      if (this.env?.document?.visibilityState !== 'visible') return;
+      if (this.connected && !this.printing) {
+        safe(() => this.client?.fetchHeartbeatData?.());
+        return;
+      }
+      if (this.autoConnect && !this.reconnectPaused && !this.connected && !this.connecting) {
+        if (this._wakeBackoff) this._wakeBackoff({ resetAttempt: true });
+        else this._startReconnectLoop();
+      }
+    };
   }
 
   subscribe(fn) {
@@ -162,18 +201,443 @@ export class NiimbotAdapter {
     this.listeners.forEach((fn) => fn(type, this));
   }
 
+  _getBluetooth() {
+    const nav = this.env?.navigator ?? (this.env === globalThis ? globalThis.navigator : undefined);
+    return nav?.bluetooth ?? null;
+  }
+
+  _syncVisibilityListener() {
+    const doc = this.env?.document;
+    if (!doc?.addEventListener) return;
+    if (this.autoConnect && !this._visibilityBound) {
+      doc.addEventListener('visibilitychange', this._onVisibilityChange);
+      this._visibilityBound = true;
+    } else if (!this.autoConnect && this._visibilityBound) {
+      doc.removeEventListener?.('visibilitychange', this._onVisibilityChange);
+      this._visibilityBound = false;
+    }
+  }
+
   availability() {
     const lib = this.getLib();
+    const bt = this._getBluetooth();
     return {
       library: Boolean(lib),
       secure: this.env.isSecureContext !== false,
-      bluetooth: safe(() => lib.NiimbotBluetoothClient.isAvailable(), false),
-      serial: safe(() => lib.NiimbotSerialClient.isAvailable(), false),
+      bluetooth: Boolean(bt && typeof bt.requestDevice === 'function')
+        || (this.env === globalThis && safe(() => lib.NiimbotBluetoothClient.isAvailable(), false)),
+      bluetoothAutoReconnect: Boolean(bt && typeof bt.getDevices === 'function'),
+      serial: this.env === globalThis
+        ? safe(() => lib.NiimbotSerialClient.isAvailable(), false)
+        : Boolean(this.env?.navigator?.serial?.requestPort),
     };
   }
 
   get connected() {
     return Boolean(this.client && safe(() => this.client.isConnected(), false));
+  }
+
+  getSavedBluetoothDevice() {
+    return loadBluetoothDevice(this.storage);
+  }
+
+  getAutoConnectStatus() {
+    return {
+      enabled: this.autoConnect,
+      paused: this.reconnectPaused,
+      connecting: this.connecting,
+      state: this.reconnectState,
+      attempt: this.reconnectAttempt,
+      delayMs: this.reconnectDelayMs,
+      lastError: this.lastReconnectError,
+      savedDevice: this.getSavedBluetoothDevice(),
+    };
+  }
+
+  canReconnectNow() {
+    if (this.connected) return true;
+    if (!this.autoConnect) return false;
+    if (this.reconnectState === 'needs-pairing' || this.reconnectState === 'needs-flag') return false;
+    const available = this.availability();
+    if (!available.library || !available.secure || !available.bluetooth) return false;
+    if (this.bluetoothDevice) return true;
+    return Boolean(this.getSavedBluetoothDevice() && available.bluetoothAutoReconnect);
+  }
+
+  forgetBluetoothDevice() {
+    this._stopReconnectLoop();
+    this.bluetoothDevice = null;
+    this.reconnectPaused = false;
+    this.lastReconnectError = null;
+    clearBluetoothDevice(this.storage);
+    if (this.autoConnect && !this.connected) {
+      this.reconnectState = 'needs-pairing';
+    }
+    this.emit('connection');
+  }
+
+  setAutoConnect(enabled) {
+    const next = Boolean(enabled);
+    if (this.autoConnect === next) {
+      if (next && !this.connected && !this.connecting && !this.reconnectPaused && this.reconnectState === 'idle') {
+        this._startReconnectLoop();
+      }
+      return;
+    }
+    this.autoConnect = next;
+    this._syncVisibilityListener();
+    if (!next) {
+      this.reconnectPaused = false;
+      this._stopReconnectLoop();
+      this.emit('connection');
+      return;
+    }
+    this.reconnectPaused = false;
+    if (this.connected && this.transport === 'bluetooth') {
+      const btDevice = this.bluetoothDevice ?? this.client?.gattServer?.device ?? null;
+      if (btDevice?.id) {
+        this.bluetoothDevice = btDevice;
+        saveBluetoothDevice(this.storage, { id: btDevice.id, name: btDevice.name || this.deviceName });
+      }
+      this.emit('connection');
+      return;
+    }
+    if (!this.connected && !this.connecting) {
+      this._startReconnectLoop();
+    } else {
+      this.emit('connection');
+    }
+  }
+
+  _stopReconnectLoop() {
+    this._connectSeq += 1;
+    if (this._reconnectAbort && !this._reconnectAbort.signal.aborted) {
+      this._reconnectAbort.abort();
+    }
+    this._reconnectAbort = null;
+    this._wakeBackoff = null;
+    this.connecting = false;
+    this.reconnectState = 'idle';
+    this.reconnectAttempt = 0;
+    this.reconnectDelayMs = 0;
+  }
+
+  async _disconnectClient() {
+    const { client } = this;
+    if (!client) return false;
+    this.client = null;
+    this.heartbeat = null;
+    try {
+      await client.disconnect();
+    } catch (e) {
+      console.warn('Trennen fehlgeschlagen', e);
+    }
+    return true;
+  }
+
+  _bindClientEvents(client, transport) {
+    const handleUnexpectedDisconnect = () => {
+      if (this.client !== client) return;
+      this.client = null;
+      this.heartbeat = null;
+      this.emit('connection');
+      if (transport === 'bluetooth' && this.autoConnect && !this.reconnectPaused) {
+        this._startReconnectLoop();
+      }
+    };
+    client.on('disconnect', handleUnexpectedDisconnect);
+    client.on('heartbeat', (event) => {
+      this.heartbeat = event?.data ?? null;
+      this.emit('status');
+    });
+    client.on('heartbeatfailed', (event) => {
+      const maxFails = safe(() => client.getHeartbeatMaxFails(), 5);
+      if (maxFails > 0 && event?.failedAttempts >= maxFails) {
+        queueMicrotask(() => {
+          if (this.client === client && !safe(() => client.isConnected(), false)) {
+            handleUnexpectedDisconnect();
+          }
+        });
+      }
+    });
+    client.on('printprogress', (event) => {
+      this.progress = event;
+      this.emit('progress');
+    });
+  }
+
+  async _connectBluetoothDevice(authorizedDevice, seq) {
+    const lib = this.getLib();
+    const client = new lib.NiimbotBluetoothClient();
+    this._bindClientEvents(client, 'bluetooth');
+    const info = await client.connect(authorizedDevice ? { authorizedDevice } : undefined);
+    if (seq !== this._connectSeq) {
+      try {
+        await client.disconnect();
+      } catch {}
+      return null;
+    }
+    this.client = client;
+    this.transport = 'bluetooth';
+    this.deviceName = info?.deviceName || authorizedDevice?.name || '';
+    const btDevice = authorizedDevice ?? client.gattServer?.device ?? null;
+    if (btDevice?.id) {
+      this.bluetoothDevice = btDevice;
+      saveBluetoothDevice(this.storage, { id: btDevice.id, name: btDevice.name || this.deviceName });
+    }
+    try {
+      await client.fetchRfidInfo();
+    } catch (e) {
+      console.warn('RFID-Abfrage nicht möglich', e);
+    }
+    return info;
+  }
+
+  async _resolveBluetoothDevice(seq) {
+    const saved = this.getSavedBluetoothDevice();
+    if (this.bluetoothDevice && (!saved || this.bluetoothDevice.id === saved.id)) {
+      return { device: this.bluetoothDevice, reason: null };
+    }
+    if (!saved) {
+      return { device: null, reason: 'needs-pairing' };
+    }
+    const bt = this._getBluetooth();
+    if (!bt || typeof bt.getDevices !== 'function') {
+      return { device: null, reason: 'needs-flag' };
+    }
+    let devices = [];
+    try {
+      devices = await bt.getDevices();
+    } catch (e) {
+      if (seq !== this._connectSeq) return { device: null, reason: 'aborted' };
+      this.lastReconnectError = e?.message ?? String(e);
+      return { device: null, reason: 'needs-flag' };
+    }
+    if (seq !== this._connectSeq) return { device: null, reason: 'aborted' };
+    const match = Array.isArray(devices) ? devices.find((d) => d?.id === saved.id) : null;
+    if (!match) {
+      return { device: null, reason: 'needs-pairing' };
+    }
+    this.bluetoothDevice = match;
+    if (match.name && match.name !== saved.name) {
+      saveBluetoothDevice(this.storage, { id: match.id, name: match.name });
+    }
+    return { device: match, reason: null };
+  }
+
+  async _startReconnectLoop({ initialDelayAttempt = 0 } = {}) {
+    const available = this.availability();
+    if (!this.autoConnect || this.reconnectPaused || this.connected
+      || !available.library || !available.secure || !available.bluetooth) {
+      return;
+    }
+    this._stopReconnectLoop();
+    const seq = ++this._connectSeq;
+    const abort = new AbortController();
+    this._reconnectAbort = abort;
+
+    const { device, reason } = await this._resolveBluetoothDevice(seq);
+    if (seq !== this._connectSeq || abort.signal.aborted) return;
+    if (!device) {
+      this.reconnectState = reason === 'aborted' ? 'idle' : reason;
+      this.emit('connection');
+      return;
+    }
+
+    let sawAdSinceLastTry = false;
+    let notifyAd = null;
+    const onAd = () => {
+      sawAdSinceLastTry = true;
+      notifyAd?.();
+    };
+    const canWatchAds = typeof device.watchAdvertisements === 'function';
+    if (canWatchAds) {
+      device.addEventListener?.('advertisementreceived', onAd);
+      safe(() => { device.watchAdvertisements({ signal: abort.signal })?.catch?.(() => {}); });
+    }
+
+    const waitBackoff = (attempt, allowAdWake) => {
+      const delay = Math.min(
+        this.reconnectOptions.maxDelayMs,
+        this.reconnectOptions.baseDelayMs * (2 ** (attempt - 1)),
+      );
+      this.reconnectState = 'waiting';
+      this.reconnectAttempt = attempt;
+      this.reconnectDelayMs = delay;
+      this.emit('connection');
+      return new Promise((resolve) => {
+        let settled = false;
+        const finish = (why) => {
+          if (settled) return;
+          settled = true;
+          if (notifyAd === onWakeAd) notifyAd = null;
+          if (this._wakeBackoff === onManualWake) this._wakeBackoff = null;
+          clearTimeout(timer);
+          abort.signal.removeEventListener('abort', onAbort);
+          resolve(why);
+        };
+        const onAbort = () => finish('abort');
+        const onWakeAd = () => {
+          if (allowAdWake) finish('ad');
+        };
+        const onManualWake = (opts) => finish(opts?.resetAttempt ? 'reset' : 'wake');
+        const timer = setTimeout(() => finish('timeout'), delay);
+        abort.signal.addEventListener('abort', onAbort, { once: true });
+        if (canWatchAds && allowAdWake) {
+          if (sawAdSinceLastTry) {
+            finish('ad');
+            return;
+          }
+          notifyAd = onWakeAd;
+        }
+        this._wakeBackoff = onManualWake;
+      });
+    };
+
+    let attempt = initialDelayAttempt;
+    try {
+      if (attempt > 0) {
+        const wake = await waitBackoff(attempt, true);
+        if (wake === 'ad' || wake === 'reset') attempt = 0;
+      }
+
+      while (seq === this._connectSeq && !abort.signal.aborted
+        && this.autoConnect && !this.reconnectPaused && !this.connected) {
+        while (this.printing && seq === this._connectSeq && !abort.signal.aborted) {
+          await new Promise((resolve) => {
+            const timer = setTimeout(resolve, 50);
+            abort.signal.addEventListener('abort', () => { clearTimeout(timer); resolve(); }, { once: true });
+          });
+        }
+        if (seq !== this._connectSeq || abort.signal.aborted) break;
+
+        this.reconnectState = 'connecting';
+        this.reconnectAttempt = attempt + 1;
+        this.reconnectDelayMs = 0;
+        this.connecting = true;
+        this.emit('connection');
+
+        if (canWatchAds && attempt === 0 && !sawAdSinceLastTry && this.reconnectOptions.adWaitMs > 0) {
+          await new Promise((resolve) => {
+            const done = () => {
+              if (notifyAd === done) notifyAd = null;
+              clearTimeout(timer);
+              abort.signal.removeEventListener('abort', done);
+              resolve();
+            };
+            notifyAd = done;
+            const timer = setTimeout(done, this.reconnectOptions.adWaitMs);
+            abort.signal.addEventListener('abort', done, { once: true });
+          });
+        }
+        if (seq !== this._connectSeq || abort.signal.aborted) break;
+
+        const hadAdForThisAttempt = sawAdSinceLastTry;
+        sawAdSinceLastTry = false;
+
+        try {
+          await this._connectBluetoothDevice(device, seq);
+          if (seq !== this._connectSeq) break;
+          this.connecting = false;
+          this.reconnectState = 'idle';
+          this.reconnectAttempt = 0;
+          this.reconnectDelayMs = 0;
+          this.lastReconnectError = null;
+          this.emit('connection');
+          return;
+        } catch (e) {
+          if (seq !== this._connectSeq || abort.signal.aborted) break;
+          this.connecting = false;
+          attempt += 1;
+          this.lastReconnectError = e?.message ?? String(e);
+          const wakeReason = await waitBackoff(attempt, !hadAdForThisAttempt);
+          if (wakeReason === 'ad' || wakeReason === 'reset') {
+            attempt = 0;
+          }
+        }
+      }
+    } finally {
+      if (canWatchAds) device.removeEventListener?.('advertisementreceived', onAd);
+      if (!abort.signal.aborted) abort.abort();
+      if (this._reconnectAbort === abort) this._reconnectAbort = null;
+      if (seq === this._connectSeq) {
+        this.connecting = false;
+      }
+    }
+  }
+
+  async reconnectNow() {
+    const available = this.availability();
+    if (!available.library) throw new Error('vendor/niimbluelib.min.js wurde nicht geladen');
+    if (!available.secure) throw new Error('Kein Secure Context: App über http://localhost oder https:// öffnen');
+    if (!available.bluetooth) throw new Error('Web Bluetooth wird von diesem Browser nicht unterstützt');
+
+    this.reconnectPaused = false;
+    this._stopReconnectLoop();
+    const seq = ++this._connectSeq;
+    const { device, reason } = await this._resolveBluetoothDevice(seq);
+    if (seq !== this._connectSeq) return null;
+    if (!device) {
+      if (this.autoConnect) {
+        this.reconnectState = reason === 'aborted' ? 'idle' : reason;
+        this.emit('connection');
+      }
+      throw new Error(
+        reason === 'needs-flag'
+          ? 'Chrome-Flag #enable-experimental-web-platform-features ist nicht aktiv'
+          : 'Kein freigegebener Bluetooth-Drucker gefunden – bitte einmalig über „Bluetooth verbinden“ koppeln',
+      );
+    }
+
+    await this._disconnectClient();
+    this.connecting = true;
+    this.reconnectState = 'connecting';
+    this.reconnectAttempt = 1;
+    this.emit('connection');
+
+    if (typeof device.watchAdvertisements === 'function' && this.reconnectOptions.adWaitMs > 0) {
+      const abort = new AbortController();
+      this._reconnectAbort = abort;
+      await new Promise((resolve) => {
+        const done = () => {
+          device.removeEventListener?.('advertisementreceived', done);
+          clearTimeout(timer);
+          abort.signal.removeEventListener('abort', done);
+          resolve();
+        };
+        device.addEventListener?.('advertisementreceived', done);
+        safe(() => { device.watchAdvertisements({ signal: abort.signal })?.catch?.(() => {}); });
+        const timer = setTimeout(done, this.reconnectOptions.adWaitMs);
+        abort.signal.addEventListener('abort', done, { once: true });
+      });
+      if (!abort.signal.aborted) abort.abort();
+      if (this._reconnectAbort === abort) this._reconnectAbort = null;
+    }
+
+    if (seq !== this._connectSeq) return null;
+    try {
+      await this._connectBluetoothDevice(device, seq);
+      if (seq !== this._connectSeq) return null;
+      this.connecting = false;
+      this.reconnectState = 'idle';
+      this.reconnectAttempt = 0;
+      this.reconnectDelayMs = 0;
+      this.lastReconnectError = null;
+      this.emit('connection');
+      return this.getInfo();
+    } catch (e) {
+      if (seq === this._connectSeq) {
+        this.connecting = false;
+        this.lastReconnectError = e?.message ?? String(e);
+        if (this.autoConnect && !this.reconnectPaused) {
+          this._startReconnectLoop({ initialDelayAttempt: 1 });
+        } else {
+          this.reconnectState = 'idle';
+          this.emit('connection');
+        }
+      }
+      throw e;
+    }
   }
 
   async connect(transport = 'bluetooth') {
@@ -185,50 +649,66 @@ export class NiimbotAdapter {
     if (!available[transport]) {
       throw new Error(`Web ${transport === 'serial' ? 'Serial' : 'Bluetooth'} wird von diesem Browser nicht unterstützt`);
     }
-    await this.disconnect();
-
-    const lib = this.getLib();
-    const client = transport === 'serial' ? new lib.NiimbotSerialClient() : new lib.NiimbotBluetoothClient();
-    client.on('disconnect', () => {
-      if (this.client !== client) return;
-      this.client = null;
-      this.heartbeat = null;
-      this.emit('connection');
-    });
-    client.on('heartbeat', (event) => {
-      this.heartbeat = event?.data ?? null;
-      this.emit('status');
-    });
-    client.on('printprogress', (event) => {
-      this.progress = event;
-      this.emit('progress');
-    });
-
-    const info = await client.connect();
-    this.client = client;
-    this.transport = transport;
-    this.deviceName = info?.deviceName ?? '';
-
-    // Status queries are optional: third party rolls have no RFID tag.
-    try {
-      await client.fetchRfidInfo();
-    } catch (e) {
-      console.warn('RFID-Abfrage nicht möglich', e);
-    }
+    this.reconnectPaused = false;
+    this._stopReconnectLoop();
+    const seq = ++this._connectSeq;
+    await this._disconnectClient();
+    this.connecting = true;
     this.emit('connection');
+
+    try {
+      if (transport === 'bluetooth') {
+        await this._connectBluetoothDevice(undefined, seq);
+        if (seq !== this._connectSeq) return;
+      } else {
+        const lib = this.getLib();
+        const client = new lib.NiimbotSerialClient();
+        this._bindClientEvents(client, 'serial');
+        const info = await client.connect();
+        if (seq !== this._connectSeq) {
+          try {
+            await client.disconnect();
+          } catch {}
+          return;
+        }
+        this.client = client;
+        this.transport = 'serial';
+        this.deviceName = info?.deviceName ?? '';
+        try {
+          await client.fetchRfidInfo();
+        } catch (e) {
+          console.warn('RFID-Abfrage nicht möglich', e);
+        }
+      }
+      this.reconnectState = 'idle';
+      this.reconnectAttempt = 0;
+      this.reconnectDelayMs = 0;
+      this.lastReconnectError = null;
+    } catch (e) {
+      if (seq === this._connectSeq && this.autoConnect && !this.connected && !this.reconnectPaused) {
+        if (this.getSavedBluetoothDevice()) {
+          this._startReconnectLoop({ initialDelayAttempt: 1 });
+        } else {
+          this.reconnectState = 'needs-pairing';
+        }
+      }
+      throw e;
+    } finally {
+      if (seq === this._connectSeq) {
+        this.connecting = false;
+        this.emit('connection');
+      }
+    }
   }
 
   async disconnect() {
-    const { client } = this;
-    if (!client) return;
-    this.client = null;
-    this.heartbeat = null;
-    try {
-      await client.disconnect();
-    } catch (e) {
-      console.warn('Trennen fehlgeschlagen', e);
+    const wasReconnecting = this.reconnectState !== 'idle' || this.connecting;
+    if (this.autoConnect) this.reconnectPaused = true;
+    this._stopReconnectLoop();
+    const hadClient = await this._disconnectClient();
+    if (hadClient || wasReconnecting || this.autoConnect) {
+      this.emit('connection');
     }
-    this.emit('connection');
   }
 
   getInfo() {

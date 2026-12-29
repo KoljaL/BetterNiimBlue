@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   createStore, nudge, movableIds, duplicateElements, groupElements, expandGroups, reorderElements,
-  loadCalibration, saveCalibration, HISTORY_LIMIT,
+  loadCalibration, saveCalibration, loadBluetoothDevice, saveBluetoothDevice, clearBluetoothDevice, HISTORY_LIMIT,
 } from '../src/state.js';
 import { createDefaultTemplate } from '../src/model/schema.js';
 import { snapAxis, resizeBox } from '../src/ui/editorCanvas.js';
@@ -92,6 +92,21 @@ test('calibration is stored per printer model and label size', () => {
   assert.equal(loadCalibration(storage, 'B1', label).offsetXMm, 1.5);
   assert.equal(loadCalibration(storage, 'B21', label).offsetXMm, 0);
   assert.ok([...storage.map.keys()].includes('bnb.cal.B1.50x30'));
+});
+
+test('btAutoConnect setting and paired Bluetooth device persist in storage', () => {
+  const storage = memoryStorage();
+  const store = createStore({ storage });
+  assert.equal(store.state.settings.btAutoConnect, false);
+  store.setSettings({ btAutoConnect: true });
+  saveBluetoothDevice(storage, { id: 'ble-b1-01', name: 'B1-H123' });
+
+  const reloaded = createStore({ storage });
+  assert.equal(reloaded.state.settings.btAutoConnect, true);
+  assert.deepEqual(loadBluetoothDevice(storage), { id: 'ble-b1-01', name: 'B1-H123' });
+
+  clearBluetoothDevice(storage);
+  assert.equal(loadBluetoothDevice(storage), null);
 });
 
 test('pure offsets use an integer translation, rotation a matrix', () => {
