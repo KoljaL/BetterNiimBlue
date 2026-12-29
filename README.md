@@ -73,6 +73,18 @@ npm test
 
 Benötigt nur Node.js ≥ 20, keine Abhängigkeiten.
 
+## Commit-Stand
+
+Die Sidebar zeigt unten rechts den Stand des letzten lokalen Commits an. Der lokale Git-Hook aktualisiert dazu vor jedem Commit die Datei `version.js` und nimmt ausschließlich diese Datei für den laufenden Commit hinzu. Bereits vorgemerkte Änderungen anderer Dateien bleiben unverändert.
+
+Nach jedem neuen Klon einmalig aktivieren:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+Git-Hooks funktionieren nur bei lokalen Git-Commits. Direkt auf GitHub ausgeführte Web-Commits laufen nicht durch den lokalen Hook.
+
 ## Ohne physischen Drucker geprüft (Dry-Run)
 
 Der Druckablauf lief gegen die echte `niimbluelib` (PrintTasks `B1` und `D110`, `ImageEncoder`), aber mit **simulierter Datenübertragung**. Noch nicht an Hardware geprüft:

@@ -85,6 +85,7 @@
           <img src="img/LK-Logo.svg" alt="" width="28" height="28">
           <span>BetterNiimBlue auf GitHub</span>
         </a>
+        <span id="commit-stand" class="commit-stand"></span>
       </footer>
     </aside>
   </main>
@@ -98,6 +99,26 @@
 
   <script src="vendor/niimbluelib.min.js"></script>
   <script src="vendor/qrcode.js"></script>
+  <script src="version.js"></script>
+  <script>
+    (() => {
+      const label = document.getElementById('commit-stand');
+      const stand = globalThis.STAND;
+      let valid = typeof stand === 'string' && /^\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}$/.test(stand);
+      if (valid) {
+        const [datePart, timePart] = stand.split(' ');
+        const [day, month, year] = datePart.split('.').map(Number);
+        const [hour, minute] = timePart.split(':').map(Number);
+        const date = new Date(year, month - 1, day, hour, minute);
+        valid = date.getFullYear() === year
+          && date.getMonth() === month - 1
+          && date.getDate() === day
+          && date.getHours() === hour
+          && date.getMinutes() === minute;
+      }
+      label.textContent = valid ? `Stand: ${stand}` : 'Stand: unbekannt';
+    })();
+  </script>
   <script type="module" src="src/main.js"></script>
 </body>
 </html>

@@ -148,9 +148,10 @@ text.hint-error { fill: var(--danger); }
 .record-nav, .zoom { display: flex; align-items: center; gap: 6px; }
 .zoom { margin-left: auto; }
 .status-warnings { color: var(--warn-text); overflow: hidden; text-overflow: ellipsis; }
-.sidebar-footer { overflow: visible; }
+.sidebar-footer { justify-content: space-between; overflow: visible; }
 .repo-link { display: inline-flex; align-items: center; gap: 16px; color: var(--muted); text-decoration: none; }
 .repo-link:hover, .repo-link:focus-visible { color: var(--accent); }
+.commit-stand { color: var(--muted); font-size: 12px; white-space: nowrap; }
 .repo-link img {
   display: block;
   transform-origin: center bottom;
