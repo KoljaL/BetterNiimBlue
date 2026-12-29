@@ -8,6 +8,8 @@ import { createInspector } from './ui/inspector.js';
 import { createBatchPanel } from './ui/batchPanel.js';
 import { createPrinterPanel } from './ui/printerPanel.js';
 import { h, toast, downloadBlob, isTextInput } from './ui/dom.js';
+import { initHelp } from './ui/help.js';
+import { initTooltips } from './ui/tooltips.js';
 
 const $ = (selector) => document.querySelector(selector);
 
@@ -200,6 +202,7 @@ function updateRecordNav() {
 }
 
 window.addEventListener('keydown', (event) => {
+  if (document.querySelector('dialog[open]')) return;
   const mod = event.metaKey || event.ctrlKey;
   if (!mod) return;
   const key = event.key.toLowerCase();
@@ -238,4 +241,6 @@ showView(view);
 if (store.state.loadError) showError('Gespeicherte Vorlage war ungültig', store.state.loadError);
 if (!globalThis.qrcode) toast('vendor/qrcode.js konnte nicht geladen werden', 'error');
 if (!globalThis.niimbluelib) toast('vendor/niimbluelib.min.js konnte nicht geladen werden', 'error');
+initHelp();
+initTooltips();
 document.body.dataset.ready = 'true';

@@ -467,6 +467,7 @@ export function createEditorCanvas({ host, store, getPrintProfile, onEditValue, 
   };
 
   window.addEventListener('keydown', (event) => {
+    if (document.querySelector('dialog[open]')) return;
     if (view !== 'edit' || isTextInput(event.target) || event.target.tagName === 'SELECT') return;
     const mod = event.metaKey || event.ctrlKey;
     const key = event.key.toLowerCase();

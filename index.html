@@ -48,6 +48,7 @@
         </label>
         <label class="check"><input type="checkbox" id="guides" /> Hilfslinien</label>
       </div>
+      <button type="button" id="help-toggle" class="help-toggle" aria-haspopup="dialog" aria-controls="help-dialog" aria-expanded="false">Hilfe</button>
       <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Dunkelmodus aktivieren" title="Dunkelmodus aktivieren">
         <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13Z" />
@@ -102,6 +103,16 @@
     </main>
 
     <div id="toasts" class="toasts" aria-live="polite"></div>
+    <dialog id="help-dialog" class="help-dialog" aria-labelledby="help-title">
+      <div class="help-header">
+        <h2 id="help-title">Hilfe – BetterNimBlue</h2>
+        <button type="button" id="help-close" autofocus>Schließen</button>
+      </div>
+      <div class="help-layout">
+        <nav id="help-nav" class="help-nav" aria-label="Hilfethemen"></nav>
+        <div id="help-content" class="help-content" tabindex="0" aria-label="Benutzeranleitung"></div>
+      </div>
+    </dialog>
     <dialog id="dialog">
       <h2 id="dialog-title"></h2>
       <pre id="dialog-message"></pre>

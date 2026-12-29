@@ -1,0 +1,92 @@
+/** Shared user documentation for the in-app help and the generated README section. */
+export const helpSections = [
+  {
+    id: 'start', title: 'Schnellstart und Orientierung',
+    paragraphs: [
+      'BetterNimBlue gestaltet Etiketten für NIIMBOT-Drucker direkt im Browser. Starte die App über einen lokalen Webserver und öffne sie in Chrome oder Edge unter localhost oder über HTTPS. Eine direkt geöffnete HTML-Datei (file://) funktioniert wegen der ES-Module nicht. Safari und Firefox unterstützen die benötigten Druckerschnittstellen nicht.',
+      'Wähle oben eine Etikettengröße und klicke auf „Neu“. Die Größe wird erst beim Anlegen der Startvorlage mit Beispielelementen angewendet; die aktuelle Vorlage wird ersetzt, lässt sich aber mit „Rückgängig“ zurückholen. Passe die Beispiele an oder füge Text, Rechtecke, Linien, QR-Codes oder Code-128-Barcodes hinzu.',
+      '„Entwurf“ zeigt den bearbeitbaren Arbeitsbereich. „Drucksimulation“ zeigt das schwarz-weiße Druckbild. „Serie & Kontaktbogen“ verwaltet Datensätze und ihre Vorschauen. Rechts findest du unter „Eigenschaften“ die Auswahl- oder Etiketteneinstellungen und unter „Drucker“ Verbindung, Druckaufträge und Kalibrierung.',
+      '„Hilfe“ links neben dem Hell-/Dunkel-Symbol öffnet diese Anleitung. Schließe sie mit „Schließen“, Escape oder einem Klick auf den abgedunkelten Hintergrund. Tooltips erklären Bedienelemente beim Darüberfahren oder beim Tastaturfokus. Escape blendet einen Tooltip aus. Das Hell-/Dunkel-Symbol speichert die Darstellung lokal, verändert aber weder Etikett noch Druckbild.',
+    ],
+  },
+  {
+    id: 'files', title: 'Vorlagen, Datensätze und sichere Speicherung',
+    paragraphs: [
+      '„Import“ öffnet eine Dateiauswahl für eine Etikettenvorlage im JSON-Format. „Export“ lädt die aktuelle Vorlage als JSON-Datei herunter, nicht die Datensätze oder Kalibrierung. Exportiere wichtige Vorlagen regelmäßig als Sicherung; Strg/Cmd+S löst denselben Export aus.',
+      'Du kannst eine Vorlagen-JSON oder eine Datensatzdatei (.json, .csv, .tsv, .txt) ins Fenster ziehen. Ein JSON-Objekt wird als Vorlage behandelt, ein JSON-Array als Datensatzliste. Ungültige Inhalte werden mit einer Fehlermeldung abgelehnt. Das vollständige Vorlagen- und Datensatzformat mit Beispielen steht in JSON-Import.md im Repository.',
+      'Vorlage, Datensätze, Einstellungen, Kalibrierung und das zuletzt gekoppelte Bluetooth-Gerät werden im LocalStorage dieses Browsers gespeichert. Das ist keine externe Sicherung: Beim Löschen der Browserdaten gehen diese Daten verloren, andere Browser und Geräte teilen sie nicht. Bei gesperrtem oder vollem Speicher erscheint eine Warnung.',
+    ],
+  },
+  {
+    id: 'edit', title: 'Elemente auswählen, bewegen und anordnen',
+    paragraphs: [
+      'Ein Klick auf ein Element wählt es aus und zeigt rechts seine Eigenschaften. Ziehen verschiebt ungesperrte Elemente. Ein Klick auf die freie Fläche hebt die Auswahl auf; dann erscheinen rechts die Etiketteneinstellungen. Shift- oder Strg/Cmd-Klick erweitert oder verkleinert die Auswahl. Bei Gruppen wählt Alt-Klick ein einzelnes Mitglied.',
+      'Ziehe die Griffe der Auswahl, um ihre Größe zu ändern; bei Linien verschiebst du damit die Endpunkte. Alt beim Ziehen eines Griffs deaktiviert das Einrasten. Die Pfeiltasten verschieben die Auswahl um 0,1 mm, Shift+Pfeiltaste um 1 mm. Gesperrte Elemente lassen sich weiterhin auswählen und über Eigenschaften bearbeiten, aber nicht verschieben oder skalieren.',
+      '„Duplizieren“ erstellt Kopien der Auswahl. „Löschen“ entfernt die Auswahl. „Gruppieren“ verbindet mindestens zwei ausgewählte Elemente für gemeinsame Auswahl und Bewegung; „Lösen“ entfernt deren Gruppierung, nicht die Elemente. Unter „Anordnen“ verschieben ↑ und ↓ die Auswahl um eine Ebene, „Vorn“ und „Hinten“ ganz an das jeweilige Ende. Vordergrundelemente können dahinterliegende verdecken.',
+      'Das Raster legt die Schrittweite für das Einrasten fest; „aus“ deaktiviert es. Hilfslinien unterstützen das Ausrichten an Kanten, Mittelpunkten und Rändern. Die Zoomtasten verändern nur die Bildschirmdarstellung. „Einpassen“ passt das Etikett in den verfügbaren Arbeitsbereich ein.',
+      'Rückgängig: Strg/Cmd+Z. Wiederholen: Strg/Cmd+Y oder Strg/Cmd+Shift+Z. Duplizieren: Strg/Cmd+D. Löschen: Entf/Backspace außerhalb von Eingabefeldern. Gruppieren: Strg/Cmd+G. Gruppierung lösen: Strg/Cmd+Shift+G. Ein Doppelklick auf Text oder einen Code öffnet dessen Inhaltsfeld.',
+    ],
+  },
+  {
+    id: 'properties', title: 'Eigenschaften, Text und Codes',
+    paragraphs: [
+      'Ohne Auswahl stellst du Breite, Höhe, Eckenradius, Auflösung und Ränder des Etiketts ein. Maße und Positionen sind in Millimetern angegeben. Die Auflösung in dpi bestimmt die Umrechnung in Druckpixel und sollte zum Drucker passen. Ränder sind Orientierungshilfen, keine automatische Verschiebung des Inhalts.',
+      'Bei einer Auswahl bestimmen X und Y die Position ab der linken oberen Etikettenecke; Breite und Höhe den Elementbereich. Linien nutzen stattdessen die Koordinaten ihrer beiden Endpunkte. Rechtecke bieten Eckenradius, Linienbreite, Linienlage und Füllung. „Keine“ Füllung lässt den Hintergrund durchscheinen; Weiß kann dahinterliegende Inhalte verdecken.',
+      'Text bietet Inhalt, Schriftgröße in Punkt, Schriftart, normalen oder fetten Schnitt, horizontale und vertikale Ausrichtung sowie Zeilenhöhe. „Überlauf“ entscheidet, was mit zu langem Text passiert: Verkleinern passt die Schrift an, Umbrechen verteilt Text auf Zeilen, Abschneiden begrenzt den sichtbaren Inhalt, Warnen weist auf Überlauf hin. Prüfe lange Texte in der Simulation.',
+      'QR-Codes bieten Fehlerkorrektur L, M, Q oder H. Eine höhere Stufe verträgt mehr Beschädigung, braucht aber bei gleichem Inhalt mehr Module und damit ausreichend Platz. Die Ruhezone ist der freie Rand in Modulbreiten. Code-128-Barcodes können ihren Inhalt zusätzlich als Klartext anzeigen. Zu kleine Codes oder unzureichende Ruhezonen können unlesbar sein; Warnungen vor einem echten Testdruck beheben.',
+      'In Text- und Code-Inhalte kannst du Platzhalter wie {{name}} schreiben. Der jeweils aktive Datensatz ersetzt sie. Fehlende Felder werden als Warnung angezeigt. Die Datensatzpfeile unten wechseln die Vorschau, ändern aber nicht die Vorlage.',
+      'Ungültige Zahleneingaben werden rot markiert und nicht übernommen. Beim Verlassen des Feldes wird wieder der gültige Wert angezeigt. Änderungen an gültigen Eigenschaften wirken direkt; für eine Korrektur kannst du „Rückgängig“ nutzen.',
+    ],
+  },
+  {
+    id: 'batch', title: 'Serien, Spalten-Zuordnung und PNG-Kontaktbogen',
+    paragraphs: [
+      'Öffne „Serie & Kontaktbogen“ und lade Daten über „Daten importieren“ oder füge CSV, TSV beziehungsweise ein JSON-Array in das Textfeld ein. „Eingefügtes übernehmen“ startet den Import. Eine JSON-Liste wird direkt übernommen; Tabellen zeigen zunächst die Spalten-Zuordnung.',
+      'Prüfe bei Tabellen das Trennzeichen und ob die erste Zeile eine Kopfzeile ist. Ordne jedem Platzhalter eine Spalte zu; „nicht zuordnen“ lässt dieses Feld leer. Die Tabelle zeigt die ersten fünf Datenzeilen zur Kontrolle. Erst „Datensätze übernehmen“ ersetzt die bisherige Liste. „Abbrechen“ verwirft nur die noch offene Tabellen-Zuordnung. „Datensätze leeren“ entfernt die gesamte importierte Liste, nicht die Vorlage.',
+      '„Alle“ wählt sämtliche Etiketten für Export und Druck aus, „Keine“ hebt die Auswahl auf. Die Checkbox jeder Karte wählt nur dieses Etikett; die Kopienzahl daneben gilt für den Druck. Ein Klick auf die Kartenvorschau öffnet den betreffenden Datensatz im Entwurf. Ohne Datensätze gibt es eine Karte für das aktuelle Etikett.',
+      'Die Vorschau kann zwischen dem Layout und der 1-Bit-Simulation wechseln. „PNG-Spalten“ bestimmt die Spaltenzahl des Kontaktbogens (1–12). „PNG exportieren“ lädt einen Kontaktbogen der ausgewählten Etiketten herunter, bei großen Serien mehrere PNG-Dateien. Jedes ausgewählte Etikett erscheint einmal; die Druck-Kopienzahl vervielfacht es im PNG nicht. Diese Vorschau ist kein kalibrierter Druckkopfbeschnitt.',
+      '„Ausgewählte drucken“ wechselt zum Druckerbereich und startet einen Auftrag für die Auswahl einschließlich ihrer Kopienzahlen. Prüfe zuerst Warnungen, Verbindung und Kalibrierung. Die aktive Datensatzvorschau ist unabhängig von der Serienauswahl.',
+    ],
+  },
+  {
+    id: 'simulation', title: 'Drucksimulation und Druckeinstellungen',
+    paragraphs: [
+      'Die Drucksimulation zeigt das in Schwarz und Weiß umgerechnete Etikett. Die Schwelle (1–254) legt fest, ab welcher Helligkeit ein Pixel schwarz wird; ein höherer Wert macht mehr Pixel schwarz. Die Dichte (1–5) steuert dagegen die Druckintensität am Gerät, nicht die Bildschirmfarbe.',
+      '„Kalibrierung anwenden“ schaltet die gespeicherte Positions-, Drehungs- und Skalierungskorrektur in der Simulation ein oder aus. Es verändert nicht das gespeicherte Profil. Ist das Etikett breiter als der Druckkopf, wird das echte Druckbild mittig beschnitten; die Simulation markiert den nicht druckbaren Bereich grau.',
+      'Eine Bildschirmvorschau garantiert weder den tatsächlichen Druck noch die Lesbarkeit von QR-Codes und Barcodes. Prüfe das Ergebnis am Gerät mit einem Testdruck und scanne gedruckte Codes, besonders bei kleinen Modulen.',
+    ],
+  },
+  {
+    id: 'printer', title: 'Drucker verbinden und kalibrieren',
+    paragraphs: [
+      'Unter „Drucker“ öffnet „Bluetooth verbinden“ die Geräteauswahl des Browsers. Schalte den NIIMBOT ein und erteile den Zugriff. Web Bluetooth unterstützt nur Bluetooth Low Energy, nicht klassisches Bluetooth SPP. „USB (Seriell) verbinden“ öffnet stattdessen die Auswahl eines seriellen Anschlusses. Verfügbarkeit hängt von Browser, Betriebssystem und Gerät ab.',
+      'Modell, Auflösung, Druckrichtung und Druckkopfbreite werden nach Möglichkeit vom Gerät ermittelt. „Automatisch“ ist die empfohlene Einstellung für Druckaufgabe und Druckrichtung. Manuelle Vorgaben überschreiben die Erkennung; eine falsche Druckaufgabe kann den Druck verhindern. Eine leere Druckkopfbreite verwendet die Erkennung beziehungsweise Modellvorgaben. Bei einer Auflösungswarnung übernimmt „Auf … dpi umstellen“ die Geräteauflösung in die Vorlage.',
+      'Die Kalibrierung korrigiert den Druck, nicht die Geometrie der Vorlage. Versatz X/Y verschiebt das Druckbild, Drehung dreht es und Skalierung X/Y streckt oder staucht es; 1 bedeutet unveränderte Größe. Das Profil wird lokal pro Druckermodell und Etikettengröße gespeichert und nicht mit der Vorlage exportiert.',
+      '„Testbild anzeigen“ blendet eine Kalibrierungsvorschau ein oder aus, ohne zu drucken. „Testdruck“ druckt eine Kalibrierungsseite. Messe das Ergebnis und passe das Profil an. „Zurücksetzen“ setzt nur das aktuelle Kalibrierungsprofil auf Versatz 0, Drehung 0 und Skalierung 1 zurück.',
+    ],
+  },
+  {
+    id: 'bluetooth', title: 'Automatische Bluetooth-Verbindung und Grenzen',
+    paragraphs: [
+      '„Bluetooth automatisch verbinden & halten“ ist optional. Kopple den Drucker zuerst einmal mit „Bluetooth verbinden“. Die App speichert die Option und das zuletzt gekoppelte Gerät lokal. Auf macOS muss Google Chrome in den Systemeinstellungen Bluetooth-Zugriff erhalten.',
+      'Für automatische Verbindung nach einem Neuladen braucht Chrome derzeit das experimentelle Flag chrome://flags/#enable-experimental-web-platform-features. Es schaltet getDevices() und watchAdvertisements() frei. Ohne diese Funktionen ist nach dem Neuladen erneut manuelles Verbinden nötig; Wiederverbinden innerhalb derselben Sitzung kann trotzdem funktionieren. Experimentelle Browserfunktionen können sich ändern.',
+      'Die App prüft den verbundenen Drucker regelmäßig (Heartbeat alle 2 Sekunden). Nach einem Abbruch wiederholt sie die Verbindung mit wachsenden Wartezeiten von 1 bis maximal 30 Sekunden. Empfangene BLE-Advertisements können den Versuch beschleunigen. Auch beim Start eines Druckauftrags und bei der Rückkehr in den Tab wird eine mögliche Wiederverbindung geprüft.',
+      '„Jetzt wiederverbinden“ versucht den gespeicherten Drucker sofort zu erreichen, ohne eine neue Geräteauswahl. „Trennen“ beendet die Verbindung und pausiert die Automatik für diese Sitzung, lässt die gespeicherte Option aber erhalten. „Vergessen“ entfernt das gespeicherte Gerät; danach musst du es erneut koppeln.',
+      'Die Automatik ist eine Komfortfunktion, keine garantierte Hintergrundverbindung. Drucker können sich bei Inaktivität abschalten, Browser drosseln Hintergrundtabs und macOS-Ruhezustand unterbricht Verbindungen. Schalte das Gerät wieder ein und bringe den Browser in den Vordergrund. Ein nativer Print-Proxy und USB-Auto-Reconnect sind mögliche spätere Erweiterungen, derzeit nicht implementiert.',
+    ],
+  },
+  {
+    id: 'jobs', title: 'Druckaufträge, Pause, Abbruch und Wiederholung',
+    paragraphs: [
+      '„Aktuelles Etikett drucken“ druckt die Vorlage mit dem aktiven Datensatz und der Kopienzahl im Druckerbereich (1–999). „Ausgewählte drucken“ verwendet stattdessen die Auswahl und Kopienzahlen der Serienkarten. Ein Auftrag hält einen Schnappschuss der Vorlage fest; spätere Änderungen ändern diesen laufenden Auftrag nicht. Es kann nur ein Auftrag gleichzeitig laufen.',
+      '„Pause“ stoppt nach der laufenden Seite, nicht mitten im bereits übertragenen Druck. „Abbrechen“ fordert das Beenden des Auftrags an; bereits gesendete oder gedruckte Etiketten lassen sich nicht zurückholen. Druckaufträge werden nicht als dauerhaftes Protokoll über ein Neuladen hinweg gespeichert.',
+      'Das Job-Protokoll zeigt pro Seite Status und gesendete Kopienzahl. „Gesendet (unbestätigt)“ bedeutet nicht sicher „gedruckt“. Prüfe das Papier, bevor du wiederholst, um doppelte Etiketten zu vermeiden. Fehler werden im Protokoll und als Meldung angezeigt.',
+      '„Fehlgeschlagenes Etikett wiederholen“ versucht fehlgeschlagene Seiten erneut. „Fortsetzen“ beziehungsweise „Ab nächstem Etikett fortsetzen“ arbeitet die noch wartenden Seiten ab. Der Kreis-Pfeil einer Protokollzeile druckt genau diese Seite erneut. Vor einem erneuten Druck Verbindung, Papier und Fehlermeldung prüfen.',
+      'Die Drucklogik wurde mit simulierter Übertragung gegen die mitgelieferte niimbluelib geprüft, nicht vollständig mit physischer Hardware. Gerätesuche, echte Statusantworten, Drucklage, Dichte, Code-Lesbarkeit und Pause/Abbruch müssen am eigenen Gerät geprüft werden. Für die erste Inbetriebnahme: Testdruck, ein einzelnes Etikett, dann zwei Serienetiketten mit Pause.',
+    ],
+  },
+];
+
+export function helpMarkdown() {
+  return helpSections.map(({ title, paragraphs }) => `### ${title}\n\n${paragraphs.join('\n\n')}`).join('\n\n');
+}

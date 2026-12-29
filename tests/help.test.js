@@ -1,0 +1,39 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { tooltipText } from '../src/ui/tooltips.js';
+
+function control({ dataset = {}, name = '', text = '', classes = [], card = false, job = false, label = '', type = '', title = '' } = {}) {
+  return {
+    dataset, name, textContent: text, type, tagName: type ? 'INPUT' : 'BUTTON',
+    classList: { contains: (value) => classes.includes(value) },
+    matches: () => false,
+    closest: (selector) => {
+      if (selector === '.card') return card;
+      if (selector === '.job') return job;
+      if (selector === 'label') return label ? { textContent: label } : null;
+      return null;
+    },
+    getAttribute: (key) => key === 'title' ? title : null,
+  };
+}
+
+test('tooltip explains template replacement, export boundaries and dynamic imports', () => {
+  assert.match(tooltipText(control({ dataset: { action: 'new' } })), /ersetzt|Ersetzt/);
+  assert.match(tooltipText(control({ dataset: { action: 'export' } })), /Datensätze und Kalibrierung sind nicht enthalten/);
+  assert.match(tooltipText(control({ text: '42 Datensätze übernehmen' })), /ersetzt die bisherigen Datensätze/);
+  assert.match(tooltipText(control({ dataset: { field: 'name' } })), /\{\{name\}\}/);
+});
+
+test('context distinguishes cancelling an import from aborting a print job', () => {
+  assert.match(tooltipText(control({ text: 'Abbrechen' })), /bisher übernommenen Datensätze/);
+  assert.match(tooltipText(control({ text: 'Abbrechen', job: true })), /gedruckte Etiketten/);
+  assert.match(tooltipText(control({ card: true, type: 'checkbox' })), /nicht gelöscht/);
+  assert.match(tooltipText(control({ card: true, type: 'number' })), /PNG-Kontaktbogen/);
+});
+
+test('locked elements, resize handles and preview settings describe the actual operation', () => {
+  assert.match(tooltipText(control({ dataset: { hit: 'element-1' }, classes: ['locked'] })), /Verschieben und Skalieren sind gesperrt/);
+  assert.match(tooltipText(control({ dataset: { handle: 'nw' } })), /Alt deaktiviert/);
+  assert.match(tooltipText(control({ name: 'threshold' })), /Höhere Werte machen mehr Pixel schwarz/);
+  assert.match(tooltipText(control({ label: 'Kalibrierung anwenden', type: 'checkbox' })), /Profil selbst wird nicht geändert/);
+});

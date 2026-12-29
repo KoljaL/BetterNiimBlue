@@ -1,0 +1,221 @@
+const actions = {
+  new: 'Ersetzt die aktuelle Vorlage durch die Startvorlage in der oben gewählten Größe. Mit Strg/Cmd+Z kannst du die vorherige Vorlage zurückholen.',
+  import: 'Öffnet die Dateiauswahl für eine JSON-Etikettenvorlage und ersetzt nach erfolgreicher Prüfung die aktuelle Vorlage.',
+  export: 'Lädt die aktuelle Etikettenvorlage als JSON-Datei herunter. Datensätze und Kalibrierung sind nicht enthalten. Tastenkürzel: Strg/Cmd+S.',
+  undo: 'Macht die letzte Vorlagenänderung rückgängig. Tastenkürzel: Strg/Cmd+Z.',
+  redo: 'Stellt eine rückgängig gemachte Vorlagenänderung wieder her. Tastenkürzel: Strg/Cmd+Y oder Strg/Cmd+Shift+Z.',
+  duplicate: 'Erstellt Kopien der ausgewählten Elemente und wählt die Kopien aus. Tastenkürzel: Strg/Cmd+D.',
+  delete: 'Entfernt die ausgewählten Elemente aus der Vorlage. Mit Rückgängig kannst du sie zurückholen. Tastenkürzel: Entf.',
+  group: 'Fasst mindestens zwei ausgewählte Elemente für gemeinsame Auswahl und Bewegung zusammen. Tastenkürzel: Strg/Cmd+G.',
+  ungroup: 'Löst die Gruppen der Auswahl auf, ohne Elemente zu löschen. Tastenkürzel: Strg/Cmd+Shift+G.',
+  'zoom-in': 'Vergrößert die Bildschirmansicht des Etiketts. Die echte Etikettengröße und der Druck bleiben unverändert.',
+  'zoom-out': 'Verkleinert die Bildschirmansicht des Etiketts. Die echte Etikettengröße und der Druck bleiben unverändert.',
+  'zoom-fit': 'Passt die Ansicht des gesamten Etiketts an den verfügbaren Arbeitsbereich an, ohne die Vorlage zu verändern.',
+  'record-prev': 'Zeigt den vorherigen Datensatz in der Etikettenvorschau. Die Vorlage und die Serienauswahl bleiben unverändert.',
+  'record-next': 'Zeigt den nächsten Datensatz in der Etikettenvorschau. Die Vorlage und die Serienauswahl bleiben unverändert.',
+};
+const buttons = {
+  Duplizieren: actions.duplicate, Löschen: actions.delete, Gruppieren: actions.group,
+  'Gruppierung lösen': actions.ungroup,
+  '⤒ Vorn': 'Legt die Auswahl vor alle anderen Elemente. Sie kann diese dadurch verdecken.',
+  '↑': 'Verschiebt die Auswahl um eine Ebene nach vorn, sodass sie näher am Vordergrund liegt.',
+  '↓': 'Verschiebt die Auswahl um eine Ebene nach hinten, sodass andere Elemente sie verdecken können.',
+  '⤓ Hinten': 'Legt die Auswahl hinter alle anderen Elemente. Diese können sie dadurch verdecken.',
+  'Alle': 'Wählt alle Etiketten der Serie für PNG-Export und Druck aus. Kopienzahlen bleiben erhalten.',
+  'Keine': 'Hebt die Auswahl aller Serienetiketten auf. Datensätze werden nicht gelöscht.',
+  'PNG exportieren': 'Lädt einen PNG-Kontaktbogen der ausgewählten Etiketten herunter, bei großen Serien mehrere Dateien. Druck-Kopienzahlen vervielfachen die PNG-Vorschau nicht.',
+  'Ausgewählte drucken': 'Startet einen Druckauftrag für die in der Serie ausgewählten Etiketten mit ihren Kopienzahlen. Ein Drucker muss verbunden oder automatisch erreichbar sein.',
+  'Aktuelles Etikett drucken': 'Druckt das aktuelle Etikett mit dem aktiven Datensatz und der hier eingestellten Kopienzahl. Ein Drucker muss verbunden oder automatisch erreichbar sein.',
+  'Daten importieren (CSV/TSV/JSON) …': 'Öffnet eine Datensatzdatei. JSON-Listen werden direkt übernommen; bei CSV/TSV prüfst du zuerst die Spalten-Zuordnung.',
+  'Eingefügtes übernehmen': 'Importiert den Inhalt des Datenfeldes als Tabelle oder JSON-Liste. Tabellen werden erst nach Bestätigung der Spalten-Zuordnung übernommen.',
+  'Datensätze leeren': 'Entfernt alle importierten Datensätze und die offene Spalten-Zuordnung. Die Etikettenvorlage bleibt erhalten.',
+  'Bluetooth verbinden': 'Öffnet die Bluetooth-Geräteauswahl des Browsers. Wähle den eingeschalteten NIIMBOT und erlaube den Zugriff.',
+  'USB (Seriell) verbinden': 'Öffnet die Auswahl eines seriellen Anschlusses für einen per Kabel angeschlossenen Drucker. Browser und Gerät müssen Web Serial unterstützen.',
+  'Jetzt wiederverbinden': 'Versucht sofort, den gespeicherten Bluetooth-Drucker wieder zu erreichen, ohne eine neue Geräteauswahl zu öffnen.',
+  'Trennen': 'Beendet die Druckerverbindung und pausiert die automatische Bluetooth-Verbindung für diese Sitzung. Das gespeicherte Gerät bleibt erhalten.',
+  'Vergessen': 'Entfernt das lokal gespeicherte Bluetooth-Gerät. Für eine spätere automatische Verbindung musst du es erneut koppeln.',
+  'Testdruck': 'Startet den Druck einer Kalibrierungsseite mit dem aktuellen Profil. Prüfe daran Position, Drehung und Größe.',
+  'Testbild anzeigen': 'Blendet die Kalibrierungsvorschau ein oder aus. Es wird kein Papier bedruckt.',
+  'Zurücksetzen': 'Setzt nur das aktuelle Kalibrierungsprofil auf Versatz und Drehung 0 sowie Skalierung 1 zurück. Die Vorlage bleibt unverändert.',
+  'Pause': 'Pausiert den Druckauftrag nach der laufenden Seite. Bereits gesendete Etiketten werden nicht zurückgenommen.',
+  'Fortsetzen': 'Druckt die noch wartenden Seiten des aktuellen Auftrags weiter. Bereits erledigte Seiten werden nicht erneut gedruckt.',
+  'Ab nächstem Etikett fortsetzen': 'Setzt den Auftrag mit den noch wartenden Seiten fort. Fehlgeschlagene Seiten werden dabei übersprungen.',
+  'Fehlgeschlagenes Etikett wiederholen': 'Versucht die fehlgeschlagenen Seiten dieses Auftrags erneut zu drucken. Prüfe zuvor Fehler, Verbindung und Papier, um doppelte Drucke zu vermeiden.',
+  '↻': 'Druckt genau diese Protokollseite erneut. Prüfe, ob sie bereits auf Papier ausgegeben wurde, um doppelte Etiketten zu vermeiden.',
+  'Schließen': 'Schließt dieses Fenster und kehrt zur bisherigen Ansicht zurück. Deine Vorlage bleibt unverändert.',
+};
+const fields = {
+  x: 'Legt die horizontale Position ab dem linken Etikettenrand in Millimetern fest.',
+  y: 'Legt die vertikale Position ab dem oberen Etikettenrand in Millimetern fest.',
+  w: 'Ändert die Breite des ausgewählten Elements in Millimetern, nicht die Etikettengröße.',
+  h: 'Ändert die Höhe des ausgewählten Elements in Millimetern, nicht die Etikettengröße.',
+  widthMm: 'Ändert die Breite des gesamten Etiketts in Millimetern. Prüfe danach, ob alle Elemente noch auf das Etikett passen.',
+  heightMm: 'Ändert die Höhe des gesamten Etiketts in Millimetern. Prüfe danach, ob alle Elemente noch auf das Etikett passen.',
+  x1: 'Ändert die horizontale Position des ersten Linienendpunkts in Millimetern.',
+  y1: 'Ändert die vertikale Position des ersten Linienendpunkts in Millimetern.',
+  x2: 'Ändert die horizontale Position des zweiten Linienendpunkts in Millimetern.',
+  y2: 'Ändert die vertikale Position des zweiten Linienendpunkts in Millimetern.',
+  value: 'Bearbeitet den Text beziehungsweise den zu codierenden Inhalt. Platzhalter wie {{name}} werden durch Felder des aktiven Datensatzes ersetzt.',
+  fontSizePt: 'Ändert die Schriftgröße in Punkt. Bei Überlauf „Verkleinern“ kann die tatsächliche Schrift kleiner ausfallen.',
+  fontWeight: 'Wählt normale oder fette Schrift für das ausgewählte Textelement.',
+  fontFamily: 'Wählt die Schriftart des Textelements. Die Schrift muss im Browser verfügbar sein; prüfe das Druckbild nach einem Wechsel.',
+  align: 'Richtet den Text innerhalb seines Bereichs links, mittig oder rechts aus.',
+  verticalAlign: 'Richtet den Text innerhalb seines Bereichs oben, mittig oder unten aus.',
+  lineHeight: 'Ändert den Zeilenabstand als Faktor der Schriftgröße. Größere Werte lassen mehr Platz zwischen den Zeilen.',
+  overflow: 'Bestimmt das Verhalten bei zu langem Text: Schrift verkleinern, auf Zeilen umbrechen, abschneiden oder vor Überlauf warnen.',
+  cornerRadiusMm: 'Ändert die Rundung der Ecken des Etiketts beziehungsweise des ausgewählten Rechtecks in Millimetern.',
+  strokeWidthMm: 'Ändert die Dicke der Linie beziehungsweise des Rechteckrahmens in Millimetern.',
+  strokeAlign: 'Legt den Rechteckrahmen innerhalb, mittig auf oder außerhalb seiner Begrenzung an.',
+  fill: 'Wählt keine, schwarze oder weiße Rechteckfüllung. Weiß kann darunterliegende Elemente verdecken; keine Füllung lässt sie sichtbar.',
+  errorCorrection: 'Wählt die QR-Fehlerkorrektur. Höhere Stufen vertragen mehr Beschädigung, brauchen aber bei gleichem Inhalt mehr Platz.',
+  quietZoneModules: 'Legt den freien Rand des Codes in Modulbreiten fest. Eine zu kleine Ruhezone kann das Scannen verhindern.',
+  showText: 'Blendet den Barcode-Inhalt zusätzlich als lesbaren Text ein oder aus.',
+  locked: 'Sperrt oder entsperrt die Auswahl für Verschieben und Skalieren. Eigenschaften lassen sich weiterhin bearbeiten.',
+  dpi: 'Legt die Druckauflösung für die Umrechnung von Millimetern in Pixel fest. Verwende die Auflösung deines Druckers.',
+  density: 'Stellt die Druckintensität am Gerät zwischen 1 und 5 ein. Ein höherer Wert druckt kräftiger, ändert aber nicht die Vorschaufarbe.',
+  threshold: 'Legt die Helligkeitsschwelle für die Schwarz-Weiß-Umrechnung fest (1–254). Höhere Werte machen mehr Pixel schwarz.',
+  btAutoConnect: 'Aktiviert oder deaktiviert automatische Verbindung und Wiederverbindung des gespeicherten Bluetooth-Druckers. Zuerst einmal manuell koppeln; nach Neuladen können experimentelle Browserfunktionen nötig sein.',
+  taskType: 'Überschreibt die Druckaufgabe des Geräts. „Automatisch“ nutzt die Erkennung; eine falsche manuelle Aufgabe kann den Druck verhindern.',
+  printDirection: 'Überschreibt die Druckrichtung. „Automatisch“ verwendet die Geräteerkennung. Nur bei bekanntem Bedarf manuell ändern.',
+  printheadPx: 'Überschreibt die Druckkopfbreite in Pixeln. Leer verwendet die Erkennung oder Modellvorgaben. Zu breite Etiketten werden beim Druck mittig beschnitten.',
+  offsetXMm: 'Verschiebt das Druckbild horizontal in Millimetern. Ändert nur das lokale Kalibrierungsprofil, nicht die Vorlage.',
+  offsetYMm: 'Verschiebt das Druckbild vertikal in Millimetern. Ändert nur das lokale Kalibrierungsprofil, nicht die Vorlage.',
+  rotationDeg: 'Dreht das Druckbild um den angegebenen Winkel in Grad. Prüfe die Korrektur mit einem Testdruck.',
+  scaleX: 'Streckt oder staucht das Druckbild horizontal. 1 bedeutet unverändert, zum Beispiel 1,01 entspricht 1 % größer.',
+  scaleY: 'Streckt oder staucht das Druckbild vertikal. 1 bedeutet unverändert, zum Beispiel 0,99 entspricht 1 % kleiner.',
+  copies: 'Legt fest, wie oft das aktuelle Etikett gedruckt wird (1–999). Die Kopienzahlen der Serienkarten sind davon unabhängig.',
+};
+const labels = {
+  'Vorschau': 'Wechselt die Serienvorschau zwischen farbunabhängigem Layout und schwarz-weißer 1-Bit-Simulation. Der PNG-Export verwendet diesen Modus.',
+  'PNG-Spalten': 'Legt die Anzahl der Spalten des PNG-Kontaktbogens fest (1–12). Die Etiketten selbst werden nicht verändert.',
+  'Trennzeichen': 'Wählt das Trennzeichen der Tabelle oder lässt es automatisch erkennen. Die Spalten-Zuordnung wird dabei neu ermittelt; prüfe sie erneut.',
+  'Erste Zeile ist Kopfzeile': 'Legt fest, ob die erste Tabellenzeile Spaltennamen enthält oder als Datensatz importiert wird. Die Zuordnung wird neu ermittelt.',
+  'Kalibrierung anwenden': 'Schaltet das gespeicherte Kalibrierungsprofil in der Drucksimulation ein oder aus. Das Profil selbst wird nicht geändert.',
+};
+export const tooltipSelector = 'button, a[href], input:not([type="hidden"]):not([type="file"]), select, textarea, [data-hit], [data-handle], .editor-svg, .toast';
+
+export function tooltipText(node) {
+  const { dataset = {} } = node;
+  if (dataset.action) return actions[dataset.action];
+  if (dataset.add) {
+    const type = { text: 'ein Textelement', rect: 'ein Rechteck', line: 'eine Linie', qr: 'einen QR-Code', barcode: 'einen Code-128-Barcode' }[dataset.add];
+    return `Fügt ${type} zur Vorlage hinzu und wählt es aus. Rechts kannst du Inhalt, Position und Darstellung bearbeiten.`;
+  }
+  if (dataset.view) return {
+    edit: 'Öffnet den Entwurf zum Auswählen, Verschieben und Bearbeiten der Etikettenelemente.',
+    sim: 'Zeigt das schwarz-weiße Druckbild mit Kalibrierung und gegebenenfalls grau markiertem Druckkopfbeschnitt. Es wird noch nicht gedruckt.',
+    batch: 'Öffnet Datenimport, Spalten-Zuordnung und Serienvorschauen für Auswahl, PNG-Kontaktbogen und Seriendruck.',
+  }[dataset.view];
+  if (dataset.panel) return dataset.panel === 'inspector'
+    ? 'Zeigt Eigenschaften der Auswahl. Ohne Auswahl kannst du Etikettengröße, Ränder, Auflösung und Druckwerte bearbeiten.'
+    : 'Öffnet Druckerverbindung, Kalibrierung, Druckaktionen und das Job-Protokoll.';
+  if (dataset.handle) return 'Ziehe diesen Griff, um die Größe des Elements oder einen Linienendpunkt zu ändern. Alt deaktiviert dabei das Einrasten.';
+  if (dataset.hit) return node.classList.contains('locked')
+    ? 'Wählt dieses gesperrte Element aus. Verschieben und Skalieren sind gesperrt; Eigenschaften lassen sich weiterhin bearbeiten.'
+    : 'Klicken wählt dieses Element, Ziehen verschiebt es. Shift/Strg/Cmd-Klick ändert die Mehrfachauswahl, Alt-Klick wählt ein Gruppenmitglied einzeln. Doppelklick öffnet bei Text und Codes den Inhalt.';
+  if (node.classList.contains('editor-svg')) return 'Ein Klick auf die freie Fläche hebt die Auswahl auf. Rechts erscheinen dann die Etiketteneinstellungen.';
+  if (node.classList.contains('toast')) return 'Schließt diese Meldung sofort. Sie verschwindet sonst nach einigen Sekunden automatisch.';
+  if (node.id === 'theme-toggle') return `${document.documentElement.dataset.theme === 'dark' ? 'Aktiviert den Hellmodus' : 'Aktiviert den Dunkelmodus'}. Speichert die Darstellung in diesem Browser; Etikett und Druckbild bleiben unverändert.`;
+  if (node.id === 'help-toggle') return 'Öffnet die ausführliche Anleitung als Overlay. Die Vorlage bleibt unverändert; Schließen oder Escape führt zurück.';
+  if (node.id === 'preset') return 'Wählt die Größe für die nächste neue Vorlage. Erst „Neu“ wendet sie an; die aktuelle Vorlage bleibt bis dahin unverändert.';
+  if (node.id === 'grid') return 'Wählt die Rasterweite für das Einrasten beim Verschieben und Skalieren. „aus“ deaktiviert das Raster.';
+  if (node.id === 'guides') return 'Aktiviert oder deaktiviert Hilfslinien und das Einrasten an Kanten, Mittelpunkten und Etikettenrändern.';
+  if (node.matches('a.repo-link')) return 'Öffnet das GitHub-Repository in einem neuen Tab. Dort findest du README, JSON-Format, Quellcode und die Möglichkeit, Probleme zu melden.';
+  if (node.name?.startsWith('margin-')) return 'Ändert diesen Etikettenrand in Millimetern. Er dient als Orientierung und Ausrichtungsziel, verschiebt aber keine Elemente automatisch.';
+  if (fields[node.name]) return fields[node.name];
+  if (dataset.field) return `Ordnet dem Platzhalter {{${dataset.field}}} eine Tabellenspalte zu. „Nicht zuordnen“ lässt ihn leer; erst „Datensätze übernehmen“ bestätigt den Import.`;
+  if (node.classList.contains('preview')) return 'Öffnet dieses Etikett mit seinem Datensatz im Entwurf. Seine Auswahl für den Seriendruck bleibt unverändert.';
+  if (node.closest('.card') && node.tagName === 'INPUT') return node.type === 'checkbox'
+    ? 'Wählt dieses Etikett für PNG-Export und Seriendruck aus oder ab. Der Datensatz wird nicht gelöscht.'
+    : 'Legt die Druck-Kopienzahl dieses Serienetiketts fest (1–999). Der PNG-Kontaktbogen zeigt es weiterhin nur einmal.';
+  const text = node.textContent.trim().replace(/\s+/g, ' ');
+  if (buttons[text]) return buttons[text];
+  if (/^\d+ Datensätze übernehmen$/.test(text)) return 'Bestätigt die Spalten-Zuordnung und ersetzt die bisherigen Datensätze durch die importierten Tabellenzeilen.';
+  if (/^Auf \d+ dpi umstellen$/.test(text)) return 'Übernimmt die vom Drucker gemeldete Auflösung in die Vorlage. Prüfe danach Simulation und Codegrößen.';
+  if (text === 'Abbrechen') return node.closest('.job')
+    ? 'Beendet den laufenden Druckauftrag so bald wie möglich. Bereits übertragene oder gedruckte Etiketten lassen sich nicht zurückholen.'
+    : 'Verwirft die offene Tabellen-Zuordnung, ohne die bisher übernommenen Datensätze zu ändern.';
+  const label = node.closest('label')?.textContent.trim().replace(/\s+/g, ' ');
+  for (const [key, explanation] of Object.entries(labels)) {
+    if (label?.startsWith(key)) return explanation;
+  }
+  if (node.tagName === 'TEXTAREA' && node.closest('.import')) return 'Füge eine CSV-/TSV-Tabelle, zum Beispiel aus Excel, oder ein JSON-Array ein. „Eingefügtes übernehmen“ startet anschließend den Import.';
+  return node.getAttribute('data-tooltip') || node.getAttribute('title');
+}
+
+export function initTooltips() {
+  const tip = document.createElement('div');
+  tip.id = 'control-tooltip';
+  tip.className = 'control-tooltip';
+  tip.setAttribute('role', 'tooltip');
+  tip.hidden = true;
+  document.body.append(tip);
+  let active = null;
+  function hide() {
+    if (active) {
+      const ids = (active.getAttribute('aria-describedby') || '').split(/\s+/).filter((id) => id && id !== tip.id);
+      if (ids.length) active.setAttribute('aria-describedby', ids.join(' '));
+      else active.removeAttribute('aria-describedby');
+    }
+    active = null;
+    tip.hidden = true;
+  }
+  function annotate(root) {
+    const nodes = [...root.querySelectorAll(tooltipSelector)];
+    if (root.matches?.(tooltipSelector)) nodes.unshift(root);
+    for (const node of nodes) {
+      const text = tooltipText(node);
+      if (!text) {
+        console.warn('Hilfetext fehlt für Bedienelement:', node);
+        continue;
+      }
+      node.setAttribute('data-tooltip', text);
+      node.removeAttribute('title');
+      if (node === active) tip.textContent = text;
+    }
+  }
+  function show(node) {
+    hide();
+    if (!node || !node.isConnected) return;
+    const text = tooltipText(node);
+    if (!text) return;
+    active = node;
+    tip.textContent = text;
+    const descriptions = node.getAttribute('aria-describedby');
+    node.setAttribute('aria-describedby', [descriptions, tip.id].filter(Boolean).join(' '));
+    // A child of the modal is needed to render above the native dialog top layer.
+    (node.closest('dialog[open]') || document.body).append(tip);
+    tip.hidden = false;
+    const rect = node.getBoundingClientRect();
+    const left = Math.max(8, Math.min(rect.left, innerWidth - tip.offsetWidth - 8));
+    const top = rect.bottom + 8 + tip.offsetHeight <= innerHeight - 8
+      ? rect.bottom + 8 : Math.max(8, rect.top - tip.offsetHeight - 8);
+    tip.style.left = `${left}px`;
+    tip.style.top = `${top}px`;
+  }
+  const target = (event) => event.target.closest?.(tooltipSelector);
+  document.addEventListener('pointerover', (event) => {
+    if (event.pointerType === 'touch' || event.buttons) return;
+    const node = target(event);
+    if (node !== active) show(node);
+  });
+  document.addEventListener('pointerout', (event) => {
+    if (active && !active.contains(event.relatedTarget)) hide();
+  });
+  document.addEventListener('focusin', (event) => show(target(event)));
+  document.addEventListener('focusout', hide);
+  document.addEventListener('pointerdown', hide);
+  document.addEventListener('keydown', (event) => { if (event.key === 'Escape') hide(); }, true);
+  document.addEventListener('scroll', hide, true);
+  window.addEventListener('resize', hide);
+  annotate(document.body);
+  new MutationObserver((mutations) => {
+    for (const mutation of mutations) {
+      if (mutation.type === 'attributes') annotate(mutation.target);
+      else for (const node of mutation.addedNodes) {
+        if (node.nodeType === 1 && node !== tip) annotate(node);
+      }
+    }
+    if (active && (!active.isConnected || active.closest('dialog:not([open])'))) hide();
+  }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['title'] });
+}
