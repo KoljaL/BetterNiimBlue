@@ -148,6 +148,20 @@ text.hint-error { fill: var(--danger); }
 .record-nav, .zoom { display: flex; align-items: center; gap: 6px; }
 .zoom { margin-left: auto; }
 .status-warnings { color: var(--warn-text); overflow: hidden; text-overflow: ellipsis; }
+.sidebar-footer { overflow: visible; }
+.repo-link { display: inline-flex; align-items: center; gap: 16px; color: var(--muted); text-decoration: none; }
+.repo-link:hover, .repo-link:focus-visible { color: var(--accent); }
+.repo-link img {
+  display: block;
+  transform-origin: center bottom;
+  transition: transform 1.4s cubic-bezier(0.9, 0, 1, 1);
+}
+.repo-link:hover img, .repo-link:focus-visible img { transform: scale(2); }
+
+@media (prefers-reduced-motion: reduce) {
+  .repo-link img { transition: none; }
+  .repo-link:hover img, .repo-link:focus-visible img { transform: none; }
+}
 
 .sim { margin: auto; padding: 16px; text-align: center; }
 .sim-stage { position: relative; margin: 0 auto 12px; box-shadow: 0 1px 8px rgba(0, 0, 0, 0.2); }
