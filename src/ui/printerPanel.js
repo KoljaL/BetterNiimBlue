@@ -1,6 +1,8 @@
 /** Printer connection, calibration and job protocol (pause, abort, retry, resume). */
 import { createJob, createJobControl, pendingEntries, failedEntries } from '../printer/niimbotAdapter.js';
 import { renderPrintCanvas, renderCalibrationCanvas, fitToPrinthead, DEFAULT_CALIBRATION } from '../render/printCanvas.js';
+import { renderCarrierCanvas } from '../render/printCanvas.js';
+import { calculateLayout, packSeries, suggestLayouts } from '../model/layout.js';
 import { loadCalibration, saveCalibration } from '../state.js';
 import { h, select, toast } from './dom.js';
 
@@ -39,6 +41,14 @@ export function createPrinterPanel({ host, store, adapter, getBatchItems, onProf
 
   const renderForPrint = (template) => (item, direction) => {
     const profile = getPrintProfile();
+    if (template.layout?.mode === 'multiple' && item.page) {
+      const canvas = renderCarrierCanvas(template, item.page, loadCalibration(storage, profile.model, {
+        widthMm: template.layout.carrierWidthMm,
+        heightMm: template.layout.carrierHeightMm,
+        dpi: template.label.dpi,
+      }), direction);
+      return fitToPrinthead(canvas, direction, profile.printheadPx);
+    }
     const canvas = renderPrintCanvas(template, item.data, loadCalibration(storage, profile.model, template.label), direction);
     return fitToPrinthead(canvas, direction, profile.printheadPx);
   };
@@ -194,6 +204,129 @@ export function createPrinterPanel({ host, store, adapter, getBatchItems, onProf
     })),
   );
 
+  // ---- carrier layout --------------------------------------------------------
+
+  const layoutHost = h('div');
+  function updateLayout(patch) {
+    store.update((template) => { template.layout = { ...template.layout, ...patch }; });
+  }
+  function renderLayout() {
+    const template = store.state.template;
+    const layout = template.layout ?? { mode: 'single' };
+    const carrierOptions = [
+      ['50x30', '50 × 30 mm'],
+      ['40x30', '40 × 30 mm'],
+      ['30x20', '30 × 20 mm'],
+      ['custom', 'Benutzerdefiniert'],
+    ];
+    const preset = carrierOptions.find(([value]) => value !== 'custom'
+      && `${layout.carrierWidthMm}x${layout.carrierHeightMm}` === value)?.[0] ?? 'custom';
+    const suggestions = suggestLayouts(template.label);
+    const suggestionOptions = [['', 'Vorschlag übernehmen …'], ...suggestions.map((s, i) => [
+      String(i),
+      `${s.carrierWidthMm} × ${s.carrierHeightMm} mm · ${s.label}`,
+    ])];
+    const suggestionSelect = select(suggestionOptions, '', (value) => {
+      if (value === '') return;
+      const s = suggestions[Number(value)];
+      if (!s) return;
+      updateLayout({
+        mode: 'multiple',
+        carrierWidthMm: s.carrierWidthMm,
+        carrierHeightMm: s.carrierHeightMm,
+        rows: s.rows,
+        columns: s.columns,
+        rotationDeg: s.rotationDeg,
+        gapXmm: s.gapXmm,
+        gapYmm: s.gapYmm,
+        margin: s.margin,
+      });
+    });
+
+    const numberInput = (label, key, value, min = 0, step = 0.1) => h('label', { class: 'field' },
+      h('span', {}, label),
+      h('input', {
+        type: 'number', value, min, step,
+        onchange: (e) => {
+          const next = e.target.valueAsNumber;
+          if (!Number.isFinite(next)) return;
+          if (key.startsWith('margin-')) {
+            const side = key.slice('margin-'.length);
+            updateLayout({ margin: { ...(store.state.template.layout?.margin ?? {}), [side]: next } });
+          } else {
+            updateLayout({ [key]: key === 'rows' || key === 'columns' ? Math.max(1, Math.round(next)) : next });
+          }
+        },
+      }),
+    );
+    const carrierSelect = select(
+      carrierOptions,
+      preset,
+      (value) => {
+        if (value === 'custom') return;
+        const [widthMm, heightMm] = value.split('x').map(Number);
+        updateLayout({ carrierWidthMm: widthMm, carrierHeightMm: heightMm });
+      },
+    );
+
+    const calculated = calculateLayout(template.label, layout);
+    const previewTemplate = structuredClone(template);
+    previewTemplate.layout = calculated.layout;
+    let preview = h('p', { class: 'help' }, 'Mehrfachmodus aktivieren, um die Trägerfläche vorzuschauen.');
+    if (layout.mode === 'multiple' && !calculated.errors.length) {
+      const page = {
+        carrierIndex: 1,
+        slots: calculated.slots.map((slot, index) => ({
+          ...slot,
+          item: index === 0 ? { data: {}, copies: 1, label: '#1' } : null,
+        })),
+      };
+      preview = renderCarrierCanvas(previewTemplate, page, null, 'top', {
+        binarize: true,
+        guides: layout.showGuides,
+      });
+    }
+
+    layoutHost.replaceChildren(
+      h('h3', {}, 'Druckanordnung'),
+      h('div', { class: 'form' },
+        h('label', { class: 'field' }, h('span', {}, 'Modus'), select(
+          [['single', 'Ein Etikett pro Druckseite'], ['multiple', 'Mehrere pro Trägerfläche']],
+          layout.mode,
+          (mode) => updateLayout({ mode }),
+        )),
+        layout.mode === 'multiple' && h('label', { class: 'field' }, h('span', {}, 'Trägerformat'), carrierSelect),
+        layout.mode === 'multiple' && h('label', { class: 'field' }, h('span', {}, 'Passender Vorschlag'), suggestionSelect),
+        layout.mode === 'multiple' && numberInput('Trägerbreite (mm)', 'carrierWidthMm', layout.carrierWidthMm, 1),
+        layout.mode === 'multiple' && numberInput('Trägerhöhe (mm)', 'carrierHeightMm', layout.carrierHeightMm, 1),
+        layout.mode === 'multiple' && numberInput('Reihen', 'rows', layout.rows, 1, 1),
+        layout.mode === 'multiple' && numberInput('Spalten', 'columns', layout.columns, 1, 1),
+        layout.mode === 'multiple' && h('label', { class: 'field' }, h('span', {}, 'Drehung'), select(
+          [['0', '0°'], ['90', '90°']],
+          String(layout.rotationDeg),
+          (rotationDeg) => updateLayout({ rotationDeg: Number(rotationDeg) }),
+        )),
+        layout.mode === 'multiple' && numberInput('Abstand X (mm)', 'gapXmm', layout.gapXmm),
+        layout.mode === 'multiple' && numberInput('Abstand Y (mm)', 'gapYmm', layout.gapYmm),
+      ),
+      layout.mode === 'multiple' && h('div', { class: 'form' },
+        ...['top', 'right', 'bottom', 'left'].map((side) => numberInput(
+          `Rand ${side === 'top' ? 'oben' : side === 'right' ? 'rechts' : side === 'bottom' ? 'unten' : 'links'} (mm)`,
+          `margin-${side}`,
+          layout.margin?.[side] ?? 0,
+        )),
+        h('label', { class: 'check wide' }, h('input', {
+          type: 'checkbox', checked: Boolean(layout.showGuides),
+          onchange: (e) => updateLayout({ showGuides: e.target.checked }),
+        }), 'Trennlinien nur als Vorschau'),
+      ),
+      h('div', { class: 'carrier-preview' }, preview),
+      layout.mode === 'multiple' && h('div', { class: 'warning' },
+        'Nur für eine durchgehend bedruckbare Rolle/Fläche. Vorgestanzte Einzel-Etiketten werden nicht geteilt.'),
+      layout.mode === 'multiple' && calculated.errors.map((error) => h('div', { class: 'warning' }, error)),
+    );
+  }
+
   // ---- calibration ------------------------------------------------------------
 
   const calibrationTitle = h('p', { class: 'help' });
@@ -299,7 +432,39 @@ export function createPrinterPanel({ host, store, adapter, getBatchItems, onProf
       return;
     }
     const template = structuredClone(store.state.template);
-    job = createJob(items.map((i) => structuredClone(i)), { template, render: renderForPrint(template) });
+    let printItemsSnapshot = items.map((i) => structuredClone(i));
+    if (template.layout?.mode === 'multiple') {
+      const calculated = calculateLayout(template.label, template.layout);
+      if (calculated.errors.length) {
+        toast(calculated.errors.join(' '), 'error');
+        return;
+      }
+      const packed = packSeries(printItemsSnapshot, template.label, template.layout);
+      if (packed.errors?.length) {
+        toast(packed.errors.join(' '), 'error');
+        return;
+      }
+      const profile = getPrintProfile();
+      const carrierAxis = profile.printDirection === 'left'
+        ? template.layout.carrierHeightMm
+        : template.layout.carrierWidthMm;
+      const carrierAxisPx = Math.round((carrierAxis * template.label.dpi) / 25.4);
+      if (profile.printheadPx && carrierAxisPx > profile.printheadPx) {
+        toast(`Die Trägerachse (${carrierAxis} mm) ist breiter als der Druckkopf (${profile.printheadPx} px). Das Layout wird vor Beschneidung abgelehnt.`, 'error');
+        return;
+      }
+      printItemsSnapshot = packed.pages.map((page) => ({
+        data: {},
+        copies: 1,
+        label: `Trägerfläche ${page.carrierIndex} · ${page.slots.filter((slot) => slot.item).length}/${page.slots.length} Etiketten`,
+        page,
+      }));
+      if (!printItemsSnapshot.length) {
+        toast('Keine Etiketten ausgewählt', 'error');
+        return;
+      }
+    }
+    job = createJob(printItemsSnapshot, { template, render: renderForPrint(template) });
     run(job.entries);
   }
 
@@ -403,6 +568,7 @@ export function createPrinterPanel({ host, store, adapter, getBatchItems, onProf
     statusHost,
     h('h3', {}, 'Einstellungen'),
     overrides,
+    layoutHost,
     h('h2', {}, 'Drucken'),
     printButtons,
     h('h3', {}, 'Job-Protokoll'),
@@ -430,6 +596,7 @@ export function createPrinterPanel({ host, store, adapter, getBatchItems, onProf
 
   renderStatus();
   renderCalibration();
+  renderLayout();
   renderJob();
   if (settings().btAutoConnect) {
     adapter.setAutoConnect(true);
@@ -441,6 +608,7 @@ export function createPrinterPanel({ host, store, adapter, getBatchItems, onProf
     refresh() {
       renderStatus();
       renderCalibration();
+      renderLayout();
     },
   };
 }

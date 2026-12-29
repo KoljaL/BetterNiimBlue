@@ -155,6 +155,64 @@ export function renderPrintCanvas(template, record, calibration, printDirection 
   return canvas;
 }
 
+export function renderCarrierCanvas(template, page, calibration, printDirection = 'top', options = {}) {
+  const { binarize = true, services, createCanvas = createDomCanvas, guides = false } = options;
+  const layout = template.layout;
+  const carrier = {
+    widthMm: layout?.carrierWidthMm ?? template.label.widthMm,
+    heightMm: layout?.carrierHeightMm ?? template.label.heightMm,
+    dpi: template.label.dpi,
+  };
+  const { width, height, contentWidth, contentHeight } = getPrintSize(carrier, printDirection);
+  const { canvas, ctx } = prepare(width, height, calibration, carrier.dpi, contentWidth, contentHeight, createCanvas);
+
+  for (const slot of page.slots) {
+    if (!slot.item) continue;
+    const labelWidth = mmToPx(template.label.widthMm, carrier.dpi);
+    const labelHeight = mmToPx(template.label.heightMm, carrier.dpi);
+    const labelCanvas = createCanvas(labelWidth, labelHeight);
+    const labelCtx = labelCanvas.getContext('2d', { willReadFrequently: true });
+    labelCtx.imageSmoothingEnabled = false;
+    labelCtx.fillStyle = '#ffffff';
+    labelCtx.fillRect(0, 0, labelWidth, labelHeight);
+    const scene = buildScene(template, slot.item.data, services);
+    drawScene(labelCtx, scene);
+    if (binarize) binarizeCanvas(labelCanvas, template.print.threshold);
+
+    const x = mmToPx(slot.x, carrier.dpi);
+    const y = mmToPx(slot.y, carrier.dpi);
+    if (layout.rotationDeg === 90) {
+      const rotated = createCanvas(labelHeight, labelWidth);
+      const rotatedCtx = rotated.getContext('2d', { willReadFrequently: true });
+      rotatedCtx.imageSmoothingEnabled = false;
+      rotatedCtx.translate(labelHeight, 0);
+      rotatedCtx.rotate(Math.PI / 2);
+      rotatedCtx.drawImage(labelCanvas, 0, 0);
+      ctx.drawImage(rotated, x, y);
+    } else {
+      ctx.drawImage(labelCanvas, x, y);
+    }
+  }
+
+  if (guides) {
+    ctx.save();
+    ctx.strokeStyle = '#808080';
+    ctx.setLineDash([2, 2]);
+    ctx.lineWidth = 1;
+    for (const slot of page.slots) {
+      const x = mmToPx(slot.x, carrier.dpi);
+      const y = mmToPx(slot.y, carrier.dpi);
+      ctx.strokeRect(x + 0.5, y + 0.5, mmToPx(slot.widthMm, carrier.dpi) - 1, mmToPx(slot.heightMm, carrier.dpi) - 1);
+    }
+    ctx.restore();
+  }
+
+  ctx.restore();
+  if (binarize) binarizeCanvas(canvas, template.print.threshold);
+  canvas.scene = buildScene(template, page.slots.find((slot) => slot.item)?.item.data ?? {}, services);
+  return canvas;
+}
+
 /**
  * Test pattern with label outline, crosshair, 1 mm edge marks and 0/5/10 mm scales.
  */

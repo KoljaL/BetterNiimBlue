@@ -4,6 +4,7 @@ import { mmToPx, ptToPx, alignTo8, getPrintSize } from '../src/model/units.js';
 import {
   createDefaultTemplate, createElement, validateTemplate, parseTemplateJson, ValidationError, PRESETS,
 } from '../src/model/schema.js';
+import { calculateLayout, packSeries } from '../src/model/layout.js';
 
 test('unit conversion matches the specification', () => {
   assert.equal(mmToPx(50, 203), 400);
@@ -53,7 +54,7 @@ const broken = (mutate) => {
 
 test('invalid imports are rejected with the path of the offending field', () => {
   const cases = [
-    [(t) => { t.version = 2; }, /version: 2 wird nicht unterstützt/],
+    [(t) => { t.version = 3; }, /version: 3 wird nicht unterstützt/],
     [(t) => { t.version = '1'; }, /version/],
     [(t) => { t.label.widthMm = 0; }, /label\.widthMm/],
     [(t) => { t.label.widthMm = 1e9; }, /maximal/],
@@ -77,6 +78,14 @@ test('invalid imports are rejected with the path of the offending field', () => 
     [(t) => { t.elements[2].strokeWidthMm = 0; }, /strokeWidthMm/],
     [(t) => { t.elements[3].quietZoneModules = 1.5; }, /quietZoneModules/],
     [(t) => { t.elements[4].symbology = 'ean13'; }, /symbology/],
+    [(t) => {
+      t.layout = {
+        mode: 'multiple', carrierWidthMm: 10, carrierHeightMm: 10,
+        rows: 2, columns: 2, rotationDeg: 0, gapXmm: 0, gapYmm: 0,
+        margin: { top: 0, right: 0, bottom: 0, left: 0 },
+        fillOrder: 'row-major', showGuides: false,
+      };
+    }, /layout:/],
   ];
   for (const [mutate, pattern] of cases) {
     assert.throws(broken(mutate), (e) => e instanceof ValidationError && pattern.test(e.message), String(pattern));
@@ -93,4 +102,63 @@ test('all errors are collected and non-JSON input is reported', () => {
 test('a UTF-8 BOM does not break template import', () => {
   const t = createDefaultTemplate('30x20');
   assert.deepEqual(parseTemplateJson(`\uFEFF${JSON.stringify(t)}`), t);
+});
+
+test('old templates default to single-label layout and new templates persist layout', () => {
+  const old = {
+    version: 1,
+    label: { widthMm: 10, heightMm: 50, marginsMm: { top: 0, right: 0, bottom: 0, left: 0 } },
+    elements: [],
+  };
+  const validated = validateTemplate(old);
+  assert.equal(validated.layout.mode, 'single');
+  assert.equal(createDefaultTemplate('50x30').layout.mode, 'single');
+});
+
+test('carrier layout calculates the 50 x 30 examples and rejects overflow', () => {
+  const label = { widthMm: 10, heightMm: 50 };
+  const rotated = calculateLayout(label, {
+    mode: 'multiple', carrierWidthMm: 50, carrierHeightMm: 30,
+    rows: 3, columns: 1, rotationDeg: 90, gapXmm: 0, gapYmm: 0,
+    margin: { top: 0, right: 0, bottom: 0, left: 0 },
+  });
+  assert.equal(rotated.errors.length, 0);
+  assert.equal(rotated.slots.length, 3);
+  assert.deepEqual(rotated.slots.map((s) => [s.x, s.y]), [[0, 0], [0, 10], [0, 20]]);
+
+  const horizontal = calculateLayout({ widthMm: 10, heightMm: 30 }, {
+    mode: 'multiple', carrierWidthMm: 50, carrierHeightMm: 30,
+    rows: 1, columns: 5, rotationDeg: 0, gapXmm: 0, gapYmm: 0,
+    margin: { top: 0, right: 0, bottom: 0, left: 0 },
+  });
+  assert.equal(horizontal.errors.length, 0);
+  assert.equal(horizontal.slots.length, 5);
+
+  const overflow = calculateLayout(label, {
+    mode: 'multiple', carrierWidthMm: 20, carrierHeightMm: 20,
+    rows: 2, columns: 2, rotationDeg: 90, gapXmm: 1, gapYmm: 1,
+    margin: { top: 0, right: 0, bottom: 0, left: 0 },
+  });
+  assert.ok(overflow.errors.length);
+});
+
+test('packSeries expands copies before filling and leaves the final page partially empty', () => {
+  const layout = {
+    mode: 'multiple', carrierWidthMm: 50, carrierHeightMm: 30,
+    rows: 1, columns: 3, rotationDeg: 0, gapXmm: 0, gapYmm: 0,
+    margin: { top: 0, right: 0, bottom: 0, left: 0 },
+  };
+  const items = [
+    { data: { nr: 'A' }, copies: 2, label: 'A' },
+    { data: { nr: 'B' }, copies: 1, label: 'B' },
+  ];
+  const packed = packSeries(items, { widthMm: 10, heightMm: 30 }, layout);
+  assert.equal(packed.errors.length, 0);
+  assert.equal(packed.pages.length, 1);
+  assert.deepEqual(packed.pages[0].slots.map((slot) => slot.item?.data.nr ?? null), ['A', 'A', 'B']);
+
+  const seven = Array.from({ length: 7 }, (_, i) => ({ data: { nr: i + 1 }, copies: 1, label: `#${i + 1}` }));
+  const sevenPacked = packSeries(seven, { widthMm: 10, heightMm: 30 }, layout);
+  assert.deepEqual(sevenPacked.pages.map((page) => page.slots.filter((slot) => slot.item).length), [3, 3, 1]);
+  assert.equal(sevenPacked.pages[2].slots.at(-1).item, null);
 });

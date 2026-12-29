@@ -1,0 +1,19 @@
+{
+  "version": 2,
+  "label": {
+    "widthMm": 50, "heightMm": 30, "cornerRadiusMm": 1, "dpi": 203,
+    "marginsMm": { "top": 1, "right": 1, "bottom": 1, "left": 1 }
+  },
+  "print": { "density": 3, "threshold": 128 },
+  "elements": [
+    { "id": "rahmen", "type": "rect", "x": 1.2, "y": 1.2, "w": 47.6, "h": 27.6, "cornerRadiusMm": 0.8, "strokeWidthMm": 0.5, "strokeAlign": "inside", "fill": "none", "locked": true },
+    { "id": "kopf", "type": "text", "x": 3, "y": 2.5, "w": 44, "h": 4.3, "value": "THE BRITANNIA WORKS", "fontSizePt": 9, "fontFamily": "Times New Roman, serif", "fontWeight": "bold", "align": "center", "verticalAlign": "middle", "overflow": "shrink" },
+    { "id": "untertitel", "type": "text", "x": 3, "y": 7, "w": 44, "h": 3.5, "value": "BOILER MAKERS  -  LEEDS", "fontSizePt": 6.5, "fontFamily": "Times New Roman, serif", "align": "center", "verticalAlign": "middle", "overflow": "shrink" },
+    { "id": "linie-1", "type": "line", "x1": 3, "y1": 11.4, "x2": 47, "y2": 11.4, "strokeWidthMm": 0.35 },
+    { "id": "hinweis", "type": "text", "x": 4, "y": 12.1, "w": 42, "h": 3.4, "value": "TESTED & APPROVED", "fontSizePt": 7, "fontFamily": "Times New Roman, serif", "fontWeight": "bold", "align": "center", "verticalAlign": "middle", "overflow": "shrink" },
+    { "id": "linie-2", "type": "line", "x1": 3, "y1": 16.2, "x2": 47, "y2": 16.2, "strokeWidthMm": 0.2 },
+    { "id": "druck", "type": "text", "x": 4, "y": 17, "w": 42, "h": 3.4, "value": "WORKING PRESSURE   120 LBS", "fontSizePt": 6.5, "fontFamily": "Times New Roman, serif", "align": "center", "verticalAlign": "middle", "overflow": "shrink" },
+    { "id": "nummer", "type": "text", "x": 4, "y": 21, "w": 42, "h": 3.4, "value": "BOILER No. 0724", "fontSizePt": 7, "fontFamily": "Times New Roman, serif", "align": "center", "verticalAlign": "middle", "overflow": "shrink" },
+    { "id": "jahr", "type": "text", "x": 4, "y": 24.7, "w": 42, "h": 2.8, "value": "-  A.D. 1901  -", "fontSizePt": 6, "fontFamily": "Times New Roman, serif", "align": "center", "verticalAlign": "middle", "overflow": "shrink" }
+  ]
+}

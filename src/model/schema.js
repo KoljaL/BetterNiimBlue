@@ -1,4 +1,6 @@
-export const CURRENT_VERSION = 1;
+import { calculateLayout, normalizeLayout } from './layout.js';
+
+export const CURRENT_VERSION = 2;
 
 export const PRESETS = [
   { id: '50x30', name: '50 × 30 mm', widthMm: 50, heightMm: 30 },
@@ -88,6 +90,7 @@ export function createDefaultTemplate(presetId = '50x30') {
       marginsMm: { top: margin, right: margin, bottom: margin, left: margin },
     },
     print: { density: 3, threshold: 128 },
+    layout: normalizeLayout({ mode: 'single' }),
     elements: [
       {
         id: 'title', type: 'text', groupId: null, x: inset, y: small ? 2 : 3, w: W - 2 * inset,
@@ -252,6 +255,36 @@ function validateElement(raw, index, ids, errors) {
   return r.out;
 }
 
+function validateLayout(raw, errors) {
+  if (raw === undefined) return normalizeLayout({ mode: 'single' });
+  if (!isObject(raw)) {
+    errors.push(`layout: erwartet ein Objekt, ${describe(raw)}`);
+    return normalizeLayout({ mode: 'single' });
+  }
+  const r = reader(raw, 'layout', errors);
+  r.oneOf('mode', ['single', 'multiple'], 'single');
+  r.positive('carrierWidthMm', 50);
+  r.positive('carrierHeightMm', 30);
+  r.int('rows', 1, 100, 1);
+  r.int('columns', 1, 100, 1);
+  r.oneOf('rotationDeg', [0, 90], 0);
+  r.nonNegative('gapXmm', 0);
+  r.nonNegative('gapYmm', 0);
+  r.bool('showGuides', false);
+  r.oneOf('fillOrder', ['row-major', 'column-major'], 'row-major');
+  if (!isObject(raw.margin)) {
+    errors.push(`layout.margin: erwartet ein Objekt, ${describe(raw.margin)}`);
+  } else {
+    const m = reader(raw.margin, 'layout.margin', errors);
+    m.nonNegative('top', 0);
+    m.nonNegative('right', 0);
+    m.nonNegative('bottom', 0);
+    m.nonNegative('left', 0);
+    r.out.margin = m.out;
+  }
+  return normalizeLayout(r.out);
+}
+
 /** Returns a normalized copy of the template or throws {@link ValidationError}. */
 export function validateTemplate(raw) {
   const errors = [];
@@ -285,7 +318,14 @@ export function validateTemplate(raw) {
   }
 
   if (errors.length) throw new ValidationError(errors);
-  return { version: raw.version, label, print, elements };
+  const layout = validateLayout(raw.layout, errors);
+  if (errors.length) throw new ValidationError(errors);
+  if (layout.mode === 'multiple') {
+    const layoutCheck = calculateLayout(label, layout);
+    for (const error of layoutCheck.errors) errors.push(`layout: ${error}`);
+  }
+  if (errors.length) throw new ValidationError(errors);
+  return { version: raw.version, label, print, layout, elements };
 }
 
 export function parseTemplateJson(text) {

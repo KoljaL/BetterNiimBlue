@@ -1,0 +1,9 @@
+[
+  { "maschine": "PATENT STEAM ENGINE", "nummer": "01847", "jahr": "1902", "leistung": "12 H.P." },
+  { "maschine": "HORIZONTAL MILL ENGINE", "nummer": "01848", "jahr": "1903", "leistung": "20 H.P." },
+  { "maschine": "VERTICAL STEAM PUMP", "nummer": "01849", "jahr": "1904", "leistung": "8 H.P." },
+  { "maschine": "WORKSHOP LATHE", "nummer": "01850", "jahr": "1905", "leistung": "3 H.P." },
+  { "maschine": "CENTRIFUGAL PUMP", "nummer": "01851", "jahr": "1906", "leistung": "5 H.P." },
+  { "maschine": "GAS ENGINE", "nummer": "01852", "jahr": "1907", "leistung": "6 H.P." },
+  { "maschine": "MARINE ENGINE", "nummer": "01853", "jahr": "1908", "leistung": "25 H.P." }
+]

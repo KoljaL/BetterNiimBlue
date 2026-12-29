@@ -3,6 +3,8 @@ import { parseTable, autoMap, applyMapping } from '../data/csvImport.js';
 import { extractFields, parseJsonRecords } from '../data/merge.js';
 import { renderPrintCanvas } from '../render/printCanvas.js';
 import { buildScene, WARNING_LABELS } from '../render/scene.js';
+import { renderCarrierCanvas } from '../render/printCanvas.js';
+import { calculateLayout, packSeries } from '../model/layout.js';
 import { h, select, toast, downloadBlob } from './dom.js';
 
 const MAX_SHEET_HEIGHT = 16_000;
@@ -198,6 +200,7 @@ export function createBatchPanel({ host, store, onOpenRecord, onPrint }) {
     store.setAllSelected(selected);
     grid.querySelectorAll('input[type="checkbox"]').forEach((box) => { box.checked = selected; });
     updateSummary();
+    invalidate();
   }
 
   const renderLabel = (data) => renderPrintCanvas(store.state.template, data, null, 'top', { binarize: mode === 'sim' });
@@ -206,6 +209,29 @@ export function createBatchPanel({ host, store, onOpenRecord, onPrint }) {
     const items = selectedItems();
     if (!items.length) {
       toast('Keine Etiketten ausgewählt', 'error');
+      return;
+    }
+    const template = store.state.template;
+    if (template.layout?.mode === 'multiple') {
+      const packed = packSeries(items, template.label, template.layout);
+      if (packed.errors?.length) {
+        toast(packed.errors.join(' '), 'error');
+        return;
+      }
+      const canvases = packed.pages.map((page) => renderCarrierCanvas(template, page, null, 'top', {
+        binarize: mode === 'sim',
+        guides: template.layout.showGuides,
+      }));
+      const sheets = composeContactSheets(canvases, columns);
+      for (const [i, sheet] of sheets.entries()) {
+        const blob = await new Promise((resolve) => sheet.toBlob(resolve, 'image/png'));
+        if (!blob) {
+          toast('PNG konnte nicht erzeugt werden', 'error');
+          return;
+        }
+        downloadBlob(blob, sheets.length > 1 ? `traeger-${i + 1}.png` : 'traeger.png');
+      }
+      toast(`${packed.pages.length} Trägerflächen exportiert`);
       return;
     }
     const sheets = composeContactSheets(items.map((item) => renderLabel(item.data)), columns);
@@ -223,6 +249,16 @@ export function createBatchPanel({ host, store, onOpenRecord, onPrint }) {
   let warningCount = 0;
   function updateSummary() {
     const total = store.state.records.length;
+    const template = store.state.template;
+    if (template.layout?.mode === 'multiple') {
+      const packed = packSeries(selectedItems(), template.label, template.layout);
+      const smallCount = packed.pages?.reduce((sum, page) => sum + page.slots.filter((slot) => slot.item).length, 0) ?? 0;
+      const pageCount = packed.pages?.length ?? 0;
+      summary.textContent = packed.errors?.length
+        ? packed.errors.join(' · ')
+        : `${smallCount} kleine Etiketten · ${pageCount} Trägerflächen${pageCount ? ` (${packed.pages.map((page) => page.slots.filter((slot) => slot.item).length).join(' + ')})` : ''} · ${warningCount} mit Warnungen`;
+      return;
+    }
     summary.textContent = total
       ? `${total} Datensätze · ${selectedItems().length} ausgewählt · ${warningCount} mit Warnungen`
       : `Keine Datensätze – Vorschau des aktuellen Etiketts · ${warningCount ? 'mit Warnungen' : 'ohne Warnungen'}`;
@@ -238,6 +274,7 @@ export function createBatchPanel({ host, store, onOpenRecord, onPrint }) {
         store.setRecordOption(index, patch);
       }
       updateSummary();
+      invalidate();
     };
     const preview = h('button', {
       type: 'button', class: 'preview', title: 'Im Editor öffnen', onclick: () => onOpenRecord(index ?? 0),
@@ -268,6 +305,26 @@ export function createBatchPanel({ host, store, onOpenRecord, onPrint }) {
     );
   }
 
+  function carrierCard(template, page) {
+    const preview = h('button', { type: 'button', class: 'preview', title: `Trägerfläche ${page.carrierIndex}` });
+    preview.render = () => preview.replaceChildren(renderCarrierCanvas(template, page, null, 'top', {
+      binarize: mode === 'sim',
+      guides: template.layout.showGuides,
+    }));
+    preview.style.aspectRatio = `${template.layout.carrierWidthMm} / ${template.layout.carrierHeightMm}`;
+    const used = page.slots.filter((slot) => slot.item);
+    return h('div', { class: 'card' },
+      h('div', { class: 'card-head' },
+        h('strong', {}, `Trägerfläche ${page.carrierIndex}`),
+        h('span', {}, `${used.length}/${page.slots.length} Plätze`),
+      ),
+      preview,
+      h('div', { class: 'badges' },
+        h('span', { class: 'badge', title: used.map((slot) => slot.item.label).join(', ') }, used.map((slot) => slot.item.label).join(' · ') || 'leer'),
+      ),
+    );
+  }
+
   function renderGrid() {
     dirty = false;
     observer?.disconnect();
@@ -279,7 +336,25 @@ export function createBatchPanel({ host, store, onOpenRecord, onPrint }) {
       }
     }, { root: null, rootMargin: '200px' });
 
-    const { records } = store.state;
+    const { records, template } = store.state;
+    if (template.layout?.mode === 'multiple') {
+      const packed = packSeries(selectedItems(), template.label, template.layout);
+      warningCount = 0;
+      if (packed.pages) {
+        for (const page of packed.pages) {
+          for (const slot of page.slots) {
+            if (!slot.item) continue;
+            const scene = buildScene(template, slot.item.data);
+            if (scene.warnings.length) warningCount += 1;
+          }
+        }
+      }
+      grid.replaceChildren(...(packed.pages?.map((page) => carrierCard(template, page)) ?? []));
+      if (packed.errors?.length) grid.append(h('p', { class: 'warning' }, packed.errors.join(' ')));
+      grid.querySelectorAll('.preview').forEach((p) => observer.observe(p));
+      updateSummary();
+      return;
+    }
     const list = records.length ? records.map((r, i) => [r, i]) : [[{}, null]];
     warningCount = 0;
     const cards = list.map(([data, index]) => {

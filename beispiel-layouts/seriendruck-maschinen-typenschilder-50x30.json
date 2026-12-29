@@ -1,0 +1,18 @@
+{
+  "version": 2,
+  "label": {
+    "widthMm": 50, "heightMm": 30, "cornerRadiusMm": 1.5, "dpi": 203,
+    "marginsMm": { "top": 1, "right": 1, "bottom": 1, "left": 1 }
+  },
+  "print": { "density": 3, "threshold": 128 },
+  "elements": [
+    { "id": "rahmen", "type": "rect", "x": 1, "y": 1, "w": 48, "h": 28, "cornerRadiusMm": 2, "strokeWidthMm": 0.45, "strokeAlign": "inside", "fill": "none", "locked": true },
+    { "id": "innenrahmen", "type": "rect", "x": 1.9, "y": 1.9, "w": 46.2, "h": 26.2, "cornerRadiusMm": 1.2, "strokeWidthMm": 0.18, "strokeAlign": "inside", "fill": "none", "locked": true },
+    { "id": "hersteller", "type": "text", "x": 4, "y": 3, "w": 42, "h": 4.6, "value": "HARTLEY & SONS", "fontSizePt": 10, "fontFamily": "Times New Roman, serif", "fontWeight": "bold", "align": "center", "verticalAlign": "middle", "overflow": "shrink" },
+    { "id": "beruf", "type": "text", "x": 4, "y": 8, "w": 42, "h": 3.3, "value": "ENGINEERS  -  MANCHESTER", "fontSizePt": 6.5, "fontFamily": "Times New Roman, serif", "align": "center", "verticalAlign": "middle", "overflow": "shrink" },
+    { "id": "linie-oben", "type": "line", "x1": 4, "y1": 12, "x2": 46, "y2": 12, "strokeWidthMm": 0.25 },
+    { "id": "maschine", "type": "text", "x": 4, "y": 13, "w": 42, "h": 4.2, "value": "{{maschine}}", "fontSizePt": 8, "fontFamily": "Times New Roman, serif", "fontWeight": "bold", "align": "center", "verticalAlign": "middle", "overflow": "shrink" },
+    { "id": "details", "type": "text", "x": 4, "y": 18, "w": 42, "h": 3.5, "value": "No. {{nummer}}    BUILT {{jahr}}", "fontSizePt": 7, "fontFamily": "Times New Roman, serif", "align": "center", "verticalAlign": "middle", "overflow": "shrink" },
+    { "id": "leistung", "type": "text", "x": 4, "y": 22.5, "w": 42, "h": 3.5, "value": "{{leistung}}  -  ENGLAND", "fontSizePt": 6.5, "fontFamily": "Times New Roman, serif", "align": "center", "verticalAlign": "middle", "overflow": "shrink" }
+  ]
+}

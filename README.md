@@ -102,6 +102,12 @@ Prüfe bei Tabellen das Trennzeichen und ob die erste Zeile eine Kopfzeile ist. 
 
 Die Vorschau kann zwischen dem Layout und der 1-Bit-Simulation wechseln. „PNG-Spalten“ bestimmt die Spaltenzahl des Kontaktbogens (1–12). „PNG exportieren“ lädt einen Kontaktbogen der ausgewählten Etiketten herunter, bei großen Serien mehrere PNG-Dateien. Jedes ausgewählte Etikett erscheint einmal; die Druck-Kopienzahl vervielfacht es im PNG nicht. Diese Vorschau ist kein kalibrierter Druckkopfbeschnitt.
 
+Unter „Drucker“ kannst du „Mehrere pro Trägerfläche“ wählen. Die Vorlage beschreibt weiterhin nur das kleine Etikett; Breite und Höhe darunter bleiben unverändert. Die Druckanordnung legt zusätzlich Trägergröße, Raster, Drehung, Zwischenabstand und Außenrand fest. Ein passender Vorschlag übernimmt eine gültige Anordnung; die Vorschau zeigt jede Trägerfläche mit belegten und leeren Druckplätzen.
+
+Eine Datenzeile beziehungsweise jede Kopie erzeugt ein kleines Etikett. Die Plätze werden in Reihenfolge gefüllt; nicht belegte Plätze am Ende bleiben leer und werden nicht durch zusätzliche Datensätze aufgefüllt. „7 kleine Etiketten · 3 Trägerflächen (3 + 3 + 1)“ bedeutet beispielsweise drei zusammengesetzte Druckseiten.
+
+Im Mehrfachmodus exportiert „PNG exportieren“ zusammengesetzte Trägerflächen statt einzelner Etiketten. Vorschau, PNG und Druck verwenden dieselbe Reihenfolge und dieselbe Seitenzuordnung.
+
 „Ausgewählte drucken“ wechselt zum Druckerbereich und startet einen Auftrag für die Auswahl einschließlich ihrer Kopienzahlen. Prüfe zuerst Warnungen, Verbindung und Kalibrierung. Die aktive Datensatzvorschau ist unabhängig von der Serienauswahl.
 
 ### Drucksimulation und Druckeinstellungen
@@ -111,6 +117,8 @@ Die Drucksimulation zeigt das in Schwarz und Weiß umgerechnete Etikett. Die Sch
 „Kalibrierung anwenden“ schaltet die gespeicherte Positions-, Drehungs- und Skalierungskorrektur in der Simulation ein oder aus. Es verändert nicht das gespeicherte Profil. Ist das Etikett breiter als der Druckkopf, wird das echte Druckbild mittig beschnitten; die Simulation markiert den nicht druckbaren Bereich grau.
 
 Eine Bildschirmvorschau garantiert weder den tatsächlichen Druck noch die Lesbarkeit von QR-Codes und Barcodes. Prüfe das Ergebnis am Gerät mit einem Testdruck und scanne gedruckte Codes, besonders bei kleinen Modulen.
+
+Der Mehrfachmodus ist nur für eine ausreichend große, durchgehend bedruckbare Rolle oder Fläche geeignet. Vorgestanzte Einzel-Etiketten werden nicht physisch in mehrere kleine Etiketten geteilt. Zu kleine Druckkopfflächen oder Layouts außerhalb des Trägers werden vor dem Druck abgewiesen statt unbemerkt beschnitten.
 
 ### Drucker verbinden und kalibrieren
 
@@ -137,6 +145,8 @@ Die Automatik ist eine Komfortfunktion, keine garantierte Hintergrundverbindung.
 ### Druckaufträge, Pause, Abbruch und Wiederholung
 
 „Aktuelles Etikett drucken“ druckt die Vorlage mit dem aktiven Datensatz und der Kopienzahl im Druckerbereich (1–999). „Ausgewählte drucken“ verwendet stattdessen die Auswahl und Kopienzahlen der Serienkarten. Ein Auftrag hält einen Schnappschuss der Vorlage fest; spätere Änderungen ändern diesen laufenden Auftrag nicht. Es kann nur ein Auftrag gleichzeitig laufen.
+
+Im Mehrfachmodus ist jeder Job-Eintrag eine zusammengesetzte Trägerseite, nicht ein einzelnes kleines Etikett. Kopien werden vorab auf Druckplätze verteilt. Das Protokoll nennt daher die Trägerfläche sowie die enthaltene Belegung. Wiederholen und Fortsetzen betreffen Seiten; sie drucken keine einzelnen Plätze aus Versehen doppelt.
 
 „Pause“ stoppt nach der laufenden Seite, nicht mitten im bereits übertragenen Druck. „Abbrechen“ fordert das Beenden des Auftrags an; bereits gesendete oder gedruckte Etiketten lassen sich nicht zurückholen. Druckaufträge werden nicht als dauerhaftes Protokoll über ein Neuladen hinweg gespeichert.
 
