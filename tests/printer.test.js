@@ -346,3 +346,44 @@ test('auto-connect reports needs-flag without getDevices and needs-pairing after
   assert.equal(reloadedNoFlag.getAutoConnectStatus().state, 'needs-pairing');
   reloadedNoFlag.setAutoConnect(false);
 });
+
+test('Bluetooth diagnostics compare saved ID with browser grants without connecting', async () => {
+  const storage = memoryStorage();
+  const rig = createFakeBluetoothRig();
+  const adapter = new NiimbotAdapter({ getLib: () => rig.fakeLib, env: rig.env, storage });
+  await adapter.connect('bluetooth');
+  await adapter.disconnect();
+  const reloaded = new NiimbotAdapter({ getLib: () => rig.fakeLib, env: rig.env, storage });
+  rig.env.navigator.bluetooth.getAvailability = async () => true;
+  rig.env.navigator.bluetooth.getDevices = async () => [
+    { id: 'other', name: 'Anderer Drucker' },
+    rig.device,
+  ];
+
+  const result = await reloaded.getBluetoothDiagnostics();
+  assert.deepEqual(result.gespeichertesGeraet, { id: 'dev-b1-mac', name: 'B1-Lab' });
+  assert.deepEqual(result.bluetoothVerfuegbar, { status: 'ok', verfuegbar: true });
+  assert.equal(result.browserFreigaben.anzahl, 2);
+  assert.equal(result.browserFreigaben.gespeicherteIdGefunden, true);
+  assert.deepEqual(result.browserFreigaben.geraete.map((d) => d.entsprichtGespeicherterId), [false, true]);
+  assert.equal(rig.connectCalls.length, 1);
+
+  rig.env.navigator.bluetooth.getDevices = async () => [];
+  const missing = await reloaded.getBluetoothDiagnostics();
+  assert.equal(missing.browserFreigaben.gespeicherteIdGefunden, false);
+  assert.deepEqual(missing.browserFreigaben.geraete, []);
+});
+
+test('Bluetooth diagnostics distinguish unsupported APIs and reported errors', async () => {
+  const rig = createFakeBluetoothRig({ withGetDevices: false });
+  const adapter = new NiimbotAdapter({ getLib: () => rig.fakeLib, env: rig.env, storage: memoryStorage() });
+  const unsupported = await adapter.getBluetoothDiagnostics();
+  assert.equal(unsupported.browserFreigaben.status, 'nicht unterstützt');
+  assert.equal(unsupported.bluetoothVerfuegbar.status, 'nicht unterstützt');
+
+  rig.env.navigator.bluetooth.getDevices = async () => { throw new DOMException('Zugriff blockiert', 'SecurityError'); };
+  rig.env.navigator.bluetooth.getAvailability = () => { throw new Error('Bluetooth nicht erreichbar'); };
+  const failed = await adapter.getBluetoothDiagnostics();
+  assert.deepEqual(failed.browserFreigaben, { status: 'fehler', fehler: 'SecurityError: Zugriff blockiert' });
+  assert.deepEqual(failed.bluetoothVerfuegbar, { status: 'fehler', fehler: 'Error: Bluetooth nicht erreichbar' });
+});

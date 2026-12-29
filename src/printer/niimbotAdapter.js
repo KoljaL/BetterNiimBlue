@@ -254,6 +254,57 @@ export class NiimbotAdapter {
     };
   }
 
+  async getBluetoothDiagnostics() {
+    const bt = this._getBluetooth();
+    const savedDevice = this.getSavedBluetoothDevice();
+    const errorText = (error) => `${error?.name || 'Error'}: ${error?.message ?? String(error)}`;
+    const diagnostics = {
+      zeitpunkt: new Date().toISOString(),
+      origin: this.env?.location?.origin ?? null,
+      browser: this.env?.navigator?.userAgent ?? null,
+      sichererKontext: this.env?.isSecureContext ?? null,
+      sichtbarkeit: this.env?.document?.visibilityState ?? null,
+      api: this.availability(),
+      gespeichertesGeraet: savedDevice,
+      sitzungsGeraet: this.bluetoothDevice
+        ? { id: this.bluetoothDevice.id, name: this.bluetoothDevice.name ?? null }
+        : null,
+      verbindung: {
+        verbunden: this.connected,
+        transport: this.transport,
+        automatisch: this.getAutoConnectStatus(),
+      },
+      bluetoothVerfuegbar: { status: 'nicht unterstützt' },
+      browserFreigaben: { status: 'nicht unterstützt' },
+    };
+
+    const checks = [];
+    if (typeof bt?.getAvailability === 'function') {
+      checks.push(Promise.resolve().then(() => bt.getAvailability())
+        .then((available) => { diagnostics.bluetoothVerfuegbar = { status: 'ok', verfuegbar: available }; })
+        .catch((error) => { diagnostics.bluetoothVerfuegbar = { status: 'fehler', fehler: errorText(error) }; }));
+    }
+    if (typeof bt?.getDevices === 'function') {
+      checks.push(Promise.resolve().then(() => bt.getDevices())
+        .then((devices) => {
+          diagnostics.browserFreigaben = {
+            status: 'ok',
+            anzahl: devices.length,
+            gespeicherteIdGefunden: savedDevice ? devices.some((device) => device.id === savedDevice.id) : null,
+            geraete: devices.map((device) => ({
+              id: device.id,
+              name: device.name ?? null,
+              verbunden: device.gatt?.connected ?? null,
+              entsprichtGespeicherterId: savedDevice ? device.id === savedDevice.id : null,
+            })),
+          };
+        })
+        .catch((error) => { diagnostics.browserFreigaben = { status: 'fehler', fehler: errorText(error) }; }));
+    }
+    await Promise.all(checks);
+    return diagnostics;
+  }
+
   canReconnectNow() {
     if (this.connected) return true;
     if (!this.autoConnect) return false;

@@ -72,6 +72,30 @@ export function createPrinterPanel({ host, store, adapter, getBatchItems, onProf
   const autoConnectToggle = h('div', { class: 'buttons' },
     h('label', { class: 'check' }, autoConnectInput, 'Bluetooth automatisch verbinden & halten'),
   );
+  const diagnosticsOutput = h('textarea', {
+    readOnly: true, rows: 12, name: 'btDiagnostics', 'aria-label': 'Bluetooth-Diagnoseausgabe',
+    value: 'Noch keine Diagnose erstellt.',
+  });
+  const diagnosticsButton = h('button', {
+    type: 'button',
+    onclick: async () => {
+      diagnosticsButton.disabled = true;
+      diagnosticsOutput.value = 'Diagnose wird erstellt …';
+      try {
+        diagnosticsOutput.value = JSON.stringify(await adapter.getBluetoothDiagnostics(), null, 2);
+      } catch (e) {
+        diagnosticsOutput.value = `Diagnose fehlgeschlagen: ${e?.name || 'Error'}: ${e?.message ?? e}`;
+      } finally {
+        diagnosticsButton.disabled = false;
+      }
+    },
+  }, 'Diagnose aktualisieren');
+  const diagnostics = h('details', { class: 'bluetooth-diagnostics' },
+    h('summary', {}, 'Bluetooth-Diagnose'),
+    h('p', { class: 'help' }, 'Nach dem Neuladen aktualisieren. Die Ausgabe enthält Geräte-IDs, Gerätenamen und Browserdaten; vor dem Weitergeben prüfen.'),
+    diagnosticsButton,
+    diagnosticsOutput,
+  );
 
   async function connect(transport) {
     try {
@@ -566,6 +590,7 @@ export function createPrinterPanel({ host, store, adapter, getBatchItems, onProf
     connectButtons,
     autoConnectToggle,
     statusHost,
+    diagnostics,
     h('h3', {}, 'Einstellungen'),
     overrides,
     layoutHost,

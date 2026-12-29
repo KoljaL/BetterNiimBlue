@@ -114,6 +114,11 @@ textarea {
   width: 100%;
 }
 
+.bluetooth-diagnostics textarea {
+  margin-top: 8px;
+  font-family: monospace;
+}
+
 .toolbar {
   position: relative;
   display: flex;

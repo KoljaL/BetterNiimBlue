@@ -140,6 +140,8 @@ Die App prüft den verbundenen Drucker regelmäßig (Heartbeat alle 2 Sekunden).
 
 „Jetzt wiederverbinden“ versucht den gespeicherten Drucker sofort zu erreichen, ohne eine neue Geräteauswahl. „Trennen“ beendet die Verbindung und pausiert die Automatik für diese Sitzung, lässt die gespeicherte Option aber erhalten. „Vergessen“ entfernt das gespeicherte Gerät; danach musst du es erneut koppeln.
 
+Unter „Drucker“ zeigt „Bluetooth-Diagnose“ nach „Diagnose aktualisieren“ die gespeicherte Geräte-ID, die vom Browser freigegebenen Geräte, deren ID-Abgleich und mögliche API-Fehler. Nach Änderungen oder Neuladen erneut aktualisieren. Die Ausgabe enthält Geräte-IDs, Gerätenamen und Browserdaten; prüfe sie vor dem Weitergeben.
+
 Die Automatik ist eine Komfortfunktion, keine garantierte Hintergrundverbindung. Drucker können sich bei Inaktivität abschalten, Browser drosseln Hintergrundtabs und macOS-Ruhezustand unterbricht Verbindungen. Schalte das Gerät wieder ein und bringe den Browser in den Vordergrund. Ein nativer Print-Proxy und USB-Auto-Reconnect sind mögliche spätere Erweiterungen, derzeit nicht implementiert.
 
 ### Druckaufträge, Pause, Abbruch und Wiederholung
