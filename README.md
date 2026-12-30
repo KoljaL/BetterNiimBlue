@@ -104,6 +104,10 @@ Die Vorschau kann zwischen dem Layout und der 1-Bit-Simulation wechseln. „PNG-
 
 Unter „Drucker“ kannst du „Mehrere pro Trägerfläche“ wählen. Die Vorlage beschreibt weiterhin nur das kleine Etikett; Breite und Höhe darunter bleiben unverändert. Die Druckanordnung legt zusätzlich Trägergröße, Raster, Drehung, Zwischenabstand und Außenrand fest. Ein passender Vorschlag übernimmt eine gültige Anordnung; die Vorschau zeigt jede Trägerfläche mit belegten und leeren Druckplätzen.
 
+Der Assistent „Etiketten pro Träger“ berechnet für 1–5 Plätze passende 0°- oder 90°-Varianten. „Entwurf umrechnen“ skaliert und zentriert den Entwurf einmalig auf das endgültige kleine Etikett und ist ein Rückgängig-Schritt. Starkes Verkleinern oder zu kleine Schrift wird gewarnt. Unter „Erweitert“ bleiben Reihen, Spalten, Abstände und Ränder manuell einstellbar.
+
+Beim Zurückstellen auf 1 Etikett wird der Entwurf nicht automatisch vergrößert. „Auf Trägergröße hochskalieren“ passt ihn ausdrücklich auf die gewählte Trägerfläche an. Änderungen von Anzahl, Drehung oder Trägermaß skalieren nicht stillschweigend weiter.
+
 Eine Datenzeile beziehungsweise jede Kopie erzeugt ein kleines Etikett. Die Plätze werden in Reihenfolge gefüllt; nicht belegte Plätze am Ende bleiben leer und werden nicht durch zusätzliche Datensätze aufgefüllt. „7 kleine Etiketten · 3 Trägerflächen (3 + 3 + 1)“ bedeutet beispielsweise drei zusammengesetzte Druckseiten.
 
 Im Mehrfachmodus exportiert „PNG exportieren“ zusammengesetzte Trägerflächen statt einzelner Etiketten. Vorschau, PNG und Druck verwenden dieselbe Reihenfolge und dieselbe Seitenzuordnung.

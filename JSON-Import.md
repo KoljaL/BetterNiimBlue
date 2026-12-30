@@ -108,10 +108,37 @@ passt zu den Beispieldatensätzen weiter unten:
 
 | Feld | Pflicht / Standard | Typ und Bedeutung |
 | --- | --- | --- |
-| `version` | Pflicht | Ganzzahl `1`; andere Versionen werden derzeit abgelehnt. |
+| `version` | Pflicht | Ganzzahl `1` oder `2`; andere Versionen werden derzeit abgelehnt. |
 | `label` | Pflicht | Objekt mit Etikettenmaßen und Rändern. |
 | `print` | optional, siehe unten | Objekt mit Druckeinstellungen. |
 | `elements` | Pflicht | Array von Elementobjekten; `[]` ist erlaubt. Die Reihenfolge ist die Zeichenreihenfolge: spätere Elemente liegen über früheren. |
+| `layout` | optional | Mehrfachanordnung mit Trägermaßen und Raster; Standard ist `mode: "single"`. |
+
+### `layout`
+
+Für die normale Einzettel-Druckseite bleibt `layout` auf
+`{ "mode": "single" }`. Mehrere Etiketten pro Trägerfläche werden mit
+`mode: "multiple"` angegeben:
+
+| Feld | Pflicht / Standard | Typ und Bedeutung |
+| --- | --- | --- |
+| `carrierWidthMm` | `50` | Trägerbreite in Millimetern. |
+| `carrierHeightMm` | `30` | Trägerhöhe in Millimetern. |
+| `rows` | `1` | Ganzzahl 1–100 der Rasterreihen. |
+| `columns` | `1` | Ganzzahl 1–100 der Rasterspalten. |
+| `rotationDeg` | `0` | Entwurfsausrichtung: `0` oder `90`. |
+| `gapXmm` | `0` | Horizontaler Abstand zwischen Platzkanten. |
+| `gapYmm` | `0` | Vertikaler Abstand zwischen Platzkanten. |
+| `margin` | Alle Seiten `0` | Objekt mit `top`, `right`, `bottom` und `left`. |
+| `fillOrder` | `row-major` | `row-major` oder `column-major` für das Befüllen der Plätze. |
+| `showGuides` | `false` | Trennlinien nur in der Vorschau anzeigen. |
+
+Die Vorlage enthält nur das endgültige kleine Etikett. Der Import prüft die
+Rastergeometrie und lehnt Überläufe ab; er führt keine automatische
+Entwurfsverkleinerung aus. Vor dem Druck werden die aktiven Datenzeilen in die
+Trägerplätze gefüllt und leere Plätze am Ende bleiben leer. Die
+Kalibrierung wird im Mehrfachmodus nach Trägergröße statt nach
+kleinem Etikett gespeichert.
 
 ### `label`
 

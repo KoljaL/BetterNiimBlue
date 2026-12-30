@@ -4,7 +4,7 @@ import { mmToPx, ptToPx, alignTo8, getPrintSize } from '../src/model/units.js';
 import {
   createDefaultTemplate, createElement, validateTemplate, parseTemplateJson, ValidationError, PRESETS,
 } from '../src/model/schema.js';
-import { calculateLayout, packSeries } from '../src/model/layout.js';
+import { calculateLayout, packSeries, planCarrierLayouts, scaleTemplate } from '../src/model/layout.js';
 
 test('unit conversion matches the specification', () => {
   assert.equal(mmToPx(50, 203), 400);
@@ -161,4 +161,46 @@ test('packSeries expands copies before filling and leaves the final page partial
   const sevenPacked = packSeries(seven, { widthMm: 10, heightMm: 30 }, layout);
   assert.deepEqual(sevenPacked.pages.map((page) => page.slots.filter((slot) => slot.item).length), [3, 3, 1]);
   assert.equal(sevenPacked.pages[2].slots.at(-1).item, null);
+});
+
+test('carrier planner selects valid exact-count variants and prefers 0 degrees on ties', () => {
+  const four = planCarrierLayouts(
+    { widthMm: 50, heightMm: 30, gapXmm: 0, gapYmm: 0, margin: { top: 0, right: 0, bottom: 0, left: 0 } },
+    4, 'auto', { widthMm: 50, heightMm: 30 }, 203,
+  );
+  assert.ok(four.some((variant) => variant.rows === 2 && variant.columns === 2));
+  assert.equal(four.selected.rows, 2);
+  assert.equal(four.selected.columns, 2);
+  assert.equal(four.selected.rotationDeg, 0);
+  assert.equal(four.selected.widthPx, 200);
+  assert.equal(four.selected.heightPx, 120);
+
+  const small = planCarrierLayouts(
+    { widthMm: 40, heightMm: 12, gapXmm: 0, gapYmm: 0, margin: { top: 0, right: 0, bottom: 0, left: 0 } },
+    5, 0, { widthMm: 20, heightMm: 10 }, 203,
+  );
+  assert.ok(small.every((variant) => variant.widthMm >= 0 && variant.heightMm >= 0));
+
+  const preset = planCarrierLayouts(
+    { widthMm: 75, heightMm: 50, gapXmm: 0, gapYmm: 0, margin: { top: 0, right: 0, bottom: 0, left: 0 } },
+    4, 'auto', { widthMm: 50, heightMm: 30 }, 203,
+  );
+  assert.ok(preset.some((variant) => !variant.excludedReasons.length));
+});
+
+test('template scaling scales all element geometry and supports upscale', () => {
+  const template = createDefaultTemplate('50x30');
+  const scaled = scaleTemplate(template, 0.5, { x: 0, y: 0 }, { widthMm: 25, heightMm: 15 });
+  assert.equal(scaled.label.widthMm, 25);
+  assert.equal(scaled.label.heightMm, 15);
+  assert.equal(scaled.elements.find((element) => element.id === 'title').fontSizePt, 5.5);
+  assert.equal(scaled.elements.find((element) => element.id === 'border').cornerRadiusMm, 0.75);
+  assert.equal(scaled.elements.find((element) => element.id === 'divider').strokeWidthMm, 0.13);
+  assert.equal(scaled.elements.find((element) => element.id === 'code').quietZoneModules, 2);
+  assert.equal(scaled.elements.find((element) => element.id === 'title').locked, false);
+
+  const up = scaleTemplate(scaled, 2, { x: 0, y: 0 }, { widthMm: 50, heightMm: 30 });
+  assert.equal(up.label.widthMm, 50);
+  assert.equal(up.label.heightMm, 30);
+  assert.equal(up.elements.find((element) => element.id === 'title').fontSizePt, 11);
 });

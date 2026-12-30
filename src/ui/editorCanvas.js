@@ -2,7 +2,8 @@
 import { mmToPx, pxToMm, roundMm } from '../model/units.js';
 import { buildScene, getDefaultServices, WARNING_LABELS } from '../render/scene.js';
 import { renderScene, svgEl } from '../render/svgRenderer.js';
-import { renderPrintCanvas, fitToPrinthead } from '../render/printCanvas.js';
+import { renderPrintCanvas, renderCarrierCanvas, fitToPrinthead } from '../render/printCanvas.js';
+import { calculateLayout } from '../model/layout.js';
 import {
   getBounds, unionBounds, translateElement, expandGroups, movableIds, nudge,
   duplicateElements, deleteElements, groupElements, ungroupElements,
@@ -239,12 +240,33 @@ export function createEditorCanvas({ host, store, getPrintProfile, onEditValue, 
     const { label } = t;
     const profile = getPrintProfile();
     const direction = profile.printDirection;
-    const full = renderPrintCanvas(t, store.activeData() ?? {}, applyCalibrationInSim ? profile.calibration : null, direction);
+    let full;
+    let carrierResult = null;
+    if (t.layout?.mode === 'multiple') {
+      carrierResult = calculateLayout(label, t.layout);
+      if (carrierResult.errors.length) full = renderPrintCanvas(t, store.activeData() ?? {}, applyCalibrationInSim ? profile.calibration : null, direction);
+      else {
+        const page = {
+          carrierIndex: 1,
+          slots: carrierResult.slots.map((slot) => ({ ...slot, item: { data: store.activeData() ?? {}, copies: 1, label: 'Aktueller Datensatz' } })),
+        };
+        const carrierProfile = { ...profile.calibration };
+        full = renderCarrierCanvas(t, page, applyCalibrationInSim ? carrierProfile : null, direction);
+      }
+    } else {
+      full = renderPrintCanvas(t, store.activeData() ?? {}, applyCalibrationInSim ? profile.calibration : null, direction);
+    }
     const canvas = fitToPrinthead(full, direction, profile.printheadPx);
     const scene = full.scene;
 
-    const contentW = mmToPx(label.widthMm, label.dpi);
-    const contentH = mmToPx(label.heightMm, label.dpi);
+    const contentW = mmToPx(
+      t.layout?.mode === 'multiple' ? t.layout.carrierWidthMm : label.widthMm,
+      label.dpi,
+    );
+    const contentH = mmToPx(
+      t.layout?.mode === 'multiple' ? t.layout.carrierHeightMm : label.heightMm,
+      label.dpi,
+    );
     const cropX = Math.floor((full.width - canvas.width) / 2);
     const cropY = Math.floor((full.height - canvas.height) / 2);
     const m = label.marginsMm;
@@ -256,29 +278,58 @@ export function createEditorCanvas({ host, store, getPrintProfile, onEditValue, 
     const overlay = h('canvas', { width: full.width, height: full.height, class: 'sim-overlay' });
     const octx = overlay.getContext('2d');
     octx.fillStyle = 'rgba(255, 170, 0, 0.18)';
-    octx.fillRect(0, 0, contentW, inner.top);
-    octx.fillRect(0, inner.bottom, contentW, contentH - inner.bottom);
-    octx.fillRect(0, inner.top, inner.left, inner.bottom - inner.top);
-    octx.fillRect(inner.right, inner.top, contentW - inner.right, inner.bottom - inner.top);
+    if (carrierResult && !carrierResult.errors.length) {
+      for (const slot of carrierResult.slots) {
+        const sx = mmToPx(slot.x, label.dpi);
+        const sy = mmToPx(slot.y, label.dpi);
+        const sw = mmToPx(slot.widthMm, label.dpi);
+        const sh = mmToPx(slot.heightMm, label.dpi);
+        octx.strokeStyle = '#d0006f';
+        octx.setLineDash([5, 3]);
+        octx.strokeRect(sx + 0.5, sy + 0.5, sw - 1, sh - 1);
+      }
+    } else {
+      octx.fillRect(0, 0, contentW, inner.top);
+      octx.fillRect(0, inner.bottom, contentW, contentH - inner.bottom);
+      octx.fillRect(0, inner.top, inner.left, inner.bottom - inner.top);
+      octx.fillRect(inner.right, inner.top, contentW - inner.right, inner.bottom - inner.top);
+    }
 
     const pixels = full.getContext('2d').getImageData(0, 0, contentW, contentH).data;
     let inMargin = 0;
     octx.fillStyle = 'rgba(220, 0, 0, 0.85)';
     for (let y = 0; y < contentH; y += 1) {
       for (let x = 0; x < contentW; x += 1) {
-        if (pixels[(y * contentW + x) * 4] === 0 && (x < inner.left || x >= inner.right || y < inner.top || y >= inner.bottom)) {
+        const inLabelMargin = x < inner.left || x >= inner.right || y < inner.top || y >= inner.bottom;
+        let inSlotMargin = inLabelMargin;
+        if (carrierResult && !carrierResult.errors.length) {
+          inSlotMargin = true;
+          for (const slot of carrierResult.slots) {
+            const sx = mmToPx(slot.x, label.dpi);
+            const sy = mmToPx(slot.y, label.dpi);
+            const sw = mmToPx(slot.widthMm, label.dpi);
+            const sh = mmToPx(slot.heightMm, label.dpi);
+            if (x >= sx && x < sx + sw && y >= sy && y < sy + sh) {
+              inSlotMargin = false;
+              break;
+            }
+          }
+        }
+        if (pixels[(y * contentW + x) * 4] === 0 && (carrierResult && !carrierResult.errors.length ? inSlotMargin : inLabelMargin)) {
           octx.fillRect(x, y, 1, 1);
           inMargin += 1;
         }
       }
     }
     // Die-cut contour with corner radius.
-    octx.strokeStyle = '#d0006f';
-    octx.lineWidth = 1;
-    octx.setLineDash([5, 3]);
-    octx.beginPath();
-    octx.roundRect(0.5, 0.5, contentW - 1, contentH - 1, mmToPx(label.cornerRadiusMm, label.dpi));
-    octx.stroke();
+    if (!(carrierResult && !carrierResult.errors.length)) {
+      octx.strokeStyle = '#d0006f';
+      octx.lineWidth = 1;
+      octx.setLineDash([5, 3]);
+      octx.beginPath();
+      octx.roundRect(0.5, 0.5, contentW - 1, contentH - 1, mmToPx(label.cornerRadiusMm, label.dpi));
+      octx.stroke();
+    }
     if (cropX || cropY) {
       octx.fillStyle = 'rgba(80, 80, 80, 0.55)';
       if (cropX) {
@@ -298,6 +349,8 @@ export function createEditorCanvas({ host, store, getPrintProfile, onEditValue, 
 
     const notes = [
       `${canvas.width} × ${canvas.height} px an den Drucker · Druckrichtung „${direction}“ · Schwelle ${t.print.threshold}`,
+      carrierResult && !carrierResult.errors.length
+        && `${carrierResult.slots.length} Plätze auf der Trägerfläche · Gedruckt wird die Auswahl mit der eingestellten Kopienzahl; leere Plätze bleiben leer.`,
       (full.width !== contentW || full.height !== contentH) && `8-px-Padding: ${full.width - contentW} × ${full.height - contentH} px`,
       (cropX || cropY) && `⚠ Etikett breiter als Druckkopf (${profile.printheadPx} px): grau markierter Rand wird nicht gedruckt`,
       inMargin > 0 && `⚠ ${inMargin} schwarze Pixel im Randbereich (rot)`,
