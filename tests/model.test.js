@@ -5,6 +5,9 @@ import {
   createDefaultTemplate, createElement, validateTemplate, parseTemplateJson, ValidationError, PRESETS,
 } from '../src/model/schema.js';
 import { calculateLayout, packSeries, planCarrierLayouts, scaleTemplate } from '../src/model/layout.js';
+import { BUILT_IN_TEMPLATES, builtInTemplate } from '../src/data/templates.js';
+import { createStore, getBounds } from '../src/state.js';
+import { memoryStorage } from './helpers.js';
 
 test('unit conversion matches the specification', () => {
   assert.equal(mmToPx(50, 203), 400);
@@ -29,6 +32,46 @@ test('presets and new elements are valid templates', () => {
     }
     assert.deepEqual(validateTemplate(structuredClone(t)), t);
   }
+});
+
+test('built-in templates are valid, fit their labels and support both carrier formats', () => {
+  assert.ok(BUILT_IN_TEMPLATES.length >= 10);
+  assert.equal(new Set(BUILT_IN_TEMPLATES.map((entry) => entry.id)).size, BUILT_IN_TEMPLATES.length);
+  for (const format of ['single', 'double']) {
+    assert.ok(BUILT_IN_TEMPLATES.filter((entry) => entry.format === format).length >= 5);
+  }
+  for (const entry of BUILT_IN_TEMPLATES) {
+    assert.ok(['single', 'double'].includes(entry.format), entry.id);
+    const template = validateTemplate(builtInTemplate(entry));
+    const double = entry.format === 'double';
+    assert.equal(template.label.widthMm, double ? 25 : 50, entry.id);
+    assert.equal(template.label.heightMm, 30, entry.id);
+    const layout = calculateLayout(template.label, template.layout);
+    assert.deepEqual(layout.errors, [], entry.id);
+    assert.equal(layout.slots.length, double ? 2 : 1, entry.id);
+    if (double) {
+      assert.equal(template.layout.carrierWidthMm, 50, entry.id);
+      assert.equal(template.layout.carrierHeightMm, 30, entry.id);
+      assert.deepEqual(layout.slots.map(({ x, y }) => [x, y]), [[0, 0], [25, 0]], entry.id);
+    }
+    for (const element of template.elements) {
+      const { x, y, w, h } = getBounds(element);
+      assert.ok(x >= 0 && y >= 0 && x + w <= template.label.widthMm && y + h <= 30, `${entry.id}: ${element.id}`);
+    }
+  }
+});
+
+test('loading a built-in template is undoable and edits do not change the catalog', () => {
+  const entry = BUILT_IN_TEMPLATES[0];
+  const original = JSON.stringify(entry);
+  const store = createStore({ storage: memoryStorage() });
+  const previous = structuredClone(store.state.template);
+  store.replaceTemplate(validateTemplate(builtInTemplate(entry)));
+  store.update((template) => { template.elements[1].value = 'Geändert'; });
+  assert.equal(JSON.stringify(entry), original);
+  store.undo();
+  store.undo();
+  assert.deepEqual(store.state.template, previous);
 });
 
 test('defaults are applied to optional fields', () => {

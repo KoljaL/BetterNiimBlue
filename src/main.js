@@ -1,6 +1,7 @@
 /** App initialisation and wiring of state, editor, inspector, batch and printer panels. */
 import { createStore } from './state.js';
-import { createElement, createDefaultTemplate, parseTemplateJson, PRESETS } from './model/schema.js';
+import { createElement, createDefaultTemplate, parseTemplateJson, validateTemplate, PRESETS } from './model/schema.js';
+import { BUILT_IN_TEMPLATES, builtInTemplate } from './data/templates.js';
 import { roundMm } from './model/units.js';
 import { NiimbotAdapter } from './printer/niimbotAdapter.js';
 import { createEditorCanvas } from './ui/editorCanvas.js';
@@ -134,6 +135,16 @@ presetSelect.append(...PRESETS.map((p) => h('option', { value: p.id }, p.name)))
 presetSelect.value = store.state.settings.preset;
 presetSelect.addEventListener('change', () => store.setSettings({ preset: presetSelect.value }));
 
+const templateSelect = $('#built-in-template');
+for (const [format, label] of [['single', '50 × 30 mm'], ['double', '2 × 25 × 30 mm']]) {
+  templateSelect.append(h('optgroup', { label },
+    BUILT_IN_TEMPLATES.filter((entry) => entry.format === format)
+      .map((entry) => h('option', { value: entry.id }, entry.name))));
+}
+templateSelect.addEventListener('change', () => {
+  $('[data-action="load-template"]').disabled = !templateSelect.value;
+});
+
 function addElement(type) {
   const { template } = store.state;
   const element = createElement(type, template.label, new Set(template.elements.map((e) => e.id)));
@@ -158,6 +169,21 @@ const actions = {
   new: () => {
     store.replaceTemplate(createDefaultTemplate(presetSelect.value));
     toast('Neue Vorlage angelegt (Rückgängig mit Strg/Cmd+Z)');
+  },
+  'load-template': () => {
+    const entry = BUILT_IN_TEMPLATES.find((item) => item.id === templateSelect.value);
+    if (!entry) {
+      showError('Vorlage nicht gefunden', 'Bitte wähle eine vorhandene Vorlage aus.');
+      return;
+    }
+    try {
+      store.replaceTemplate(validateTemplate(builtInTemplate(entry)));
+      showView('edit');
+      showSidebar('inspector');
+      toast(`Vorlage „${entry.name}“ geladen (Rückgängig mit Strg/Cmd+Z)`);
+    } catch (e) {
+      showError(`Vorlage „${entry.name}“ ist ungültig`, e.message);
+    }
   },
   import: () => fileInput.click(),
   export: exportTemplate,

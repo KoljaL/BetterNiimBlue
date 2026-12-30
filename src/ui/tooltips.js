@@ -1,5 +1,6 @@
 const actions = {
   new: 'Ersetzt die aktuelle Vorlage durch die Startvorlage in der oben gewählten Größe. Mit Strg/Cmd+Z kannst du die vorherige Vorlage zurückholen.',
+  'load-template': 'Lädt die ausgewählte Vorlage und ersetzt den aktuellen Entwurf. Mit Strg/Cmd+Z kannst du ihn zurückholen.',
   import: 'Öffnet die Dateiauswahl für eine JSON-Etikettenvorlage und ersetzt nach erfolgreicher Prüfung die aktuelle Vorlage.',
   export: 'Lädt die aktuelle Etikettenvorlage als JSON-Datei herunter. Datensätze und Kalibrierung sind nicht enthalten. Tastenkürzel: Strg/Cmd+S.',
   undo: 'Macht die letzte Vorlagenänderung rückgängig. Tastenkürzel: Strg/Cmd+Z.',
@@ -120,6 +121,7 @@ export function tooltipText(node) {
   if (node.id === 'theme-toggle') return `${document.documentElement.dataset.theme === 'dark' ? 'Aktiviert den Hellmodus' : 'Aktiviert den Dunkelmodus'}. Speichert die Darstellung in diesem Browser; Etikett und Druckbild bleiben unverändert.`;
   if (node.id === 'help-toggle') return 'Öffnet die ausführliche Anleitung als Overlay. Die Vorlage bleibt unverändert; Schließen oder Escape führt zurück.';
   if (node.id === 'preset') return 'Wählt die Größe für die nächste neue Vorlage. Erst „Neu“ wendet sie an; die aktuelle Vorlage bleibt bis dahin unverändert.';
+  if (node.id === 'built-in-template') return 'Wählt eine eingebaute Vorlage für einen einzelnen oder einen doppelten Etikettenträger. Erst „Vorlage laden“ ersetzt den Entwurf.';
   if (node.id === 'grid') return 'Wählt die Rasterweite für das Einrasten beim Verschieben und Skalieren. „aus“ deaktiviert das Raster.';
   if (node.id === 'guides') return 'Aktiviert oder deaktiviert Hilfslinien und das Einrasten an Kanten, Mittelpunkten und Etikettenrändern.';
   if (node.matches('a.repo-link')) return 'Öffnet das GitHub-Repository in einem neuen Tab. Dort findest du README, JSON-Format, Quellcode und die Möglichkeit, Probleme zu melden.';

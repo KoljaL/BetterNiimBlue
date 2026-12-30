@@ -30,6 +30,8 @@ Die Oberfläche folgt zunächst dem Hell- oder Dunkelmodus des Browsers. Das Sym
 
 Das vollständige JSON-Format mit Beispielen und Pflichtfeldern steht in [JSON-Import.md](./JSON-Import.md).
 
+Die eingebauten, im Browser auswählbaren Vorlagen stehen in [`src/data/templates.js`](./src/data/templates.js). Neue Einträge benötigen eine eindeutige ID, einen Namen, das Format `single` oder `double` und ihre Elemente in Millimetern. Doppelvorlagen beschreiben ein 25 × 30-mm-Etikett auf einem 50 × 30-mm-Träger; die Plätze werden beim Drucken mit Datensätzen oder Kopien belegt.
+
 ## Drucken
 
 1. Reiter **Drucker** öffnen und per Bluetooth oder USB verbinden.
@@ -53,6 +55,8 @@ README-Hilfetexte auffallen. Den generierten Abschnitt nicht von Hand bearbeiten
 BetterNimBlue gestaltet Etiketten für NIIMBOT-Drucker direkt im Browser. Starte die App über einen lokalen Webserver und öffne sie in Chrome oder Edge unter localhost oder über HTTPS. Eine direkt geöffnete HTML-Datei (file://) funktioniert wegen der ES-Module nicht. Safari und Firefox unterstützen die benötigten Druckerschnittstellen nicht.
 
 Wähle oben eine Etikettengröße und klicke auf „Neu“. Die Größe wird erst beim Anlegen der Startvorlage mit Beispielelementen angewendet; die aktuelle Vorlage wird ersetzt, lässt sich aber mit „Rückgängig“ zurückholen. Passe die Beispiele an oder füge Text, Rechtecke, Linien, QR-Codes oder Code-128-Barcodes hinzu.
+
+Über „Vorlage auswählen“ und „Vorlage laden“ kannst du fertige Entwürfe für 50 × 30 mm oder zwei Etiketten à 25 × 30 mm laden und anschließend bearbeiten. Das Laden ersetzt den Entwurf, lässt sich aber rückgängig machen. Die Doppelvorlagen verwenden den Mehrfachmodus: Für zwei gleiche Etiketten die Kopienzahl auf 2 setzen; alternativ zwei Datensätze drucken. Ein einzelnes Etikett lässt den zweiten Platz leer.
 
 „Entwurf“ zeigt den bearbeitbaren Arbeitsbereich. „Drucksimulation“ zeigt das schwarz-weiße Druckbild. „Serie & Kontaktbogen“ verwaltet Datensätze und ihre Vorschauen. Rechts findest du unter „Eigenschaften“ die Auswahl- oder Etiketteneinstellungen und unter „Drucker“ Verbindung, Druckaufträge und Kalibrierung.
 

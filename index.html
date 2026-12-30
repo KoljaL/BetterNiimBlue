@@ -19,6 +19,12 @@
         <input type="file" id="template-file" accept=".json,application/json" hidden />
       </div>
       <div class="group">
+        <select id="built-in-template" aria-label="Vorlage auswählen">
+          <option value="">Vorlage auswählen …</option>
+        </select>
+        <button type="button" data-action="load-template" disabled>Vorlage laden</button>
+      </div>
+      <div class="group">
         <button type="button" data-action="undo" title="Rückgängig (Strg/Cmd+Z)">↶</button>
         <button type="button" data-action="redo" title="Wiederholen (Strg/Cmd+Y)">↷</button>
       </div>
