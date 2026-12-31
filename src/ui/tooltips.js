@@ -138,6 +138,7 @@ export function tooltipText(node) {
   if (node.classList.contains('toast')) return 'Schließt diese Meldung sofort. Sie verschwindet sonst nach einigen Sekunden automatisch.';
   if (node.id === 'theme-toggle') return `${document.documentElement.dataset.theme === 'dark' ? 'Aktiviert den Hellmodus' : 'Aktiviert den Dunkelmodus'}. Speichert die Darstellung in diesem Browser; Etikett und Druckbild bleiben unverändert.`;
   if (node.id === 'help-toggle') return 'Öffnet die ausführliche Anleitung als Overlay. Die Vorlage bleibt unverändert; Schließen oder Escape führt zurück.';
+  if (node.id === 'pwa-install') return 'Versucht, BetterNiimBlue als installierbare App zu öffnen. Wenn der Browser keinen nativen Dialog anbietet, zeigt die App browsergerechte Installationshinweise.';
   if (node.id === 'preset') return 'Wählt die Größe für die nächste neue Vorlage. Erst „Neu“ wendet sie an; die aktuelle Vorlage bleibt bis dahin unverändert.';
   if (node.id === 'built-in-template') return 'Wählt eine eingebaute Vorlage für einen einzelnen oder einen doppelten Etikettenträger. Die Auswahl lädt sie sofort und ersetzt den Entwurf; Rückgängig stellt ihn wieder her.';
   if (node.id === 'tooltips-enabled') return 'Aktiviert oder deaktiviert sämtliche Tooltips. Die gewählte Verzögerung bleibt erhalten.';

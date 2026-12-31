@@ -1,4 +1,4 @@
-# BetterNimBlue
+# BetterNiimBlue
 
 Etiketten-Editor für NIIMBOT-Drucker nach [Konzept_v2.md](./Konzept_v2.md). Reines HTML, CSS und ES-Module: kein Build-Step, keine `node_modules`, kein Internetzugang nötig.
 
@@ -9,6 +9,22 @@ python3 -m http.server 8080 --bind 127.0.0.1
 ```
 
 Dann <http://localhost:8080> in **Chrome oder Edge** öffnen. `file://` funktioniert nicht (ES-Module), und Web Bluetooth / Web Serial brauchen `localhost` oder HTTPS. Safari und Firefox können nicht drucken; getestet wurde nur mit Chromium.
+
+## Als PWA installieren
+
+Über **Installieren** in der oberen Werkzeugleiste kann unterstützende Software die App zum Desktop oder Startbildschirm hinzufügen. Der native Dialog wird nur vom Browser angeboten und erst nach dem Klick gestartet. Falls kein Dialog verfügbar ist, zeigt die App einen Hinweis für den jeweiligen Browser.
+
+Die Installation benötigt einen sicheren Kontext (`localhost` oder HTTPS). Safari auf iOS kann die App über „Teilen“ → „Zum Home-Bildschirm“ hinzufügen. Die PWA garantiert keine Offline-Nutzung: Es gibt absichtlich keinen App-Cache und keinen Precache. Vorlagen, Daten und Druckprofile liegen weiterhin im LocalStorage des Browsers.
+
+Bluetooth- und USB-Druck behalten ihre Browser-, Betriebsystem- und Hardwaregrenzen; die PWA-Installation verändert diese Schnittstellen nicht.
+
+Die Icon-Quellen liegen unter [`img/icons/`](./img/icons/) zusammen mit den lokal aus den SVG-Dateien erzeugten PNG- und ICO-Kompatibilitätsformen. Die SVG-Vorlage für die App-Icons basiert auf [`img/BNB-Logo.svg`](./img/BNB-Logo.svg). Lokale Erzeugung:
+
+```bash
+rsvg-convert -w 192 -h 192 img/icons/app-icon.svg -o img/icons/app-icon-192.png
+rsvg-convert -w 512 -h 512 img/icons/app-icon.svg -o img/icons/app-icon-512.png
+rsvg-convert -w 512 -h 512 img/icons/app-icon-maskable.svg -o img/icons/app-icon-maskable-512.png
+```
 
 ## Bedienung
 
@@ -52,7 +68,7 @@ README-Hilfetexte auffallen. Den generierten Abschnitt nicht von Hand bearbeiten
 <!-- BEGIN GENERATED HELP -->
 ### Schnellstart und Orientierung
 
-BetterNimBlue gestaltet Etiketten für NIIMBOT-Drucker direkt im Browser. Starte die App über einen lokalen Webserver und öffne sie in Chrome oder Edge unter localhost oder über HTTPS. Eine direkt geöffnete HTML-Datei (file://) funktioniert wegen der ES-Module nicht. Safari und Firefox unterstützen die benötigten Druckerschnittstellen nicht.
+BetterNiimBlue gestaltet Etiketten für NIIMBOT-Drucker direkt im Browser. Starte die App über einen lokalen Webserver und öffne sie in Chrome oder Edge unter localhost oder über HTTPS. Eine direkt geöffnete HTML-Datei (file://) funktioniert wegen der ES-Module nicht. Safari und Firefox unterstützen die benötigten Druckerschnittstellen nicht.
 
 Wähle oben eine Etikettengröße und klicke auf „Neu“. Die Größe wird erst beim Anlegen der Startvorlage mit Beispielelementen angewendet; die aktuelle Vorlage wird ersetzt, lässt sich aber mit „Rückgängig“ zurückholen. Passe die Beispiele an oder füge Text, Rechtecke, Linien, QR-Codes oder Code-128-Barcodes hinzu.
 
@@ -77,6 +93,16 @@ Der rechte Seitenreiter „Einstellungen“ enthält die Anzeigeoptionen für To
 „Tooltip-Verzögerung“ läuft zwischen 0 und 2000 Millisekunden. Der Regler und das Zahlenfeld sind synchron. 0 ms bedeutet ohne Wartezeit; 500 ms ist der Standardwert. Bei Tastaturfokus und Mauszeiger gilt dieselbe Verzögerung.
 
 Ungültige Verzögerungswerte werden als Eingabefehler markiert und nicht übernommen. Der letzte gültige Wert bleibt erhalten. Einstellungen werden lokal im Browser gespeichert; bei Speicherproblemen erscheint die vorhandene Speicherwarnung.
+
+### Als App installieren
+
+Klicke oben auf „Installieren“. Unterstützte Chromium-Browser öffnen dann den nativen Installationsdialog. Der Dialog ist freiwillig; die App startet ihn nicht automatisch. Wenn er nicht angeboten wird, zeigt die App Hinweise für Chrome, Edge, Safari oder einen anderen Browser.
+
+Die Installation wird auf dem Startbildschirm oder im Desktop-Anwendungsmenü verfügbar. Nach der Installation wird der Installationsbutton im Standalone-Fenster ausgeblendet. Der Browser entscheidet selbst, ob und wann eine Installation möglich ist.
+
+Die PWA benötigt einen sicheren Kontext: localhost beim lokalen Test oder HTTPS im Netzwerk bzw. im Hosting. Ohne HTTPS, außerhalb unterstützter Browser oder auf nicht unterstützten Plattformen bleibt die manuelle Installation möglich oder kann nicht angeboten werden.
+
+Die PWA ist keine vollständige Offline-Version. Der Service Worker erzeugt absichtlich keinen App-Cache und bietet keine Garantie, dass die Anwendung nach einem Offline-Neustart verfügbar ist. Gespeicherte Vorlagen und Daten bleiben LocalStorage, Bluetooth- und USB-Druck funktionieren weiterhin nur innerhalb der bestehenden Browsergrenzen.
 
 ### Elemente auswählen, bewegen und anordnen
 

@@ -179,7 +179,7 @@ textarea {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 16px;
-  padding: 8px 120px 8px 12px;
+  padding: 8px 150px 8px 12px;
   background: var(--panel);
   border-bottom: 1px solid var(--border);
 }
@@ -209,6 +209,12 @@ textarea {
   position: absolute;
   top: 8px;
   right: 54px;
+  height: 34px;
+}
+.pwa-install {
+  position: absolute;
+  top: 8px;
+  right: 96px;
   height: 34px;
 }
 .theme-toggle {

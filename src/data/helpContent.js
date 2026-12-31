@@ -3,7 +3,7 @@ export const helpSections = [
   {
     id: 'start', title: 'Schnellstart und Orientierung',
     paragraphs: [
-      'BetterNimBlue gestaltet Etiketten für NIIMBOT-Drucker direkt im Browser. Starte die App über einen lokalen Webserver und öffne sie in Chrome oder Edge unter localhost oder über HTTPS. Eine direkt geöffnete HTML-Datei (file://) funktioniert wegen der ES-Module nicht. Safari und Firefox unterstützen die benötigten Druckerschnittstellen nicht.',
+      'BetterNiimBlue gestaltet Etiketten für NIIMBOT-Drucker direkt im Browser. Starte die App über einen lokalen Webserver und öffne sie in Chrome oder Edge unter localhost oder über HTTPS. Eine direkt geöffnete HTML-Datei (file://) funktioniert wegen der ES-Module nicht. Safari und Firefox unterstützen die benötigten Druckerschnittstellen nicht.',
       'Wähle oben eine Etikettengröße und klicke auf „Neu“. Die Größe wird erst beim Anlegen der Startvorlage mit Beispielelementen angewendet; die aktuelle Vorlage wird ersetzt, lässt sich aber mit „Rückgängig“ zurückholen. Passe die Beispiele an oder füge Text, Rechtecke, Linien, QR-Codes oder Code-128-Barcodes hinzu.',
       'Über „Vorlage auswählen“ kannst du fertige Entwürfe für 50 × 30 mm oder zwei Etiketten à 25 × 30 mm direkt laden. Die Auswahl ersetzt den Entwurf sofort und lässt sich mit „Rückgängig“ zurückholen. Die Doppelvorlagen verwenden den Mehrfachmodus: Für zwei gleiche Etiketten die Kopienzahl auf 2 setzen; alternativ zwei Datensätze drucken. Ein einzelnes Etikett lässt den zweiten Platz leer.',
       '„Entwurf“ zeigt den bearbeitbaren Arbeitsbereich. „Drucksimulation“ zeigt das schwarz-weiße Druckbild. „Serie & Kontaktbogen“ verwaltet Datensätze und ihre Vorschauen. Rechts findest du unter „Etiketten“ die Auswahl- oder Etiketteneinstellungen, unter „Drucker“ Verbindung, Druckaufträge und Kalibrierung und unter „Einstellungen“ die Tooltip-Anzeige.',
@@ -24,6 +24,15 @@ export const helpSections = [
       'Der rechte Seitenreiter „Einstellungen“ enthält die Anzeigeoptionen für Tooltips. „Tooltips anzeigen“ aktiviert oder deaktiviert sämtliche Tooltips der Anwendung. Eine deaktivierte Anzeige entfernt einen gerade sichtbaren Tooltip.',
       '„Tooltip-Verzögerung“ läuft zwischen 0 und 2000 Millisekunden. Der Regler und das Zahlenfeld sind synchron. 0 ms bedeutet ohne Wartezeit; 500 ms ist der Standardwert. Bei Tastaturfokus und Mauszeiger gilt dieselbe Verzögerung.',
       'Ungültige Verzögerungswerte werden als Eingabefehler markiert und nicht übernommen. Der letzte gültige Wert bleibt erhalten. Einstellungen werden lokal im Browser gespeichert; bei Speicherproblemen erscheint die vorhandene Speicherwarnung.',
+    ],
+  },
+  {
+    id: 'pwa', title: 'Als App installieren',
+    paragraphs: [
+      'Klicke oben auf „Installieren“. Unterstützte Chromium-Browser öffnen dann den nativen Installationsdialog. Der Dialog ist freiwillig; die App startet ihn nicht automatisch. Wenn er nicht angeboten wird, zeigt die App Hinweise für Chrome, Edge, Safari oder einen anderen Browser.',
+      'Die Installation wird auf dem Startbildschirm oder im Desktop-Anwendungsmenü verfügbar. Nach der Installation wird der Installationsbutton im Standalone-Fenster ausgeblendet. Der Browser entscheidet selbst, ob und wann eine Installation möglich ist.',
+      'Die PWA benötigt einen sicheren Kontext: localhost beim lokalen Test oder HTTPS im Netzwerk bzw. im Hosting. Ohne HTTPS, außerhalb unterstützter Browser oder auf nicht unterstützten Plattformen bleibt die manuelle Installation möglich oder kann nicht angeboten werden.',
+      'Die PWA ist keine vollständige Offline-Version. Der Service Worker erzeugt absichtlich keinen App-Cache und bietet keine Garantie, dass die Anwendung nach einem Offline-Neustart verfügbar ist. Gespeicherte Vorlagen und Daten bleiben LocalStorage, Bluetooth- und USB-Druck funktionieren weiterhin nur innerhalb der bestehenden Browsergrenzen.',
     ],
   },
   {

@@ -11,6 +11,7 @@ import { createPrinterPanel } from './ui/printerPanel.js';
 import { h, toast, downloadBlob, isTextInput } from './ui/dom.js';
 import { initHelp } from './ui/help.js';
 import { initTooltips } from './ui/tooltips.js';
+import { initPwa } from './ui/pwa.js';
 
 const $ = (selector) => document.querySelector(selector);
 
@@ -330,4 +331,5 @@ if (!globalThis.qrcode) toast('vendor/qrcode.js konnte nicht geladen werden', 'e
 if (!globalThis.niimbluelib) toast('vendor/niimbluelib.min.js konnte nicht geladen werden', 'error');
 initHelp();
 initTooltips(store);
+initPwa({ toast });
 document.body.dataset.ready = 'true';

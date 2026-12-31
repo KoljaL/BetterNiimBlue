@@ -3,8 +3,13 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>BetterNimBlue – NIIMBOT Etiketten-Editor</title>
-    <link rel="icon" href="data:," />
+    <meta name="theme-color" content="#4A2270" />
+    <meta name="description" content="Etiketten-Editor für NIIMBOT-Drucker" />
+    <title>BetterNiimBlue – NIIMBOT Etiketten-Editor</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="./img/icons/favicon.svg" />
+    <link rel="icon" type="image/x-icon" href="./img/icons/favicon.ico" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./img/icons/apple-touch-icon.png" />
     <script src="src/ui/theme.js"></script>
     <link rel="stylesheet" href="styles.css" />
   </head>
@@ -12,7 +17,7 @@
     <header class="toolbar">
       <div class="brand-lockup">
         <img class="brand-logo" src="img/BNB-Logo.svg" alt="" width="34" height="34" />
-        <strong class="brand">BetterNimBlue</strong>
+        <strong class="brand">BetterNiimBlue</strong>
       </div>
       <div class="group">
         <select id="preset" aria-label="Etikettengröße"></select>
@@ -56,6 +61,7 @@
         </label>
         <label class="check"><input type="checkbox" id="guides" /> Hilfslinien</label>
       </div>
+      <button type="button" id="pwa-install" class="pwa-install" hidden>Installieren</button>
       <button type="button" id="help-toggle" class="help-toggle" aria-haspopup="dialog" aria-controls="help-dialog" aria-expanded="false">Hilfe</button>
       <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Dunkelmodus aktivieren" title="Dunkelmodus aktivieren">
         <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -131,7 +137,7 @@
     <div id="toasts" class="toasts" aria-live="polite"></div>
     <dialog id="help-dialog" class="help-dialog" aria-labelledby="help-title">
       <div class="help-header">
-        <h2 id="help-title">Hilfe – BetterNimBlue</h2>
+        <h2 id="help-title">Hilfe – BetterNiimBlue</h2>
         <button type="button" id="help-close" autofocus>Schließen</button>
       </div>
       <div class="help-layout">
