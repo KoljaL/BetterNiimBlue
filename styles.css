@@ -214,6 +214,36 @@ main {
   flex: 1;
   overflow: auto;
   padding: 4px 12px 24px;
+  opacity: 1;
+  transition: opacity 150ms ease;
+}
+.panel:not(.is-visible)[hidden] {
+  display: none;
+}
+.panel:not(.is-visible) {
+  opacity: 0;
+}
+.panel.is-visible {
+  opacity: 1;
+}
+.setting {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+.setting-row {
+  display: grid;
+  grid-template-columns: minmax(100px, 1fr) 72px auto;
+  align-items: center;
+  gap: 8px;
+}
+.setting-row input[type='number'] {
+  width: 72px;
+}
+.field-error {
+  min-height: 18px;
+  color: var(--danger, #b42318);
+  font-size: 12px;
 }
 .panel h2 {
   font-size: 14px;
@@ -671,6 +701,17 @@ dialog pre {
   line-height: 1.5;
   box-shadow: 0 4px 16px rgb(0 0 0 / 20%);
   pointer-events: none;
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+.control-tooltip.is-visible {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .control-tooltip,
+  .panel {
+    transition: none;
+  }
 }
 .help-dialog {
   width: min(1000px, calc(100vw - 24px));

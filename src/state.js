@@ -9,8 +9,29 @@ const RECORDS_KEY = 'bnb.records';
 const SETTINGS_KEY = 'bnb.settings';
 const BT_DEVICE_KEY = 'bnb.btDevice';
 
-export const DEFAULT_SETTINGS = { gridMm: 0.5, smartGuides: true, preset: '50x30', btAutoConnect: false };
+export const DEFAULT_SETTINGS = {
+  gridMm: 0.5,
+  smartGuides: true,
+  preset: '50x30',
+  btAutoConnect: false,
+  tooltipsEnabled: true,
+  tooltipDelayMs: 500,
+};
 export const SAMPLE_RECORDS = [{ titel: 'M3 × 12 Zylinderschraube', nr: 'A-01' }];
+
+export function normalizeSettings(stored) {
+  const result = { ...DEFAULT_SETTINGS };
+  if (!stored || typeof stored !== 'object') return result;
+  if (typeof stored.tooltipsEnabled === 'boolean') result.tooltipsEnabled = stored.tooltipsEnabled;
+  if (Number.isInteger(stored.tooltipDelayMs) && stored.tooltipDelayMs >= 0 && stored.tooltipDelayMs <= 2000) {
+    result.tooltipDelayMs = stored.tooltipDelayMs;
+  }
+  if (typeof stored.smartGuides === 'boolean') result.smartGuides = stored.smartGuides;
+  if (typeof stored.preset === 'string') result.preset = stored.preset;
+  if (typeof stored.btAutoConnect === 'boolean') result.btAutoConnect = stored.btAutoConnect;
+  if (typeof stored.gridMm === 'number' && Number.isFinite(stored.gridMm)) result.gridMm = stored.gridMm;
+  return result;
+}
 
 // ---- element geometry ------------------------------------------------------
 
@@ -194,7 +215,7 @@ const withRecordOptions = (records) => records.map(() => ({ selected: true, copi
 
 export function createStore({ storage = globalThis.localStorage } = {}) {
   const listeners = new Set();
-  const settings = { ...DEFAULT_SETTINGS, ...readJson(storage, SETTINGS_KEY) };
+  const settings = normalizeSettings(readJson(storage, SETTINGS_KEY));
 
   let template = null;
   let loadError = null;
@@ -355,8 +376,9 @@ export function createStore({ storage = globalThis.localStorage } = {}) {
       return state.records[state.activeRecord] ?? null;
     },
     setSettings(patch) {
-      Object.assign(state.settings, patch);
-      writeJson(storage, SETTINGS_KEY, state.settings);
+      const next = normalizeSettings({ ...state.settings, ...patch });
+      Object.assign(state.settings, next);
+      if (!writeJson(storage, SETTINGS_KEY, state.settings)) storageWarning = true;
       emit('settings');
     },
   };

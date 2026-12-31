@@ -69,8 +69,22 @@ function showView(next) {
 
 function showSidebar(panel) {
   document.querySelectorAll('[data-panel]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.panel === panel)));
-  $('#panel-inspector').hidden = panel !== 'inspector';
-  $('#panel-printer').hidden = panel !== 'printer';
+  for (const name of ['inspector', 'printer', 'settings']) {
+    const element = $(`#panel-${name}`);
+    if (name === panel) {
+      if (element.hidden) {
+        element.hidden = false;
+        element.inert = false;
+        element.removeAttribute('aria-hidden');
+        requestAnimationFrame(() => element.classList.add('is-visible'));
+      }
+    } else if (!element.hidden) {
+      element.inert = true;
+      element.setAttribute('aria-hidden', 'true');
+      element.classList.remove('is-visible');
+      setTimeout(() => { if (element.getAttribute('aria-hidden') === 'true') element.hidden = true; }, 150);
+    }
+  }
 }
 
 document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => showView(b.dataset.view)));
@@ -142,7 +156,22 @@ for (const [format, label] of [['single', '50 × 30 mm'], ['double', '2 × 25 ×
       .map((entry) => h('option', { value: entry.id }, entry.name))));
 }
 templateSelect.addEventListener('change', () => {
-  $('[data-action="load-template"]').disabled = !templateSelect.value;
+  const id = templateSelect.value;
+  if (!id) return;
+  const entry = BUILT_IN_TEMPLATES.find((item) => item.id === id);
+  templateSelect.value = '';
+  if (!entry) {
+    showError('Vorlage nicht gefunden', 'Bitte wähle eine vorhandene Vorlage aus.');
+    return;
+  }
+  try {
+    store.replaceTemplate(validateTemplate(builtInTemplate(entry)));
+    showView('edit');
+    showSidebar('inspector');
+    toast(`Vorlage „${entry.name}“ geladen (Rückgängig mit Strg/Cmd+Z)`);
+  } catch (e) {
+    showError(`Vorlage „${entry.name}“ ist ungültig`, e.message);
+  }
 });
 
 function addElement(type) {
@@ -170,21 +199,6 @@ const actions = {
     store.replaceTemplate(createDefaultTemplate(presetSelect.value));
     toast('Neue Vorlage angelegt (Rückgängig mit Strg/Cmd+Z)');
   },
-  'load-template': () => {
-    const entry = BUILT_IN_TEMPLATES.find((item) => item.id === templateSelect.value);
-    if (!entry) {
-      showError('Vorlage nicht gefunden', 'Bitte wähle eine vorhandene Vorlage aus.');
-      return;
-    }
-    try {
-      store.replaceTemplate(validateTemplate(builtInTemplate(entry)));
-      showView('edit');
-      showSidebar('inspector');
-      toast(`Vorlage „${entry.name}“ geladen (Rückgängig mit Strg/Cmd+Z)`);
-    } catch (e) {
-      showError(`Vorlage „${entry.name}“ ist ungültig`, e.message);
-    }
-  },
   import: () => fileInput.click(),
   export: exportTemplate,
   undo: () => store.undo(),
@@ -208,6 +222,53 @@ gridSelect.addEventListener('change', () => store.setSettings({ gridMm: Number(g
 const guidesBox = $('#guides');
 guidesBox.checked = store.state.settings.smartGuides;
 guidesBox.addEventListener('change', () => store.setSettings({ smartGuides: guidesBox.checked }));
+
+const tooltipsEnabled = $('#tooltips-enabled');
+const tooltipDelayRange = $('#tooltip-delay-range');
+const tooltipDelayInput = $('#tooltip-delay');
+const tooltipDelayError = $('#tooltip-delay-error');
+
+function renderTooltipSettings() {
+  const { tooltipsEnabled: enabled, tooltipDelayMs } = store.state.settings;
+  tooltipsEnabled.checked = enabled;
+  tooltipDelayRange.value = String(tooltipDelayMs);
+  tooltipDelayRange.disabled = !enabled;
+  tooltipDelayInput.value = String(tooltipDelayMs);
+  tooltipDelayInput.disabled = !enabled;
+  tooltipDelayError.textContent = '';
+  tooltipDelayInput.classList.remove('invalid');
+}
+
+tooltipsEnabled.addEventListener('change', () => {
+  store.setSettings({ tooltipsEnabled: tooltipsEnabled.checked });
+  renderTooltipSettings();
+});
+tooltipDelayRange.addEventListener('input', () => {
+  const value = Number(tooltipDelayRange.value);
+  tooltipDelayInput.value = String(value);
+  tooltipDelayInput.classList.remove('invalid');
+  tooltipDelayError.textContent = '';
+  store.setSettings({ tooltipDelayMs: value });
+});
+tooltipDelayInput.addEventListener('input', () => {
+  const raw = tooltipDelayInput.value.trim();
+  const value = Number(raw);
+  const valid = raw !== '' && Number.isInteger(value) && value >= 0 && value <= 2000;
+  tooltipDelayInput.classList.toggle('invalid', !valid);
+  tooltipDelayError.textContent = valid ? '' : 'Bitte einen ganzzahligen Wert von 0 bis 2000 ms eingeben.';
+  if (!valid) return;
+  tooltipDelayRange.value = String(value);
+  store.setSettings({ tooltipDelayMs: value });
+});
+tooltipDelayInput.addEventListener('blur', () => {
+  if (tooltipDelayInput.classList.contains('invalid')) {
+    tooltipDelayInput.value = String(store.state.settings.tooltipDelayMs);
+    tooltipDelayRange.value = String(store.state.settings.tooltipDelayMs);
+    tooltipDelayInput.classList.remove('invalid');
+  }
+  tooltipDelayError.textContent = '';
+});
+renderTooltipSettings();
 
 function updateToolbar() {
   const count = store.state.selectedIds.length;
@@ -246,6 +307,7 @@ window.addEventListener('keydown', (event) => {
 
 let warnedStorage = false;
 store.subscribe((reason) => {
+  if (reason === 'settings') renderTooltipSettings();
   if (reason !== 'recordOptions') editor.render();
   if (reason === 'preview' || reason === 'template' || reason === 'selection') inspector.render();
   if (reason === 'template') printer.refresh();
@@ -268,5 +330,5 @@ if (store.state.loadError) showError('Gespeicherte Vorlage war ungültig', store
 if (!globalThis.qrcode) toast('vendor/qrcode.js konnte nicht geladen werden', 'error');
 if (!globalThis.niimbluelib) toast('vendor/niimbluelib.min.js konnte nicht geladen werden', 'error');
 initHelp();
-initTooltips();
+initTooltips(store);
 document.body.dataset.ready = 'true';

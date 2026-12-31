@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   createStore, nudge, movableIds, duplicateElements, groupElements, expandGroups, reorderElements,
   loadCalibration, saveCalibration, loadBluetoothDevice, saveBluetoothDevice, clearBluetoothDevice, HISTORY_LIMIT,
+  normalizeSettings,
 } from '../src/state.js';
 import { createDefaultTemplate } from '../src/model/schema.js';
 import { snapAxis, resizeBox } from '../src/ui/editorCanvas.js';
@@ -92,6 +93,31 @@ test('calibration is stored per printer model and label size', () => {
   assert.equal(loadCalibration(storage, 'B1', label).offsetXMm, 1.5);
   assert.equal(loadCalibration(storage, 'B21', label).offsetXMm, 0);
   assert.ok([...storage.map.keys()].includes('bnb.cal.B1.50x30'));
+});
+
+test('tooltip settings default, normalize and persist', () => {
+  assert.deepEqual(normalizeSettings({ tooltipDelayMs: -1, tooltipsEnabled: 'yes' }), {
+    gridMm: 0.5,
+    smartGuides: true,
+    preset: '50x30',
+    btAutoConnect: false,
+    tooltipsEnabled: true,
+    tooltipDelayMs: 500,
+  });
+  assert.equal(normalizeSettings({ tooltipDelayMs: 2000 }).tooltipDelayMs, 2000);
+  assert.equal(normalizeSettings({ tooltipDelayMs: 2001 }).tooltipDelayMs, 500);
+
+  const storage = memoryStorage();
+  const store = createStore({ storage });
+  store.setSettings({ tooltipsEnabled: false, tooltipDelayMs: 0 });
+  assert.deepEqual(createStore({ storage }).state.settings, {
+    gridMm: 0.5,
+    smartGuides: true,
+    preset: '50x30',
+    btAutoConnect: false,
+    tooltipsEnabled: false,
+    tooltipDelayMs: 0,
+  });
 });
 
 test('btAutoConnect setting and paired Bluetooth device persist in storage', () => {

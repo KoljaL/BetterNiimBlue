@@ -56,9 +56,9 @@ BetterNimBlue gestaltet Etiketten für NIIMBOT-Drucker direkt im Browser. Starte
 
 Wähle oben eine Etikettengröße und klicke auf „Neu“. Die Größe wird erst beim Anlegen der Startvorlage mit Beispielelementen angewendet; die aktuelle Vorlage wird ersetzt, lässt sich aber mit „Rückgängig“ zurückholen. Passe die Beispiele an oder füge Text, Rechtecke, Linien, QR-Codes oder Code-128-Barcodes hinzu.
 
-Über „Vorlage auswählen“ und „Vorlage laden“ kannst du fertige Entwürfe für 50 × 30 mm oder zwei Etiketten à 25 × 30 mm laden und anschließend bearbeiten. Das Laden ersetzt den Entwurf, lässt sich aber rückgängig machen. Die Doppelvorlagen verwenden den Mehrfachmodus: Für zwei gleiche Etiketten die Kopienzahl auf 2 setzen; alternativ zwei Datensätze drucken. Ein einzelnes Etikett lässt den zweiten Platz leer.
+Über „Vorlage auswählen“ kannst du fertige Entwürfe für 50 × 30 mm oder zwei Etiketten à 25 × 30 mm direkt laden. Die Auswahl ersetzt den Entwurf sofort und lässt sich mit „Rückgängig“ zurückholen. Die Doppelvorlagen verwenden den Mehrfachmodus: Für zwei gleiche Etiketten die Kopienzahl auf 2 setzen; alternativ zwei Datensätze drucken. Ein einzelnes Etikett lässt den zweiten Platz leer.
 
-„Entwurf“ zeigt den bearbeitbaren Arbeitsbereich. „Drucksimulation“ zeigt das schwarz-weiße Druckbild. „Serie & Kontaktbogen“ verwaltet Datensätze und ihre Vorschauen. Rechts findest du unter „Eigenschaften“ die Auswahl- oder Etiketteneinstellungen und unter „Drucker“ Verbindung, Druckaufträge und Kalibrierung.
+„Entwurf“ zeigt den bearbeitbaren Arbeitsbereich. „Drucksimulation“ zeigt das schwarz-weiße Druckbild. „Serie & Kontaktbogen“ verwaltet Datensätze und ihre Vorschauen. Rechts findest du unter „Etiketten“ die Auswahl- oder Etiketteneinstellungen, unter „Drucker“ Verbindung, Druckaufträge und Kalibrierung und unter „Einstellungen“ die Tooltip-Anzeige.
 
 „Hilfe“ links neben dem Hell-/Dunkel-Symbol öffnet diese Anleitung. Schließe sie mit „Schließen“, Escape oder einem Klick auf den abgedunkelten Hintergrund. Tooltips erklären Bedienelemente beim Darüberfahren oder beim Tastaturfokus. Escape blendet einen Tooltip aus. Das Hell-/Dunkel-Symbol speichert die Darstellung lokal, verändert aber weder Etikett noch Druckbild.
 
@@ -69,6 +69,14 @@ Wähle oben eine Etikettengröße und klicke auf „Neu“. Die Größe wird ers
 Du kannst eine Vorlagen-JSON oder eine Datensatzdatei (.json, .csv, .tsv, .txt) ins Fenster ziehen. Ein JSON-Objekt wird als Vorlage behandelt, ein JSON-Array als Datensatzliste. Ungültige Inhalte werden mit einer Fehlermeldung abgelehnt. Das vollständige Vorlagen- und Datensatzformat mit Beispielen steht in JSON-Import.md im Repository.
 
 Vorlage, Datensätze, Einstellungen, Kalibrierung und das zuletzt gekoppelte Bluetooth-Gerät werden im LocalStorage dieses Browsers gespeichert. Das ist keine externe Sicherung: Beim Löschen der Browserdaten gehen diese Daten verloren, andere Browser und Geräte teilen sie nicht. Bei gesperrtem oder vollem Speicher erscheint eine Warnung.
+
+### Einstellungen und Tooltips
+
+Der rechte Seitenreiter „Einstellungen“ enthält die Anzeigeoptionen für Tooltips. „Tooltips anzeigen“ aktiviert oder deaktiviert sämtliche Tooltips der Anwendung. Eine deaktivierte Anzeige entfernt einen gerade sichtbaren Tooltip.
+
+„Tooltip-Verzögerung“ läuft zwischen 0 und 2000 Millisekunden. Der Regler und das Zahlenfeld sind synchron. 0 ms bedeutet ohne Wartezeit; 500 ms ist der Standardwert. Bei Tastaturfokus und Mauszeiger gilt dieselbe Verzögerung.
+
+Ungültige Verzögerungswerte werden als Eingabefehler markiert und nicht übernommen. Der letzte gültige Wert bleibt erhalten. Einstellungen werden lokal im Browser gespeichert; bei Speicherproblemen erscheint die vorhandene Speicherwarnung.
 
 ### Elemente auswählen, bewegen und anordnen
 

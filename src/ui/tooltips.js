@@ -1,6 +1,5 @@
 const actions = {
   new: 'Ersetzt die aktuelle Vorlage durch die Startvorlage in der oben gewählten Größe. Mit Strg/Cmd+Z kannst du die vorherige Vorlage zurückholen.',
-  'load-template': 'Lädt die ausgewählte Vorlage und ersetzt den aktuellen Entwurf. Mit Strg/Cmd+Z kannst du ihn zurückholen.',
   import: 'Öffnet die Dateiauswahl für eine JSON-Etikettenvorlage und ersetzt nach erfolgreicher Prüfung die aktuelle Vorlage.',
   export: 'Lädt die aktuelle Etikettenvorlage als JSON-Datei herunter. Datensätze und Kalibrierung sind nicht enthalten. Tastenkürzel: Strg/Cmd+S.',
   undo: 'Macht die letzte Vorlagenänderung rückgängig. Tastenkürzel: Strg/Cmd+Z.',
@@ -87,6 +86,7 @@ const fields = {
   scaleX: 'Streckt oder staucht das Druckbild horizontal. 1 bedeutet unverändert, zum Beispiel 1,01 entspricht 1 % größer.',
   scaleY: 'Streckt oder staucht das Druckbild vertikal. 1 bedeutet unverändert, zum Beispiel 0,99 entspricht 1 % kleiner.',
   copies: 'Legt fest, wie oft das aktuelle Etikett gedruckt wird (1–999). Die Kopienzahlen der Serienkarten sind davon unabhängig.',
+  'tooltip-delay': 'Legt fest, wie lange in Millisekunden nach Mauszeiger oder Tastaturfokus gewartet wird. 0 ms zeigt sofort ohne Wartezeit; gültig sind 0 bis 2000 ms.',
 };
 const labels = {
   'Vorschau': 'Wechselt die Serienvorschau zwischen farbunabhängigem Layout und schwarz-weißer 1-Bit-Simulation. Der PNG-Export verwendet diesen Modus.',
@@ -109,9 +109,11 @@ export function tooltipText(node) {
     sim: 'Zeigt das schwarz-weiße Druckbild mit Kalibrierung und gegebenenfalls grau markiertem Druckkopfbeschnitt. Es wird noch nicht gedruckt.',
     batch: 'Öffnet Datenimport, Spalten-Zuordnung und Serienvorschauen für Auswahl, PNG-Kontaktbogen und Seriendruck.',
   }[dataset.view];
-  if (dataset.panel) return dataset.panel === 'inspector'
-    ? 'Zeigt Eigenschaften der Auswahl. Ohne Auswahl kannst du Etikettengröße, Ränder, Auflösung und Druckwerte bearbeiten.'
-    : 'Öffnet Druckerverbindung, Kalibrierung, Druckaktionen und das Job-Protokoll.';
+  if (dataset.panel) return {
+    inspector: 'Zeigt Eigenschaften der Auswahl. Ohne Auswahl kannst du Etikettengröße, Ränder, Auflösung und Druckwerte bearbeiten.',
+    printer: 'Öffnet Druckerverbindung, Kalibrierung, Druckaktionen und das Job-Protokoll.',
+    settings: 'Öffnet Anzeigeeinstellungen für Tooltips, einschließlich Ein-/Ausschalten und Verzögerung von 0 bis 2000 Millisekunden.',
+  }[dataset.panel];
   if (dataset.handle) return 'Ziehe diesen Griff, um die Größe des Elements oder einen Linienendpunkt zu ändern. Alt deaktiviert dabei das Einrasten.';
   if (dataset.hit) return node.classList.contains('locked')
     ? 'Wählt dieses gesperrte Element aus. Verschieben und Skalieren sind gesperrt; Eigenschaften lassen sich weiterhin bearbeiten.'
@@ -121,7 +123,9 @@ export function tooltipText(node) {
   if (node.id === 'theme-toggle') return `${document.documentElement.dataset.theme === 'dark' ? 'Aktiviert den Hellmodus' : 'Aktiviert den Dunkelmodus'}. Speichert die Darstellung in diesem Browser; Etikett und Druckbild bleiben unverändert.`;
   if (node.id === 'help-toggle') return 'Öffnet die ausführliche Anleitung als Overlay. Die Vorlage bleibt unverändert; Schließen oder Escape führt zurück.';
   if (node.id === 'preset') return 'Wählt die Größe für die nächste neue Vorlage. Erst „Neu“ wendet sie an; die aktuelle Vorlage bleibt bis dahin unverändert.';
-  if (node.id === 'built-in-template') return 'Wählt eine eingebaute Vorlage für einen einzelnen oder einen doppelten Etikettenträger. Erst „Vorlage laden“ ersetzt den Entwurf.';
+  if (node.id === 'built-in-template') return 'Wählt eine eingebaute Vorlage für einen einzelnen oder einen doppelten Etikettenträger. Die Auswahl lädt sie sofort und ersetzt den Entwurf; Rückgängig stellt ihn wieder her.';
+  if (node.id === 'tooltips-enabled') return 'Aktiviert oder deaktiviert sämtliche Tooltips. Die gewählte Verzögerung bleibt erhalten.';
+  if (node.id === 'tooltip-delay-range') return 'Stellt die Tooltip-Verzögerung auf 0 bis 2000 Millisekunden ein. 0 ms bedeutet ohne Wartezeit.';
   if (node.id === 'grid') return 'Wählt die Rasterweite für das Einrasten beim Verschieben und Skalieren. „aus“ deaktiviert das Raster.';
   if (node.id === 'guides') return 'Aktiviert oder deaktiviert Hilfslinien und das Einrasten an Kanten, Mittelpunkten und Etikettenrändern.';
   if (node.matches('a.repo-link')) return 'Öffnet das GitHub-Repository in einem neuen Tab. Dort findest du README, JSON-Format, Quellcode und die Möglichkeit, Probleme zu melden.';
@@ -147,7 +151,7 @@ export function tooltipText(node) {
   return node.getAttribute('data-tooltip') || node.getAttribute('title');
 }
 
-export function initTooltips() {
+export function initTooltips(store) {
   const tip = document.createElement('div');
   tip.id = 'control-tooltip';
   tip.className = 'control-tooltip';
@@ -155,14 +159,44 @@ export function initTooltips() {
   tip.hidden = true;
   document.body.append(tip);
   let active = null;
+  let pending = null;
+  let timer = null;
+  let fadeTimer = null;
+  let tipGeneration = 0;
+  const reducedMotion = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const enabled = () => store?.state.settings.tooltipsEnabled !== false;
+  const delay = () => Math.max(0, Math.min(2000, store?.state.settings.tooltipDelayMs ?? 500));
+
+  function clearTimer() {
+    if (timer) clearTimeout(timer);
+    timer = null;
+  }
+
+  function detachDescription() {
+    if (!active) return;
+    const ids = (active.getAttribute('aria-describedby') || '').split(/\s+/).filter((id) => id && id !== tip.id);
+    if (ids.length) active.setAttribute('aria-describedby', ids.join(' '));
+    else active.removeAttribute('aria-describedby');
+  }
+
   function hide() {
-    if (active) {
-      const ids = (active.getAttribute('aria-describedby') || '').split(/\s+/).filter((id) => id && id !== tip.id);
-      if (ids.length) active.setAttribute('aria-describedby', ids.join(' '));
-      else active.removeAttribute('aria-describedby');
-    }
+    clearTimer();
+    pending = null;
+    if (fadeTimer) clearTimeout(fadeTimer);
+    fadeTimer = null;
+    tipGeneration++;
+    detachDescription();
     active = null;
-    tip.hidden = true;
+    if (reducedMotion()) {
+      tip.hidden = true;
+      tip.classList.remove('is-visible');
+      return;
+    }
+    tip.classList.remove('is-visible');
+    fadeTimer = setTimeout(() => {
+      tip.hidden = true;
+      fadeTimer = null;
+    }, 150);
   }
   function annotate(root) {
     const nodes = [...root.querySelectorAll(tooltipSelector)];
@@ -179,23 +213,55 @@ export function initTooltips() {
     }
   }
   function show(node) {
-    hide();
-    if (!node || !node.isConnected) return;
+    clearTimer();
+    if (fadeTimer) clearTimeout(fadeTimer);
+    fadeTimer = null;
+    if (active || !tip.hidden) {
+      detachDescription();
+      active = null;
+      tip.classList.remove('is-visible');
+      tip.hidden = true;
+    }
+    pending = node;
+    if (!enabled() || !node || !node.isConnected) {
+      hide();
+      return;
+    }
     const text = tooltipText(node);
-    if (!text) return;
-    active = node;
-    tip.textContent = text;
-    const descriptions = node.getAttribute('aria-describedby');
-    node.setAttribute('aria-describedby', [descriptions, tip.id].filter(Boolean).join(' '));
-    // A child of the modal is needed to render above the native dialog top layer.
-    (node.closest('dialog[open]') || document.body).append(tip);
-    tip.hidden = false;
-    const rect = node.getBoundingClientRect();
-    const left = Math.max(8, Math.min(rect.left, innerWidth - tip.offsetWidth - 8));
-    const top = rect.bottom + 8 + tip.offsetHeight <= innerHeight - 8
-      ? rect.bottom + 8 : Math.max(8, rect.top - tip.offsetHeight - 8);
-    tip.style.left = `${left}px`;
-    tip.style.top = `${top}px`;
+    if (!text) {
+      hide();
+      return;
+    }
+    detachDescription();
+    active = null;
+    const generation = ++tipGeneration;
+    const request = () => {
+      if (generation !== tipGeneration || pending !== node || !enabled() || !node.isConnected) return;
+      tipGeneration++;
+      active = node;
+      pending = null;
+      tip.textContent = text;
+      const descriptions = node.getAttribute('aria-describedby');
+      node.setAttribute('aria-describedby', [descriptions, tip.id].filter(Boolean).join(' '));
+      (node.closest('dialog[open]') || document.body).append(tip);
+      tip.hidden = false;
+      tip.classList.remove('is-visible');
+      const rect = node.getBoundingClientRect();
+      const left = Math.max(8, Math.min(rect.left, innerWidth - tip.offsetWidth - 8));
+      const top = rect.bottom + 8 + tip.offsetHeight <= innerHeight - 8
+        ? rect.bottom + 8 : Math.max(8, rect.top - tip.offsetHeight - 8);
+      tip.style.left = `${left}px`;
+      tip.style.top = `${top}px`;
+      if (!reducedMotion()) requestAnimationFrame(() => {
+        if (active === node && !tip.hidden) tip.classList.add('is-visible');
+      });
+      else tip.classList.add('is-visible');
+    };
+    const start = () => {
+      if (delay() === 0) request();
+      else timer = setTimeout(request, delay());
+    };
+    start();
   }
   const target = (event) => event.target.closest?.(tooltipSelector);
   document.addEventListener('pointerover', (event) => {
@@ -204,7 +270,8 @@ export function initTooltips() {
     if (node !== active) show(node);
   });
   document.addEventListener('pointerout', (event) => {
-    if (active && !active.contains(event.relatedTarget)) hide();
+    const node = target(event);
+    if (node && (!event.relatedTarget || !node.contains(event.relatedTarget))) hide();
   });
   document.addEventListener('focusin', (event) => show(target(event)));
   document.addEventListener('focusout', hide);
@@ -212,6 +279,12 @@ export function initTooltips() {
   document.addEventListener('keydown', (event) => { if (event.key === 'Escape') hide(); }, true);
   document.addEventListener('scroll', hide, true);
   window.addEventListener('resize', hide);
+  if (store) store.subscribe((reason) => {
+    if (reason !== 'settings') return;
+    const targetNode = active || pending || document.activeElement?.closest?.(tooltipSelector);
+    if (!enabled()) hide();
+    else if (targetNode) show(targetNode);
+  });
   annotate(document.body);
   new MutationObserver((mutations) => {
     for (const mutation of mutations) {
