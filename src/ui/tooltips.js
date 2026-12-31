@@ -43,6 +43,8 @@ const buttons = {
   'Ab nächstem Etikett fortsetzen': 'Setzt den Auftrag mit den noch wartenden Seiten fort. Fehlgeschlagene Seiten werden dabei übersprungen.',
   'Fehlgeschlagenes Etikett wiederholen': 'Versucht die fehlgeschlagenen Seiten dieses Auftrags erneut zu drucken. Prüfe zuvor Fehler, Verbindung und Papier, um doppelte Drucke zu vermeiden.',
   '↻': 'Druckt genau diese Protokollseite erneut. Prüfe, ob sie bereits auf Papier ausgegeben wurde, um doppelte Etiketten zu vermeiden.',
+  'Entwurf umrechnen': 'Skaliert den Entwurf auf die Etikettengröße der berechneten Anordnung und übernimmt diese. Mit Rückgängig kommst du zum vorherigen Entwurf zurück.',
+  'Auf Trägergröße hochskalieren': 'Vergrößert den Entwurf proportional auf die Trägerfläche und wechselt zu einem Etikett pro Druckseite. Mit Rückgängig kannst du das zurücknehmen.',
   'Schließen': 'Schließt dieses Fenster und kehrt zur bisherigen Ansicht zurück. Deine Vorlage bleibt unverändert.',
 };
 const fields = {
@@ -86,6 +88,20 @@ const fields = {
   scaleX: 'Streckt oder staucht das Druckbild horizontal. 1 bedeutet unverändert, zum Beispiel 1,01 entspricht 1 % größer.',
   scaleY: 'Streckt oder staucht das Druckbild vertikal. 1 bedeutet unverändert, zum Beispiel 0,99 entspricht 1 % kleiner.',
   copies: 'Legt fest, wie oft das aktuelle Etikett gedruckt wird (1–999). Die Kopienzahlen der Serienkarten sind davon unabhängig.',
+  'layout-mode': 'Wählt, ob jede Druckseite ein Etikett trägt oder mehrere Etiketten auf einer Trägerfläche angeordnet werden.',
+  'layout-carrierWidthMm': 'Legt die Breite der gesamten Trägerfläche in Millimetern fest, auf der die Etiketten angeordnet werden.',
+  'layout-carrierHeightMm': 'Legt die Höhe der gesamten Trägerfläche in Millimetern fest, auf der die Etiketten angeordnet werden.',
+  'layout-count': 'Legt fest, wie viele Etiketten (1–5) auf die Trägerfläche kommen. Reihen, Spalten und Etikettengröße werden dazu passend berechnet.',
+  'layout-rotation': 'Dreht die Etiketten auf der Trägerfläche um 0° oder 90°. Bei „Auto“ bestimmt die Anordnungsberechnung die Drehung.',
+  'layout-rows': 'Legt die Anzahl der Etikettenreihen auf der Trägerfläche fest.',
+  'layout-columns': 'Legt die Anzahl der Etikettenspalten auf der Trägerfläche fest.',
+  'layout-gapXmm': 'Legt den horizontalen Abstand zwischen den Etiketten auf der Trägerfläche in Millimetern fest.',
+  'layout-gapYmm': 'Legt den vertikalen Abstand zwischen den Etiketten auf der Trägerfläche in Millimetern fest.',
+  'layout-margin-top': 'Legt den freien Rand am oberen Rand der Trägerfläche in Millimetern fest.',
+  'layout-margin-right': 'Legt den freien Rand am rechten Rand der Trägerfläche in Millimetern fest.',
+  'layout-margin-bottom': 'Legt den freien Rand am unteren Rand der Trägerfläche in Millimetern fest.',
+  'layout-margin-left': 'Legt den freien Rand am linken Rand der Trägerfläche in Millimetern fest.',
+  'layout-showGuides': 'Blendet Trennlinien zwischen den Etiketten in der Vorschau der Trägerfläche ein oder aus. Sie werden nicht mitgedruckt.',
   'tooltip-delay': 'Legt fest, wie lange in Millisekunden nach Mauszeiger oder Tastaturfokus gewartet wird. 0 ms zeigt sofort ohne Wartezeit; gültig sind 0 bis 2000 ms.',
 };
 const labels = {

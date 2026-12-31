@@ -253,6 +253,7 @@ export function createPrinterPanel({ host, store, adapter, getBatchItems, onProf
       h('span', {}, label),
       h('input', {
         type: 'number', value, min, step,
+        name: `layout-${key}`,
         onchange: (e) => {
           const next = e.target.valueAsNumber;
           if (!Number.isFinite(next)) return;
@@ -330,18 +331,19 @@ export function createPrinterPanel({ host, store, adapter, getBatchItems, onProf
       },
     }, 'Auf Trägergröße hochskalieren');
 
-    layoutHost.replaceChildren(
+    layoutHost.replaceChildren(...[
       h('h3', {}, 'Druckanordnung'),
       h('div', { class: 'form' },
         h('label', { class: 'field' }, h('span', {}, 'Modus'), select(
           [['single', 'Ein Etikett pro Druckseite'], ['multiple', 'Mehrere pro Trägerfläche']],
           layout.mode,
           (mode) => updateLayout({ mode }),
+          { name: 'layout-mode' },
         )),
         layout.mode === 'multiple' && numberInput('Trägerbreite (mm)', 'carrierWidthMm', layout.carrierWidthMm, 1),
         layout.mode === 'multiple' && numberInput('Trägerhöhe (mm)', 'carrierHeightMm', layout.carrierHeightMm, 1),
         layout.mode === 'multiple' && h('label', { class: 'field' }, h('span', {}, 'Anzahl'),
-          h('input', { type: 'number', min: 1, max: 5, step: 1, value: wizardCount,
+          h('input', { type: 'number', name: 'layout-count', min: 1, max: 5, step: 1, value: wizardCount,
             onchange: (e) => {
               const count = Math.max(1, Math.min(5, Math.round(e.target.valueAsNumber) || 1));
               const variantsForCount = planCarrierLayouts({
@@ -359,6 +361,7 @@ export function createPrinterPanel({ host, store, adapter, getBatchItems, onProf
             if (rotation === 'auto') updateLayout({ rotationDeg: 0 });
             else updateLayout({ rotationDeg: Number(rotation) });
           },
+          { name: 'layout-rotation' },
         )),
       ),
       layout.mode === 'multiple' && h('p', { class: 'help' }, resultLine),
@@ -377,7 +380,7 @@ export function createPrinterPanel({ host, store, adapter, getBatchItems, onProf
             `margin-${side}`, layout.margin?.[side] ?? 0,
           )),
           h('label', { class: 'check wide' }, h('input', {
-            type: 'checkbox', checked: Boolean(layout.showGuides),
+            type: 'checkbox', name: 'layout-showGuides', checked: Boolean(layout.showGuides),
             onchange: (e) => updateLayout({ showGuides: e.target.checked }),
           }), 'Trennlinien nur als Vorschau'),
         )),
@@ -385,7 +388,7 @@ export function createPrinterPanel({ host, store, adapter, getBatchItems, onProf
       layout.mode === 'multiple' && h('div', { class: 'warning' },
         'Nur für eine durchgehend bedruckbare Rolle/Fläche. Vorgestanzte Einzel-Etiketten werden nicht geteilt.'),
       layout.mode === 'multiple' && calculated.errors.map((error) => h('div', { class: 'warning' }, error)),
-    );
+    ].flat().filter(Boolean));
   }
 
   // ---- calibration ------------------------------------------------------------

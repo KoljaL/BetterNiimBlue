@@ -159,7 +159,6 @@ templateSelect.addEventListener('change', () => {
   const id = templateSelect.value;
   if (!id) return;
   const entry = BUILT_IN_TEMPLATES.find((item) => item.id === id);
-  templateSelect.value = '';
   if (!entry) {
     showError('Vorlage nicht gefunden', 'Bitte wähle eine vorhandene Vorlage aus.');
     return;
