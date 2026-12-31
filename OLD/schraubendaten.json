@@ -1,0 +1,10 @@
+[
+  { "groesse": "4,0 x 60", "antrieb": "T20", "zusatz": "" },
+  { "groesse": "3,9 x 55", "antrieb": "PH2", "zusatz": "Schnellbau" },
+  { "groesse": "4,0 x 30", "antrieb": "TX20", "zusatz": "" },
+  { "groesse": "4,0 x 40", "antrieb": "TX20", "zusatz": "" },
+  { "groesse": "5,0 x 50", "antrieb": "TX25", "zusatz": "" },
+  { "groesse": "5,0 x 50", "antrieb": "TX25", "zusatz": "" },
+  { "groesse": "5,0 x 60", "antrieb": "TX25", "zusatz": "" },
+  { "groesse": "5,0 x 60", "antrieb": "TX25", "zusatz": "" }
+]
