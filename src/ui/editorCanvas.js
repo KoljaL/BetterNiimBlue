@@ -277,6 +277,7 @@ export function createEditorCanvas({ host, store, getPrintProfile, onEditValue, 
 
     const overlay = h('canvas', { width: full.width, height: full.height, class: 'sim-overlay' });
     const octx = overlay.getContext('2d');
+    const guideColor = getComputedStyle(document.documentElement).getPropertyValue('--lp-guide').trim() || '#e0007a';
     octx.fillStyle = 'rgba(255, 170, 0, 0.18)';
     if (carrierResult && !carrierResult.errors.length) {
       for (const slot of carrierResult.slots) {
@@ -284,7 +285,7 @@ export function createEditorCanvas({ host, store, getPrintProfile, onEditValue, 
         const sy = mmToPx(slot.y, label.dpi);
         const sw = mmToPx(slot.widthMm, label.dpi);
         const sh = mmToPx(slot.heightMm, label.dpi);
-        octx.strokeStyle = '#d0006f';
+        octx.strokeStyle = guideColor;
         octx.setLineDash([5, 3]);
         octx.strokeRect(sx + 0.5, sy + 0.5, sw - 1, sh - 1);
       }
@@ -323,7 +324,7 @@ export function createEditorCanvas({ host, store, getPrintProfile, onEditValue, 
     }
     // Die-cut contour with corner radius.
     if (!(carrierResult && !carrierResult.errors.length)) {
-      octx.strokeStyle = '#d0006f';
+      octx.strokeStyle = guideColor;
       octx.lineWidth = 1;
       octx.setLineDash([5, 3]);
       octx.beginPath();

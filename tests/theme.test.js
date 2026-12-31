@@ -5,6 +5,43 @@ import { runInNewContext } from 'node:vm';
 import { memoryStorage } from './helpers.js';
 
 const script = readFileSync(new URL('../src/ui/theme.js', import.meta.url), 'utf8');
+const css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
+
+test('new LabelPrint palette is defined for light and dark themes', () => {
+  for (const token of [
+    '--lp-violet:',
+    '--lp-violet-strong:',
+    '--lp-violet-soft:',
+    '--lp-brown:',
+    '--lp-brown-dark:',
+    '--lp-bg:',
+    '--lp-surface:',
+    '--lp-surface-muted:',
+    '--lp-border:',
+    '--lp-text:',
+    '--lp-text-muted:',
+    '--lp-text-on-accent:',
+    '--lp-accent:',
+    '--lp-accent-hover:',
+    '--lp-focus-ring:',
+    '--lp-success:',
+    '--lp-warning:',
+    '--lp-danger:',
+    '--lp-warning-bg:',
+    '--lp-danger-bg:',
+    '--lp-success-bg:',
+    '--lp-guide:',
+    '--lp-editor-outline:',
+    '--lp-editor-hint:',
+    '--lp-toast-bg:',
+    '--lp-toast-text:',
+    '--lp-danger-toast:',
+  ]) {
+    assert.match(css, new RegExp(token));
+  }
+  assert.match(css, /:root\[data-theme='dark'\]/);
+  assert.doesNotMatch(css, /@media \(prefers-color-scheme:\s*dark\)/);
+});
 
 function setup({ dark = false, stored, storage = memoryStorage(stored ? { 'bnb.theme': stored } : {}) } = {}) {
   const listeners = {};
