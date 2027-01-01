@@ -7,7 +7,7 @@ import {
 } from '../state.js';
 import { h } from './dom.js';
 
-const TYPE_NAMES = { text: 'Text', rect: 'Rechteck', line: 'Linie', qr: 'QR-Code', barcode: 'Code 128' };
+const TYPE_NAMES = { text: 'Text', rect: 'Rechteck', ellipse: 'Ellipse', line: 'Linie', qr: 'QR-Code', barcode: 'Code 128' };
 const TYPE_ICONS = { text: 'T', rect: '□', line: '╱', qr: '⊞', barcode: '║', ellipse: '◯', svg: '◯' };
 
 const num = (prop, label, extra = {}) => ({ prop, label, type: 'number', step: 0.1, ...extra });
@@ -69,11 +69,20 @@ const FIELDS = {
     num('strokeWidthMm', 'Linienbreite (mm)', { min: 0, step: 0.05 }),
     choice('strokeAlign', 'Linienlage', [['inside', 'Innen'], ['center', 'Mittig'], ['outside', 'Außen']]),
     choice('fill', 'Füllung', [['none', 'Keine'], ['black', 'Schwarz'], ['white', 'Weiß']]),
+    choice('lineStyle', 'Linienart', [['solid', 'Durchgezogen'], ['dashed', 'Gestrichelt'], ['dotted', 'Gepunktet']]),
+  ],
+  ellipse: [
+    ...COMMON_FIELDS,
+    ...GEOMETRY,
+    num('strokeWidthMm', 'Linienbreite (mm)', { min: 0, step: 0.05 }),
+    choice('strokeAlign', 'Linienlage', [['inside', 'Innen'], ['center', 'Mittig'], ['outside', 'Außen']]),
+    choice('fill', 'Füllung', [['none', 'Keine'], ['black', 'Schwarz'], ['white', 'Weiß']]),
   ],
   line: [
     ...COMMON_FIELDS,
     num('x1', 'X1 (mm)'), num('y1', 'Y1 (mm)'), num('x2', 'X2 (mm)'), num('y2', 'Y2 (mm)'),
     num('strokeWidthMm', 'Linienbreite (mm)', { above: 0, step: 0.05 }),
+    choice('lineStyle', 'Linienart', [['solid', 'Durchgezogen'], ['dashed', 'Gestrichelt'], ['dotted', 'Gepunktet']]),
   ],
   qr: [
     ...COMMON_FIELDS,

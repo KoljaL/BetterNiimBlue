@@ -76,8 +76,9 @@ const fields = {
   overflow: 'Bestimmt das Verhalten bei zu langem Text: Schrift verkleinern, auf Zeilen umbrechen, abschneiden oder vor Überlauf warnen.',
   cornerRadiusMm: 'Ändert die Rundung der Ecken des Etiketts beziehungsweise des ausgewählten Rechtecks in Millimetern.',
   strokeWidthMm: 'Ändert die Dicke der Linie beziehungsweise des Rechteckrahmens in Millimetern.',
-  strokeAlign: 'Legt den Rechteckrahmen innerhalb, mittig auf oder außerhalb seiner Begrenzung an.',
-  fill: 'Wählt keine, schwarze oder weiße Rechteckfüllung. Weiß kann darunterliegende Elemente verdecken; keine Füllung lässt sie sichtbar.',
+  strokeAlign: 'Legt die Kontur innerhalb, mittig auf oder außerhalb der Begrenzung des Elements an.',
+  fill: 'Wählt keine, schwarze oder weiße Füllung. Weiß kann darunterliegende Elemente verdecken; keine Füllung lässt sie sichtbar.',
+  lineStyle: 'Wählt durchgezogene, gestrichelte oder gepunktete Konturen für Linien und Rechtecke. Vorschau und Druck verwenden dieselben Muster.',
   errorCorrection: 'Wählt die QR-Fehlerkorrektur. Höhere Stufen vertragen mehr Beschädigung, brauchen aber bei gleichem Inhalt mehr Platz.',
   quietZoneModules: 'Legt den freien Rand des Codes in Modulbreiten fest. Eine zu kleine Ruhezone kann das Scannen verhindern.',
   showText: 'Blendet den Barcode-Inhalt zusätzlich als lesbaren Text ein oder aus.',
@@ -129,8 +130,11 @@ export function tooltipText(node) {
   if (dataset.action) return actions[dataset.action];
   if (dataset.tooltip) return dataset.tooltip;
   if (dataset.add) {
-    const type = { text: 'ein Textelement', rect: 'ein Rechteck', line: 'eine Linie', qr: 'einen QR-Code', barcode: 'einen Code-128-Barcode' }[dataset.add];
-    return `Fügt ${type} zur Vorlage hinzu und wählt es aus. Rechts kannst du Inhalt, Position und Darstellung bearbeiten.`;
+    const type = {
+      text: 'ein Textelement', rect: 'ein Rechteck', ellipse: 'eine Ellipse', line: 'eine Linie',
+      qr: 'einen QR-Code', barcode: 'einen Code-128-Barcode',
+    }[dataset.add];
+    return `Fügt ${type} zur Vorlage hinzu und wählt das Element aus. Rechts kannst du seine Eigenschaften bearbeiten.`;
   }
   if (dataset.view) return {
     edit: 'Öffnet den Entwurf zum Auswählen, Verschieben und Bearbeiten der Etikettenelemente.',

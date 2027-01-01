@@ -141,7 +141,7 @@ test('shared toolbar markup and mobile layout retain required controls', () => {
   assert.match(html, /id="canvas-toolbar"[^>]*role="toolbar"/);
   assert.match(html, /data-action="undo"/);
   assert.match(html, /data-action="redo"/);
-  assert.match(html, /data-toolbar-view="edit"[\s\S]*?data-add="text"[\s\S]*?data-add="barcode"/);
+  assert.match(html, /data-toolbar-view="edit"[\s\S]*?data-add="text"[\s\S]*?data-add="rect"[\s\S]*?data-add="ellipse"[\s\S]*?data-add="line"[\s\S]*?data-add="barcode"/);
   assert.match(html, /id="toolbar-sim"[^>]*data-toolbar-view="sim"/);
   assert.match(html, /id="toolbar-batch-tools"[^>]*data-toolbar-view="batch"/);
   assert.match(html, /id="grid"/);

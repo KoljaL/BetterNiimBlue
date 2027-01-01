@@ -28,7 +28,7 @@ test('only the print head axis is padded to a multiple of 8', () => {
 test('presets and new elements are valid templates', () => {
   for (const preset of PRESETS) {
     const t = createDefaultTemplate(preset.id);
-    for (const type of ['text', 'rect', 'line', 'qr', 'barcode']) {
+    for (const type of ['text', 'rect', 'ellipse', 'line', 'qr', 'barcode']) {
       t.elements.push(createElement(type, t.label, new Set(t.elements.map((e) => e.id))));
     }
     assert.deepEqual(validateTemplate(structuredClone(t)), t);
@@ -79,6 +79,9 @@ test('example templates use version 3 and contain the new element defaults', () 
         assert.equal(typeof element.inverted, 'boolean', `${name}:${element.id}`);
         assert.equal(typeof element.paddingMm, 'number', `${name}:${element.id}`);
       }
+      if (element.type === 'rect' || element.type === 'line') {
+        assert.ok(['solid', 'dashed', 'dotted'].includes(element.lineStyle), `${name}:${element.id}`);
+      }
     }
   }
   assert.equal(count, 8);
@@ -107,6 +110,7 @@ test('defaults are applied to optional fields', () => {
         id: 't', type: 'text', x: 0, y: 0, w: 10, h: 5, value: 'a',
         fontSizePt: 10, fontFamily: 'Arial', align: 'left', overflow: 'clip',
       },
+      { id: 'e', type: 'ellipse', x: 0, y: 0, w: 10, h: 5 },
     ],
   });
   assert.equal(result.label.dpi, 203);
@@ -115,6 +119,10 @@ test('defaults are applied to optional fields', () => {
   assert.deepEqual(result.elements[0], {
     id: 'q', type: 'qr', groupId: null, locked: false, rotationDeg: 0, name: '', x: 0, y: 0, w: 10, h: 10, value: 'a',
     errorCorrection: 'M', quietZoneModules: 2,
+  });
+  assert.deepEqual(result.elements[2], {
+    id: 'e', type: 'ellipse', groupId: null, locked: false, rotationDeg: 0, name: '',
+    x: 0, y: 0, w: 10, h: 5, strokeWidthMm: 0.35, strokeAlign: 'inside', fill: 'none',
   });
   assert.equal(result.elements[1].rotationDeg, 0);
   assert.equal(result.elements[1].name, '');
@@ -167,6 +175,9 @@ test('invalid imports are rejected with the path of the offending field', () => 
     [(t) => { t.elements[0].letterSpacingMm = 5.1; }, /letterSpacingMm/],
     [(t) => { t.elements[1].strokeAlign = 'middle'; }, /strokeAlign/],
     [(t) => { t.elements[1].fill = 'red'; }, /fill/],
+    [(t) => { t.elements[1].lineStyle = 'wave'; }, /lineStyle/],
+    [(t) => { t.elements[2].lineStyle = 'wave'; }, /lineStyle/],
+    [(t) => { t.elements.push({ ...createElement('ellipse', t.label), fill: 'red' }); }, /fill/],
     [(t) => { t.elements[2].strokeWidthMm = 0; }, /strokeWidthMm/],
     [(t) => { t.elements[3].quietZoneModules = 1.5; }, /quietZoneModules/],
     [(t) => { t.elements[4].symbology = 'ean13'; }, /symbology/],

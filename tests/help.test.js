@@ -44,3 +44,10 @@ test('control-specific tooltips override reused field names', () => {
     'Elementrotation.',
   );
 });
+
+test('ellipse and line-style controls have useful tooltips', () => {
+  const ellipse = tooltipText(control({ dataset: { add: 'ellipse' } }));
+  assert.match(ellipse, /Ellipse/);
+  assert.match(ellipse, /wählt das Element aus/);
+  assert.match(tooltipText(control({ name: 'lineStyle' })), /gestrichelte oder gepunktete.*Vorschau und Druck/);
+});

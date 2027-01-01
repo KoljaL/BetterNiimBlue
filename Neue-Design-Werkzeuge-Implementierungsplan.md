@@ -57,7 +57,7 @@ Unterstützt wird stattdessen ausschließlich SVG-Import für Logos und Vektorgr
 | 6 | Dynamische Seriendatenfelder | Erledigt | System-Platzhalter, getrennte Feld-/CSV-Auflösung sowie identischer Laufkontext für Kopien in Serienvorschau und Druck ergänzt; Hilfe und Daten-/Renderingtests aktualisiert. `npm test` (88 Tests) erfolgreich. |
 | 7 | Schema-Erweiterung mit Namen, Rotation und Invertierung | Erledigt | Strikte Version 3, Elementrotation und gemeinsame Bounding-Box-/Renderlogik, invertierter Text mit Innenabstand sowie Elementnamen; eingebaute/Beispielvorlagen und JSON-Doku aktualisiert. `npm test` (94 Tests), `npm run build` und Browser-Smoke-Test inkl. Undo/Redo sowie Import/Export erfolgreich. |
 | 8 | Erweiterte Textformatierung | Erledigt | Schema-Defaults/-Validierung, Inspector-Steuerung und Unicode-Textumwandlung ergänzt; Kursivmessung, Unterstreichung und Zeichenabstand wirken identisch in SVG und Drucklayout. `npm test` (98 Tests), `npm run build` und Browserprüfung inkl. Undo/Redo sowie Mobile-Viewport erfolgreich. |
-| 9 | Linienarten und Ellipse | Offen | |
+| 9 | Linienarten und Ellipse | Erledigt | Linienstile mit festen pixelbasierten Mustern sowie Ellipse/Oval inklusive Schema, SVG-/Druckrendering, Auswahl, Ebenenliste und Inspector ergänzt; JSON-Doku und Hilfe aktualisiert. Pfeilspitzen bewusst ausgelassen: optional laut Plan und für Linienstile/Ellipse nicht erforderlich. `npm test` (101 Tests), `npm run build`, `git diff --check` und Browserprüfung erfolgreich. |
 | 10 | Piktogramm-Bibliothek | Offen | |
 | 11 | Vorlagen-Galerie und Benutzervorlagen | Offen | |
 | 12 | SVG-Logo-Import | Offen | |

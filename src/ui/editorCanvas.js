@@ -177,6 +177,23 @@ export function createEditorCanvas({
         }, layer);
         continue;
       }
+      if (el.type === 'ellipse') {
+        const cx = px(el.x + el.w / 2);
+        const cy = px(el.y + el.h / 2);
+        const rotation = el.rotationDeg
+          ? `rotate(${el.rotationDeg} ${cx} ${cy})`
+          : undefined;
+        svgEl('ellipse', {
+          ...attrs,
+          cx, cy, rx: px(el.w / 2), ry: px(el.h / 2),
+          fill: el.fill === 'none' ? 'none' : 'transparent',
+          stroke: 'transparent',
+          'stroke-width': Math.max(px(el.strokeWidthMm), minStroke),
+          style: `fill:${el.fill === 'none' ? 'none' : 'transparent'};stroke:transparent;pointer-events:${el.fill === 'none' ? 'stroke' : 'all'}`,
+          transform: rotation,
+        }, layer);
+        continue;
+      }
       const bounds = getBounds(el);
       const box = { x: px(bounds.x), y: px(bounds.y), width: px(bounds.w), height: px(bounds.h) };
       // Frames only react on their border so that elements inside stay clickable.

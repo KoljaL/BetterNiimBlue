@@ -1,4 +1,6 @@
 /** SVG preview of the shared scene. Coordinates are print pixels (viewBox). */
+import { strokePattern } from './strokes.js';
+
 export const SVG_NS = 'http://www.w3.org/2000/svg';
 
 export function svgEl(name, attrs = {}, parent = null) {
@@ -45,6 +47,22 @@ function appendText(parent, text) {
 
 function appendRect(parent, item) {
   const { outer, inner, sw, fill } = item;
+  if (item.lineStyle !== 'solid') {
+    const fillColor = fill === 'black' ? '#000000' : fill === 'white' ? '#ffffff' : null;
+    if (fillColor) svgEl('path', { d: roundRectD(item.fillShape), fill: fillColor }, parent);
+    if (item.strokePath.sw > 0) {
+      const pattern = strokePattern(item.lineStyle);
+      svgEl('path', {
+        d: roundRectD(item.strokePath),
+        fill: 'none',
+        stroke: '#000000',
+        'stroke-width': item.strokePath.sw,
+        'stroke-dasharray': pattern.dashArray.join(' '),
+        'stroke-linecap': pattern.lineCap,
+      }, parent);
+    }
+    return;
+  }
   if (fill === 'white') svgEl('path', { d: roundRectD(sw > 0 ? (inner ?? outer) : outer), fill: '#ffffff' }, parent);
   if (fill === 'black') svgEl('path', { d: roundRectD(outer), fill: '#000000' }, parent);
   else if (sw > 0) {
@@ -56,7 +74,26 @@ function appendLine(parent, line) {
   if (line.rect) {
     svgEl('rect', { x: line.rect.x, y: line.rect.y, width: line.rect.w, height: line.rect.h, fill: '#000000' }, parent);
   } else {
-    svgEl('line', { x1: line.x1, y1: line.y1, x2: line.x2, y2: line.y2, stroke: '#000000', 'stroke-width': line.width }, parent);
+    svgEl('line', {
+      x1: line.x1, y1: line.y1, x2: line.x2, y2: line.y2,
+      stroke: '#000000', 'stroke-width': line.width,
+      'stroke-dasharray': line.dashArray.length ? line.dashArray.join(' ') : undefined,
+      'stroke-linecap': line.lineCap,
+    }, parent);
+  }
+}
+
+function appendEllipse(parent, item) {
+  const { x, y, w, h } = item.box;
+  const fill = item.fill === 'black' ? '#000000' : item.fill === 'white' ? '#ffffff' : 'none';
+  if (fill !== 'none') {
+    svgEl('ellipse', { cx: x + w / 2, cy: y + h / 2, rx: w / 2, ry: h / 2, fill }, parent);
+  }
+  if (item.ellipse.sw > 0) {
+    const { cx, cy, rx, ry, sw } = item.ellipse;
+    svgEl('ellipse', {
+      cx, cy, rx, ry, fill: 'none', stroke: '#000000', 'stroke-width': sw,
+    }, parent);
   }
 }
 
@@ -80,6 +117,7 @@ export function appendItem(parent, item) {
     appendText(parent, item.text);
   }
   else if (item.type === 'rect') appendRect(parent, item);
+  else if (item.type === 'ellipse') appendEllipse(parent, item);
   else if (item.type === 'line') appendLine(parent, item.line);
   else appendCode(parent, item);
 }

@@ -7,6 +7,7 @@ import { elementCenter, getElementBounds } from '../model/geometry.js';
 import { resolveValue, findPlaceholders } from '../data/merge.js';
 import { createCanvasMeasurer, layoutText } from './textLayout.js';
 import { layoutCode } from './barcodeLayout.js';
+import { strokePattern } from './strokes.js';
 
 let defaultServices;
 export function getDefaultServices() {
@@ -58,11 +59,12 @@ export function lineGeometry(el, dpi) {
   const x2 = mmToPx(el.x2, dpi);
   const y2 = mmToPx(el.y2, dpi);
   const width = Math.max(1, mmToPx(el.strokeWidthMm, dpi));
+  const pattern = strokePattern(el.lineStyle);
   const half = Math.floor(width / 2);
   let rect = null;
-  if (y1 === y2) rect = { x: Math.min(x1, x2), y: y1 - half, w: Math.abs(x2 - x1), h: width };
-  else if (x1 === x2) rect = { x: x1 - half, y: Math.min(y1, y2), w: width, h: Math.abs(y2 - y1) };
-  return { x1, y1, x2, y2, width, rect };
+  if (pattern.dashArray.length === 0 && y1 === y2) rect = { x: Math.min(x1, x2), y: y1 - half, w: Math.abs(x2 - x1), h: width };
+  else if (pattern.dashArray.length === 0 && x1 === x2) rect = { x: x1 - half, y: Math.min(y1, y2), w: width, h: Math.abs(y2 - y1) };
+  return { x1, y1, x2, y2, width, rect, ...pattern };
 }
 
 const boxPx = (el, dpi) => ({ x: mmToPx(el.x, dpi), y: mmToPx(el.y, dpi), w: mmToPx(el.w, dpi), h: mmToPx(el.h, dpi) });
@@ -106,6 +108,25 @@ export function buildElement(el, record, dpi, services, context, labelBounds) {
     case 'rect': {
       item.box = boxPx(el, dpi);
       Object.assign(item, rectOutline(el, dpi));
+      item.fill = el.fill;
+      item.lineStyle = el.lineStyle ?? 'solid';
+      item.strokePath = rectGeometry(el, dpi);
+      item.fillShape = {
+        ...item.box,
+        r: Math.min(mmToPx(el.cornerRadiusMm ?? 0, dpi), item.box.w / 2, item.box.h / 2),
+      };
+      break;
+    }
+    case 'ellipse': {
+      item.box = boxPx(el, dpi);
+      const stroke = rectGeometry({ ...el, cornerRadiusMm: 0 }, dpi);
+      item.ellipse = {
+        cx: stroke.x + stroke.w / 2,
+        cy: stroke.y + stroke.h / 2,
+        rx: stroke.w / 2,
+        ry: stroke.h / 2,
+        sw: stroke.sw,
+      };
       item.fill = el.fill;
       break;
     }

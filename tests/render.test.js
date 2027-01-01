@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PATTERNS, encodeCode128, encodeCode128Symbols } from '../src/render/code128.js';
 import { layoutCode, layoutCode128, layoutQr } from '../src/render/barcodeLayout.js';
+import { mmToPx } from '../src/model/units.js';
 import { layoutText } from '../src/render/textLayout.js';
 import { rectGeometry, buildScene, warningElementIds } from '../src/render/scene.js';
 import { drawScene, renderCarrierCanvas, renderPrintCanvas } from '../src/render/printCanvas.js';
@@ -235,6 +236,65 @@ test('rectangle geometry follows strokeAlign and clamps the radius', () => {
   assert.deepEqual(at('inside'), { x: 105, y: 105, w: 190, h: 90, r: 15, sw: 10 });
   assert.deepEqual(at('outside'), { x: 95, y: 95, w: 210, h: 110, r: 25, sw: 10 });
   assert.equal(at('center', { cornerRadiusMm: 99 }).r, 50);
+});
+
+test('line patterns and ellipse geometry are shared by SVG and print canvas', () => {
+  const template = createDefaultTemplate('50x30');
+  template.elements = [
+    { id: 'dashed-line', type: 'line', x1: 2, y1: 3, x2: 20, y2: 5, strokeWidthMm: 0.3, lineStyle: 'dashed' },
+    {
+      id: 'dotted-rect', type: 'rect', x: 4, y: 5, w: 12, h: 8,
+      cornerRadiusMm: 1, strokeWidthMm: 0.35, strokeAlign: 'inside', fill: 'white', lineStyle: 'dotted',
+    },
+    {
+      id: 'oval', type: 'ellipse', x: 20, y: 6, w: 14, h: 8,
+      strokeWidthMm: 0.4, strokeAlign: 'inside', fill: 'black',
+    },
+    {
+      id: 'circle', type: 'ellipse', x: 2, y: 14, w: 6, h: 6,
+      strokeWidthMm: 0, strokeAlign: 'inside', fill: 'none',
+    },
+  ];
+  const scene = buildScene(template, {}, services);
+  assert.deepEqual(scene.items[0].line.dashArray, [8, 4]);
+  assert.equal(scene.items[0].line.rect, null);
+  assert.deepEqual(
+    [scene.items[2].ellipse.rx, scene.items[2].ellipse.ry],
+    [mmToPx(14 - 0.4, 203) / 2, mmToPx(8 - 0.4, 203) / 2],
+  );
+
+  const originalDocument = globalThis.document;
+  const makeNode = (tag) => ({
+    tag, attributes: {}, children: [],
+    setAttribute(name, value) { this.attributes[name] = String(value); },
+    setAttributeNS(_namespace, name, value) { this.attributes[name] = String(value); },
+    appendChild(child) { this.children.push(child); return child; },
+  });
+  globalThis.document = { createElementNS: (_namespace, tag) => makeNode(tag) };
+  try {
+    const root = makeNode('svg');
+    renderScene(root, scene, template.label, 0);
+    const line = root.children[1].children[0];
+    assert.equal(line.attributes['stroke-dasharray'], '8 4');
+    const rectStroke = root.children[2].children.find((node) => node.attributes.stroke === '#000000');
+    assert.equal(rectStroke.attributes['stroke-dasharray'], '1 3');
+    assert.equal(rectStroke.attributes['stroke-linecap'], 'round');
+    assert.equal(root.children[3].children.filter((node) => node.tag === 'ellipse').length, 2);
+  } finally {
+    globalThis.document = originalDocument;
+  }
+
+  const calls = [];
+  const ctx = {
+    save() {}, restore() {}, beginPath() {}, rect() {}, moveTo() {}, lineTo() {}, arcTo() {}, closePath() {},
+    fill() { calls.push(['fill']); }, stroke() { calls.push(['stroke']); },
+    fillRect() {}, setLineDash: (dash) => calls.push(['dash', [...dash]]),
+    ellipse: (...args) => calls.push(['ellipse', ...args]),
+  };
+  drawScene(ctx, scene);
+  assert.ok(calls.some(([kind, dash]) => kind === 'dash' && dash.join(' ') === '8 4'));
+  assert.ok(calls.some(([kind, dash]) => kind === 'dash' && dash.join(' ') === '1 3'));
+  assert.equal(calls.filter(([kind]) => kind === 'ellipse').length, 2);
 });
 
 test('scene reports missing fields, unreadable codes and text overflow', () => {

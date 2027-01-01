@@ -286,6 +286,23 @@ test('making a QR square preserves its center and does not change locked QR code
   assert.deepEqual([t.elements[1].x, t.elements[1].y, t.elements[1].w, t.elements[1].h], [20, 12, 6, 4]);
 });
 
+test('ellipses use box bounds for selection, grouping and lock protection', () => {
+  const t = createDefaultTemplate();
+  t.elements = [
+    { id: 'oval', type: 'ellipse', x: 2, y: 3, w: 10, h: 4, locked: false },
+    { id: 'box', type: 'rect', x: 20, y: 3, w: 4, h: 4, locked: false },
+  ];
+  assert.deepEqual(getBounds({ ...t.elements[0], rotationDeg: 90 }), { x: 5, y: 0, w: 4, h: 10 });
+  assert.deepEqual(elementsIntersectingBounds(t, { x: 2, y: 3, w: 10, h: 4 }), ['oval']);
+  const groupId = groupElements(t, ['oval', 'box']);
+  assert.equal(t.elements[0].groupId, groupId);
+  assert.equal(t.elements[1].groupId, groupId);
+  t.elements[0].locked = true;
+  assert.deepEqual(movableIds(t, ['oval', 'box']), []);
+  assert.equal(nudge(t, ['oval', 'box'], 1, 0), 0);
+  assert.equal(t.elements[1].x, 20);
+});
+
 test('calibration is stored per printer model and label size', () => {
   const storage = memoryStorage();
   const label = { widthMm: 50, heightMm: 30 };

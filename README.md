@@ -70,7 +70,7 @@ README-Hilfetexte auffallen. Den generierten Abschnitt nicht von Hand bearbeiten
 
 BetterNiimBlue gestaltet Etiketten für NIIMBOT-Drucker direkt im Browser. Starte die App über einen lokalen Webserver und öffne sie in Chrome oder Edge unter localhost oder über HTTPS. Eine direkt geöffnete HTML-Datei (file://) funktioniert wegen der ES-Module nicht. Safari und Firefox unterstützen die benötigten Druckerschnittstellen nicht.
 
-Wähle oben eine Etikettengröße und klicke auf „Neu“. Die Größe wird erst beim Anlegen der Startvorlage mit Beispielelementen angewendet; die aktuelle Vorlage wird ersetzt, lässt sich aber mit „Rückgängig“ zurückholen. Passe die Beispiele an oder füge Text, Rechtecke, Linien, QR-Codes oder Code-128-Barcodes hinzu.
+Wähle oben eine Etikettengröße und klicke auf „Neu“. Die Größe wird erst beim Anlegen der Startvorlage mit Beispielelementen angewendet; die aktuelle Vorlage wird ersetzt, lässt sich aber mit „Rückgängig“ zurückholen. Passe die Beispiele an oder füge Text, Rechtecke, Ellipsen, Linien, QR-Codes oder Code-128-Barcodes hinzu.
 
 Über „Vorlage auswählen“ kannst du fertige Entwürfe für 50 × 30 mm oder zwei Etiketten à 25 × 30 mm direkt laden. Die Auswahl ersetzt den Entwurf sofort und lässt sich mit „Rückgängig“ zurückholen. Die Doppelvorlagen verwenden den Mehrfachmodus: Für zwei gleiche Etiketten die Kopienzahl auf 2 setzen; alternativ zwei Datensätze drucken. Ein einzelnes Etikett lässt den zweiten Platz leer.
 
@@ -120,7 +120,7 @@ Rückgängig: Strg/Cmd+Z. Wiederholen: Strg/Cmd+Y oder Strg/Cmd+Shift+Z. Duplizi
 
 Ohne Auswahl stellst du Breite, Höhe, Eckenradius, Auflösung und Ränder des Etiketts ein. Maße und Positionen sind in Millimetern angegeben. Die Auflösung in dpi bestimmt die Umrechnung in Druckpixel und sollte zum Drucker passen. Ränder sind Orientierungshilfen, keine automatische Verschiebung des Inhalts.
 
-Bei einer Auswahl bestimmen X und Y die Position ab der linken oberen Etikettenecke; Breite und Höhe den Elementbereich. Linien nutzen stattdessen die Koordinaten ihrer beiden Endpunkte. Rechtecke bieten Eckenradius, Linienbreite, Linienlage und Füllung. „Keine“ Füllung lässt den Hintergrund durchscheinen; Weiß kann dahinterliegende Inhalte verdecken.
+Bei einer Auswahl bestimmen X und Y die Position ab der linken oberen Etikettenecke; Breite und Höhe den Elementbereich. Linien nutzen stattdessen die Koordinaten ihrer beiden Endpunkte. Rechtecke bieten Eckenradius, Linienbreite, Linienlage, Füllung und durchgezogene, gestrichelte oder gepunktete Konturen. Ellipsen verwenden Breite und Höhe als Oval oder Kreis und unterstützen Linienlage und Füllung. Linien können ebenfalls durchgezogen, gestrichelt oder gepunktet sein. „Keine“ Füllung lässt den Hintergrund durchscheinen; Weiß kann dahinterliegende Inhalte verdecken.
 
 Text bietet Inhalt, Schriftgröße in Punkt, Schriftart, normalen oder fetten Schnitt sowie optional Kursivschrift und Unterstreichung. Die Schreibweise kann nach Auflösung der Platzhalter in Groß- oder Kleinbuchstaben umgewandelt werden. Der Buchstabenabstand ist von 0 bis 5 mm einstellbar und wird bei Messung und Umbruch berücksichtigt. Horizontale und vertikale Ausrichtung sowie Zeilenhöhe steuern die Position. „Überlauf“ entscheidet, was mit zu langem Text passiert: Verkleinern passt die Schrift an, Umbrechen verteilt Text auf Zeilen, Abschneiden begrenzt den sichtbaren Inhalt, Warnen weist auf Überlauf hin. Prüfe lange Texte in der Simulation.
 

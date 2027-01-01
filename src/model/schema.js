@@ -14,7 +14,7 @@ export const FONT_FAMILIES = [
   'Times New Roman, serif',
 ];
 
-export const ELEMENT_TYPES = ['text', 'rect', 'line', 'qr', 'barcode'];
+export const ELEMENT_TYPES = ['text', 'rect', 'ellipse', 'line', 'qr', 'barcode'];
 
 // Upper bounds keep a broken file from allocating gigantic canvases.
 const MAX_LABEL_MM = 500;
@@ -54,10 +54,18 @@ export function createElement(type, label, taken = new Set()) {
     case 'rect':
       return {
         ...base, x: 2, y: 2, w: fit(15, W - 4), h: fit(10, H - 4), cornerRadiusMm: 0,
-        strokeWidthMm: 0.35, strokeAlign: 'inside', fill: 'none',
+        strokeWidthMm: 0.35, strokeAlign: 'inside', fill: 'none', lineStyle: 'solid',
       };
     case 'line':
-      return { ...base, x1: 2, y1: H / 2, x2: fit(W - 2, W), y2: H / 2, strokeWidthMm: 0.25 };
+      return {
+        ...base, x1: 2, y1: H / 2, x2: fit(W - 2, W), y2: H / 2,
+        strokeWidthMm: 0.25, lineStyle: 'solid',
+      };
+    case 'ellipse':
+      return {
+        ...base, x: 2, y: 2, w: fit(15, W - 4), h: fit(10, H - 4),
+        strokeWidthMm: 0.35, strokeAlign: 'inside', fill: 'none',
+      };
     case 'qr': {
       const side = fit(12, Math.min(W, H) - 4);
       return { ...base, x: 2, y: 2, w: side, h: side, value: 'https://example.com', errorCorrection: 'M', quietZoneModules: 2 };
@@ -103,11 +111,11 @@ export function createDefaultTemplate(presetId = '50x30') {
       },
       {
         id: 'border', type: 'rect', groupId: null, rotationDeg: 0, name: '', x: 1, y: 1, w: W - 2, h: H - 2,
-        cornerRadiusMm: 1.5, strokeWidthMm: 0.35, strokeAlign: 'inside', fill: 'none', locked: true,
+        cornerRadiusMm: 1.5, strokeWidthMm: 0.35, strokeAlign: 'inside', fill: 'none', lineStyle: 'solid', locked: true,
       },
       {
         id: 'divider', type: 'line', groupId: null, rotationDeg: 0, name: '', x1: inset, y1: small ? 9 : 14,
-        x2: W - inset, y2: small ? 9 : 14, strokeWidthMm: 0.25, locked: false,
+        x2: W - inset, y2: small ? 9 : 14, strokeWidthMm: 0.25, lineStyle: 'solid', locked: false,
       },
       {
         id: 'code', type: 'qr', groupId: null, rotationDeg: 0, name: '', x: W - (small ? 1.5 : 4) - qrSide, y: codeY,
@@ -242,6 +250,13 @@ function validateElement(raw, index, ids, errors) {
       r.nonNegative('strokeWidthMm');
       r.oneOf('strokeAlign', ['center', 'inside', 'outside']);
       r.oneOf('fill', ['none', 'black', 'white']);
+      r.oneOf('lineStyle', ['solid', 'dashed', 'dotted'], 'solid');
+      break;
+    case 'ellipse':
+      box();
+      r.nonNegative('strokeWidthMm', 0.35);
+      r.oneOf('strokeAlign', ['center', 'inside', 'outside'], 'inside');
+      r.oneOf('fill', ['none', 'black', 'white'], 'none');
       break;
     case 'line':
       r.num('x1');
@@ -249,6 +264,7 @@ function validateElement(raw, index, ids, errors) {
       r.num('x2');
       r.num('y2');
       r.positive('strokeWidthMm');
+      r.oneOf('lineStyle', ['solid', 'dashed', 'dotted'], 'solid');
       break;
     case 'qr':
       box();

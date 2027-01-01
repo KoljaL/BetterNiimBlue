@@ -16,11 +16,11 @@ const text = (id, x, y, w, h, value, fontSizePt, options = {}) => ({
 const frame = (id, x, y, w, h, options = {}) => ({
   id, type: 'rect', rotationDeg: 0, name: '', groupId: null, locked: false,
   x, y, w, h, cornerRadiusMm: 0, strokeWidthMm: 0.3,
-  strokeAlign: 'inside', fill: 'none', ...options,
+  strokeAlign: 'inside', fill: 'none', lineStyle: 'solid', ...options,
 });
 const line = (id, x1, y1, x2, y2, strokeWidthMm = 0.25) => ({
   id, type: 'line', rotationDeg: 0, name: '', groupId: null, locked: false,
-  x1, y1, x2, y2, strokeWidthMm,
+  x1, y1, x2, y2, strokeWidthMm, lineStyle: 'solid',
 });
 const qr = (id, x, y, size, value) => ({
   id, type: 'qr', rotationDeg: 0, name: '', groupId: null, locked: false,

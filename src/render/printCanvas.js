@@ -2,6 +2,7 @@
 import { getPrintSize, mmToPx } from '../model/units.js';
 import { buildScene } from './scene.js';
 import { buildFont } from './textLayout.js';
+import { strokePattern } from './strokes.js';
 
 export const DEFAULT_CALIBRATION = { offsetXMm: 0, offsetYMm: 0, rotationDeg: 0, scaleX: 1, scaleY: 1 };
 
@@ -99,6 +100,25 @@ function drawText(ctx, text) {
 
 function drawRect(ctx, item) {
   const { outer, inner, sw, fill } = item;
+  if (item.lineStyle !== 'solid') {
+    if (fill !== 'none') {
+      ctx.fillStyle = fill === 'black' ? '#000000' : '#ffffff';
+      ctx.beginPath();
+      roundRectPath(ctx, item.fillShape);
+      ctx.fill();
+    }
+    if (item.strokePath.sw > 0) {
+      const pattern = strokePattern(item.lineStyle);
+      ctx.strokeStyle = '#000000';
+      ctx.lineWidth = item.strokePath.sw;
+      ctx.lineCap = pattern.lineCap;
+      ctx.setLineDash(pattern.dashArray);
+      ctx.beginPath();
+      roundRectPath(ctx, item.strokePath);
+      ctx.stroke();
+    }
+    return;
+  }
   if (fill === 'white') {
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
@@ -123,12 +143,32 @@ function drawLine(ctx, line) {
     ctx.fillRect(line.rect.x, line.rect.y, line.rect.w, line.rect.h);
     return;
   }
+  ctx.lineCap = line.lineCap;
+  ctx.setLineDash(line.dashArray);
   ctx.strokeStyle = '#000000';
   ctx.lineWidth = line.width;
   ctx.beginPath();
   ctx.moveTo(line.x1, line.y1);
   ctx.lineTo(line.x2, line.y2);
   ctx.stroke();
+}
+
+function drawEllipse(ctx, item) {
+  const { x, y, w, h } = item.box;
+  if (item.fill !== 'none') {
+    ctx.fillStyle = item.fill === 'black' ? '#000000' : '#ffffff';
+    ctx.beginPath();
+    ctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  if (item.ellipse.sw > 0) {
+    const { cx, cy, rx, ry, sw } = item.ellipse;
+    ctx.strokeStyle = '#000000';
+    ctx.lineWidth = sw;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
 }
 
 function drawCode(ctx, item) {
@@ -159,6 +199,7 @@ export function drawScene(ctx, scene) {
       }
       drawText(ctx, item.text);
     } else if (item.type === 'rect') drawRect(ctx, item);
+    else if (item.type === 'ellipse') drawEllipse(ctx, item);
     else if (item.type === 'line') drawLine(ctx, item.line);
     else drawCode(ctx, item);
     ctx.restore();

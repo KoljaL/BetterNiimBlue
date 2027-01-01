@@ -46,6 +46,7 @@ passt zu den Beispieldatensätzen weiter unten:
       "strokeWidthMm": 0.35,
       "strokeAlign": "inside",
       "fill": "none",
+      "lineStyle": "solid",
       "locked": true
     },
     {
@@ -76,7 +77,8 @@ passt zu den Beispieldatensätzen weiter unten:
       "rotationDeg": 0,
       "name": "",
       "x1": 3, "y1": 12, "x2": 47, "y2": 12,
-      "strokeWidthMm": 0.25
+      "strokeWidthMm": 0.25,
+      "lineStyle": "solid"
     },
     {
       "id": "barcode",
@@ -192,7 +194,7 @@ Jeder Eintrag in `elements` muss ein Objekt sein:
 | Feld | Pflicht / Standard | Typ und Bedeutung |
 | --- | --- | --- |
 | `id` | Pflicht | Nichtleerer String, innerhalb der Vorlage eindeutig; nur Leerzeichen reichen nicht. |
-| `type` | Pflicht | Exakt `text`, `rect`, `line`, `qr` oder `barcode`. |
+| `type` | Pflicht | Exakt `text`, `rect`, `ellipse`, `line`, `qr` oder `barcode`. |
 | `groupId` | `null` | String oder `null`; Elemente mit derselben nichtleeren Gruppen-ID bilden im Editor eine Gruppe. Kein separates Gruppenobjekt nötig. |
 | `locked` | `false` | Boolean; sperrt das Verschieben und Skalieren im Editor. |
 | `rotationDeg` | `0` | Ganzzahl `0`, `90`, `180` oder `270`; dreht das Element im Uhrzeigersinn um die Mitte seiner ursprünglichen Box. |
@@ -249,6 +251,7 @@ Neben den gemeinsamen Feldern und Boxfeldern:
 | `strokeWidthMm` | Pflicht | Zahl ≥ 0; Breite des schwarzen Rahmens. `0` bedeutet kein Rahmen. |
 | `strokeAlign` | Pflicht | `center`, `inside` oder `outside`; Lage des Rahmens zur Boxkante. |
 | `fill` | Pflicht | `none` für transparent, `black` für Schwarz, `white` für Weiß. |
+| `lineStyle` | `"solid"` | `solid`, `dashed` oder `dotted`; Muster des Rechteckrahmens. |
 
 ### `line`
 
@@ -259,6 +262,18 @@ Linien verwenden **keine Boxfelder**, sondern zwei Endpunkte:
 | `x1`, `y1` | Pflicht | Endliche Zahlen; Anfangspunkt in mm. |
 | `x2`, `y2` | Pflicht | Endliche Zahlen; Endpunkt in mm. |
 | `strokeWidthMm` | Pflicht | Zahl > 0; schwarze Linienbreite in mm. |
+| `lineStyle` | `"solid"` | `solid`, `dashed` oder `dotted`; festes Pixelmuster der Linie. |
+
+### `ellipse`
+
+Ellipse verwendet Boxfelder und kann mit gleicher Breite und Höhe als Kreis
+angelegt werden:
+
+| Feld | Pflicht / Standard | Typ und Bedeutung |
+| --- | --- | --- |
+| `strokeWidthMm` | `0.35` | Zahl ≥ 0; Breite der schwarzen Kontur. `0` blendet die Kontur aus. |
+| `strokeAlign` | `"inside"` | `center`, `inside` oder `outside`; Lage der Kontur zur Boxkante. |
+| `fill` | `"none"` | `none` für transparent, `black` für Schwarz, `white` für Weiß. |
 
 ### `qr`
 
