@@ -1,17 +1,94 @@
 # JSON-Import: Vorlagen und Datensätze
 
-Diese Referenz beschreibt das aktuell implementierte Format, damit Menschen und
-LLMs importierbare Dateien erstellen können. Es gibt **zwei getrennte Formate**:
+JSON-Dateien lassen sich oben über **Öffnen** als Etikettenvorlage laden; eine
+Datensatzliste importierst du dagegen im Reiter **Serie** über **Daten importieren**
+oder das Einfügefeld. Eine `.json`-Datei kann auch ins Fenster gezogen werden:
+Ein Objekt (`{...}`) wird als Vorlage, ein Array (`[...]`) als Datensatzliste
+erkannt. Der Knopf **Öffnen** erwartet immer eine Vorlage.
+
+Diese Referenz beschreibt das aktuell implementierte Format für Menschen und
+LLMs. Es gibt **zwei getrennte Formate**:
 
 | Datei | Wurzel | Zweck | Import |
 | --- | --- | --- | --- |
 | Vorlage | Objekt `{ ... }` | Etikettengröße, Druckeinstellungen und Elemente | Oben **Öffnen**, oder `.json` per Drag-and-Drop |
 | Datensätze | Array `[ ... ]` | Werte für die Platzhalter einer Vorlage | **Serie** → **Daten importieren**, Einfügefeld oder Drag-and-Drop |
 
-Beim Drag-and-Drop wird eine `.json`-Datei, deren Inhalt mit `[` beginnt, als
-Datensatzdatei behandelt; andere `.json`-Dateien als Vorlage. Der Importknopf
-oben erwartet immer eine Vorlage. Ein Datensatz-Array gehört nicht in eine
-Vorlagendatei und ein Vorlagenobjekt nicht in die Datensatzliste.
+## Inhaltsverzeichnis
+
+- [Schnellstart für Menschen und LLMs](#schnellstart-für-menschen-und-llms)
+- [Vorlagenformat](#vorlagenformat)
+  - [Vollständiges Beispiel](#vollständiges-beispiel)
+  - [Grundregeln](#grundregeln)
+  - [Wurzelobjekt](#wurzelobjekt)
+  - [`layout`](#layout)
+  - [`label`](#label)
+  - [`print`](#print)
+  - [Gemeinsame Elementfelder](#gemeinsame-elementfelder)
+  - [`text`](#text)
+  - [`rect`](#rect)
+  - [`line`](#line)
+  - [`ellipse`](#ellipse)
+  - [`qr`](#qr)
+  - [`barcode`](#barcode)
+  - [`svg`](#svg)
+- [Datensatzformat und Platzhalter](#datensatzformat-und-platzhalter)
+  - [Beispiel](#beispiel)
+  - [System-Platzhalter für Serien](#system-platzhalter-für-serien)
+- [Checkliste vor dem Import](#checkliste-vor-dem-import)
+
+## Schnellstart für Menschen und LLMs
+
+Für eine einfache Vorlage genügt dieses gültige Minimalbeispiel. Als
+`vorlage.json` speichern und oben über **Öffnen** importieren:
+
+```json
+{
+  "version": 3,
+  "label": {
+    "widthMm": 50,
+    "heightMm": 30,
+    "marginsMm": { "top": 1, "right": 1, "bottom": 1, "left": 1 }
+  },
+  "elements": [
+    {
+      "id": "titel",
+      "type": "text",
+      "x": 2,
+      "y": 2,
+      "w": 46,
+      "h": 8,
+      "value": "{{titel}}",
+      "fontSizePt": 11,
+      "fontFamily": "Arial, Helvetica, sans-serif",
+      "align": "left",
+      "overflow": "shrink"
+    }
+  ]
+}
+```
+
+Die Vorlage nutzt einen Platzhalter namens `titel`. Als `daten.json` speichern
+und im Reiter **Serie** über **Daten importieren** laden:
+
+```json
+[
+  { "titel": "Schraube M4" },
+  { "titel": "Mutter M4" }
+]
+```
+
+In einer Vorlage für eine Serie kannst du zusätzlich System-Platzhalter
+verwenden. Steht zum Beispiel `{{_nr04}}/{{_gesamt}}` im Text, erhalten zwei
+Seriendatensätze der Reihe nach `0001/2` und `0002/2`. Diese Nummerierung
+bezieht sich auf die ausgegebenen Etiketten, einschließlich zusätzlicher
+Kopien. Die System-Platzhalter und ihr Format sind im Abschnitt
+[Datensatzformat und Platzhalter](#datensatzformat-und-platzhalter) aufgeführt.
+
+Für LLM-generierte Vorlagen: Das Minimalbeispiel ist ein gültiger Ausgangspunkt;
+alle Pflichtfelder und erlaubten Werte stehen in den folgenden Tabellen.
+Eigenschaftsnamen und Groß-/Kleinschreibung exakt übernehmen. Zahlen wie
+Etikettenmaße sind JSON-Zahlen, keine Strings.
 
 Dateien als UTF-8 und gültiges JSON speichern: doppelte Anführungszeichen,
 keine Kommentare, keine abschließenden Kommas, Zahlen ohne Anführungszeichen
@@ -362,6 +439,25 @@ keine Pfade in verschachtelte Objekte.
 - Platzhalter werden nur einmal ersetzt; Platzhaltertext innerhalb eines
   Datensatzwerts wird nicht erneut ausgewertet. Leere Platzhalter wie `{{}}`
   nicht verwenden.
+
+### System-Platzhalter für Serien
+
+Diese sechs Namen sind reserviert und werden in der Serie automatisch befüllt;
+ein gleichnamiges Feld im Datensatz wird ignoriert. Die Nummerierung läuft über
+alle ausgegebenen Etiketten in ihrer Druckreihenfolge. Zusätzliche Kopien
+zählen als eigene Etiketten.
+
+| Platzhalter | Bedeutung | Beispiel |
+| --- | --- | --- |
+| `{{_nr}}` | Laufende Nummer ab 1, ohne Auffüllung. | `1`, `2`, `3` |
+| `{{_nr04}}` | Laufende Nummer, links mit Nullen auf mindestens vier Stellen aufgefüllt. | `0001`, `0002` |
+| `{{_gesamt}}` | Gesamtzahl der ausgegebenen Etiketten einschließlich Kopien. | `2` |
+| `{{_datum}}` | Datum des Serienlaufs im Format `TT.MM.JJJJ`. | `07.01.2027` |
+| `{{_monat}}` | Monat und Jahr im Format `MM/JJJJ`. | `01/2027` |
+| `{{_jahr}}` | Jahr im Format `JJJJ`. | `2027` |
+
+Zum Beispiel wird `Etikett {{_nr04}} von {{_gesamt}}` für zwei
+Seriendatensätze zu `Etikett 0001 von 2` und `Etikett 0002 von 2`.
 
 ## Checkliste vor dem Import
 

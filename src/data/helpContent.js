@@ -1,4 +1,4 @@
-/** Shared user documentation for the in-app help and the generated README section. */
+/** Shared user documentation for the in-app help and the generated doku.md section. */
 // Blocks are paragraphs or lists of inline text and explicitly marked UI action names.
 export const helpSections = [
   {
@@ -8,7 +8,7 @@ export const helpSections = [
       {
         "type": "paragraph",
         "content": [
-          "BetterNiimBlue gestaltet Etiketten für NIIMBOT-Drucker direkt im Browser. Starte die App über einen lokalen Webserver und öffne sie in Chrome oder Edge unter localhost oder über HTTPS."
+          "BetterNiimBlue gestaltet Etiketten für NIIMBOT-Drucker direkt im Browser. Öffne https://koljal.github.io/BetterNiimBlue/ in Chrome oder Edge. Alternativ kannst du die App über einen lokalen Webserver starten."
         ]
       },
       {
@@ -63,12 +63,7 @@ export const helpSections = [
       {
         "type": "paragraph",
         "content": [
-          "Vorhandene Namen lassen sich nach Rückfrage überschreiben; einzelne eigene Vorlagen können direkt in der Galerie gelöscht werden. ",
-          {
-            "type": "action",
-            "text": "Vorlage auswählen"
-          },
-          " im Menü lädt eingebaute Entwürfe weiterhin sofort."
+          "Vorhandene Namen lassen sich nach Rückfrage überschreiben; einzelne eigene Vorlagen können direkt in der Galerie gelöscht werden."
         ]
       },
       {
