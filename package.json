@@ -5,9 +5,14 @@
   "type": "module",
   "description": "Schlanker NIIMBOT-Etiketten-Editor ohne Build-Step",
   "scripts": {
-    "start": "python3 -m http.server 8080 --bind 127.0.0.1",
+    "dev": "node server.js",
+    "start": "node server.js",
+    "build": "node --check server.js && npm run docs:check",
     "docs:sync": "node scripts/sync-help.js",
     "docs:check": "node scripts/sync-help.js --check",
     "test": "npm run docs:check && node --test tests/*.test.js"
+  },
+  "dependencies": {
+    "express": "^5.3.0"
   }
 }
