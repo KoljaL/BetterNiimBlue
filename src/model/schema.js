@@ -47,6 +47,7 @@ export function createElement(type, label, taken = new Set()) {
       return {
         ...base, x: 2, y: 2, w: fit(25, W - 4), h: fit(6, H - 4), value: 'Text',
         fontSizePt: 10, fontFamily: FONT_FAMILIES[0], fontWeight: 'normal',
+        fontStyle: 'normal', underline: false, textTransform: 'none', letterSpacingMm: 0,
         align: 'left', verticalAlign: 'top', lineHeight: 1.2, overflow: 'shrink',
         inverted: false, paddingMm: 0.5,
       };
@@ -96,7 +97,8 @@ export function createDefaultTemplate(presetId = '50x30') {
       {
         id: 'title', type: 'text', groupId: null, rotationDeg: 0, name: '', x: inset, y: small ? 2 : 3, w: W - 2 * inset,
         h: small ? 6 : 10, value: '{{titel}}', fontSizePt: small ? 8 : 11,
-        fontFamily: FONT_FAMILIES[0], fontWeight: 'bold', align: 'left', verticalAlign: 'top',
+        fontFamily: FONT_FAMILIES[0], fontWeight: 'bold', fontStyle: 'normal', underline: false,
+        textTransform: 'none', letterSpacingMm: 0, align: 'left', verticalAlign: 'top',
         lineHeight: 1.2, overflow: 'shrink', inverted: false, paddingMm: 0.5, locked: false,
       },
       {
@@ -220,6 +222,13 @@ function validateElement(raw, index, ids, errors) {
       r.positive('fontSizePt');
       r.nonEmpty('fontFamily');
       r.oneOf('fontWeight', ['normal', 'bold'], 'normal');
+      r.oneOf('fontStyle', ['normal', 'italic'], 'normal');
+      r.bool('underline', false);
+      r.oneOf('textTransform', ['none', 'uppercase', 'lowercase'], 'none');
+      const letterSpacingMm = r.nonNegative('letterSpacingMm', 0);
+      if (isNumber(letterSpacingMm) && letterSpacingMm > 5) {
+        errors.push(`${path}.letterSpacingMm: maximal 5 mm`);
+      }
       r.oneOf('align', ['left', 'center', 'right']);
       r.oneOf('verticalAlign', ['top', 'middle', 'bottom'], 'top');
       r.atLeast('lineHeight', 0.8, 1.2);

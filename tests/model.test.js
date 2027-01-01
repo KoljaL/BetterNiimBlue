@@ -118,6 +118,10 @@ test('defaults are applied to optional fields', () => {
   });
   assert.equal(result.elements[1].rotationDeg, 0);
   assert.equal(result.elements[1].name, '');
+  assert.equal(result.elements[1].fontStyle, 'normal');
+  assert.equal(result.elements[1].underline, false);
+  assert.equal(result.elements[1].textTransform, 'none');
+  assert.equal(result.elements[1].letterSpacingMm, 0);
   assert.equal(result.elements[1].inverted, false);
   assert.equal(result.elements[1].paddingMm, 0.5);
 });
@@ -156,6 +160,11 @@ test('invalid imports are rejected with the path of the offending field', () => 
     [(t) => { t.elements[0].name = 7; }, /name/],
     [(t) => { t.elements[0].inverted = 'yes'; }, /inverted/],
     [(t) => { t.elements[0].paddingMm = -1; }, /paddingMm/],
+    [(t) => { t.elements[0].fontStyle = 'oblique'; }, /fontStyle/],
+    [(t) => { t.elements[0].underline = 'yes'; }, /underline/],
+    [(t) => { t.elements[0].textTransform = 'capitalize'; }, /textTransform/],
+    [(t) => { t.elements[0].letterSpacingMm = -0.1; }, /letterSpacingMm/],
+    [(t) => { t.elements[0].letterSpacingMm = 5.1; }, /letterSpacingMm/],
     [(t) => { t.elements[1].strokeAlign = 'middle'; }, /strokeAlign/],
     [(t) => { t.elements[1].fill = 'red'; }, /fill/],
     [(t) => { t.elements[2].strokeWidthMm = 0; }, /strokeWidthMm/],

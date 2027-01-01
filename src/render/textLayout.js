@@ -1,10 +1,22 @@
-import { ptToPx } from '../model/units.js';
+import { MM_PER_INCH, ptToPx } from '../model/units.js';
 
 const SHRINK_STEP_PT = 0.5;
 const SHRINK_MIN_PT = 4;
 const EPS = 0.5;
 
-export const buildFont = (weight, sizePx, family) => `${weight} ${sizePx}px ${family}`;
+export const buildFont = (weight, sizePx, family, style = 'normal') => `${style} ${weight} ${sizePx}px ${family}`;
+
+const graphemeSegmenter = typeof Intl.Segmenter === 'function'
+  ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+  : null;
+
+const graphemes = (text) => {
+  if (graphemeSegmenter) {
+    return [...graphemeSegmenter.segment(text)]
+      .map(({ segment }) => segment);
+  }
+  return Array.from(text);
+};
 
 /** Measures text with one shared offscreen canvas, used by both renderers. */
 export function createCanvasMeasurer(doc = document) {
@@ -74,20 +86,25 @@ export function wrapParagraph(paragraph, maxWidth, widthOf) {
 
 /**
  * @param {object} spec {value, box:{x,y,w,h} in px, dpi, fontSizePt, fontFamily, fontWeight,
- *   align, verticalAlign, lineHeight, overflow}
+ *   fontStyle, underline, textTransform, letterSpacingMm, align, verticalAlign, lineHeight, overflow}
  * @returns positions of every line (x = anchor, y = alphabetic baseline)
  */
 export function layoutText(spec, measurer) {
   const {
     value, box, dpi, fontSizePt, fontFamily, fontWeight = 'normal',
+    fontStyle = 'normal', underline = false, textTransform = 'none', letterSpacingMm = 0,
     align = 'left', verticalAlign = 'top', lineHeight = 1.2, overflow = 'clip',
   } = spec;
-  const paragraphs = String(value).replace(/\r\n?/g, '\n').split('\n');
+  const textValue = textTransform === 'uppercase' ? String(value).toLocaleUpperCase()
+    : textTransform === 'lowercase' ? String(value).toLocaleLowerCase()
+      : String(value);
+  const paragraphs = textValue.replace(/\r\n?/g, '\n').split('\n');
+  const letterSpacingPx = (letterSpacingMm * dpi) / MM_PER_INCH;
 
   const measureAt = (pt, wrap) => {
     const sizePx = ptToPx(pt, dpi);
-    const font = buildFont(fontWeight, sizePx, fontFamily);
-    const widthOf = (t) => measurer.width(t, font);
+    const font = buildFont(fontWeight, sizePx, fontFamily, fontStyle);
+    const widthOf = (t) => measurer.width(t, font) + letterSpacingPx * Math.max(0, graphemes(t).length - 1);
     let lines = paragraphs;
     let brokeWord = false;
     if (wrap) {
@@ -132,16 +149,25 @@ export function layoutText(spec, measurer) {
   const x = align === 'center' ? box.x + box.w / 2 : align === 'right' ? box.x + box.w : box.x;
 
   return {
-    lines: lines.map((text, i) => ({
-      text,
-      x,
-      y: Math.round(box.y + offset + i * lineHeightPx + (lineHeightPx - ascent - descent) / 2 + ascent),
-    })),
+    lines: lines.map((text, i) => {
+      const width = measurer.width(text, font) + letterSpacingPx * Math.max(0, graphemes(text).length - 1);
+      return {
+        text,
+        x,
+        startX: align === 'center' ? x - width / 2 : align === 'right' ? x - width : x,
+        width,
+        y: Math.round(box.y + offset + i * lineHeightPx + (lineHeightPx - ascent - descent) / 2 + ascent),
+      };
+    }),
     font,
     fontSizePx: sizePx,
     fontSizePt: result.pt,
     fontFamily,
     fontWeight,
+    fontStyle,
+    underline,
+    textTransform,
+    letterSpacingPx,
     align,
     clip: { ...box },
     overflows,

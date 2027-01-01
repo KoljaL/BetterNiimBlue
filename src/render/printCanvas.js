@@ -65,12 +65,35 @@ function drawText(ctx, text) {
   ctx.beginPath();
   ctx.rect(text.clip.x, text.clip.y, text.clip.w, text.clip.h);
   ctx.clip();
-  ctx.font = buildFont(text.fontWeight, text.fontSizePx, text.fontFamily);
+  ctx.font = buildFont(text.fontWeight, text.fontSizePx, text.fontFamily, text.fontStyle);
   if ('textRendering' in ctx) ctx.textRendering = 'geometricPrecision';
-  ctx.textAlign = text.align;
+  const supportsLetterSpacing = 'letterSpacing' in ctx;
+  if (supportsLetterSpacing) ctx.letterSpacing = `${text.letterSpacingPx}px`;
+  ctx.textAlign = text.letterSpacingPx > 0 && !supportsLetterSpacing ? 'left' : text.align;
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = text.fill ?? '#000000';
-  for (const line of text.lines) ctx.fillText(line.text, line.x, line.y);
+  for (const line of text.lines) {
+    if (text.letterSpacingPx > 0 && !supportsLetterSpacing) {
+      let x = line.startX;
+      for (const glyph of (typeof Intl.Segmenter === 'function'
+        ? [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(line.text)].map(({ segment }) => segment)
+        : Array.from(line.text))) {
+        ctx.fillText(glyph, x, line.y);
+        x += ctx.measureText(glyph).width + text.letterSpacingPx;
+      }
+    } else {
+      ctx.fillText(line.text, line.x, line.y);
+    }
+    if (text.underline && line.width > 0) {
+      ctx.strokeStyle = text.fill ?? '#000000';
+      ctx.lineWidth = Math.max(1, text.fontSizePx / 16);
+      ctx.beginPath();
+      ctx.moveTo(line.startX, line.y + Math.max(1, text.fontSizePx * 0.08));
+      ctx.lineTo(line.startX + line.width, line.y + Math.max(1, text.fontSizePx * 0.08));
+      ctx.stroke();
+    }
+  }
+  if (supportsLetterSpacing) ctx.letterSpacing = '0px';
   ctx.restore();
 }
 

@@ -10,6 +10,7 @@ const text = (id, x, y, w, h, value, fontSizePt, options = {}) => ({
   id, type: 'text', rotationDeg: 0, name: '', groupId: null, locked: false,
   x, y, w, h, value, fontSizePt, fontFamily: sans,
   fontWeight: 'normal', align: 'left', verticalAlign: 'middle', overflow: 'shrink',
+  fontStyle: 'normal', underline: false, textTransform: 'none', letterSpacingMm: 0,
   inverted: false, paddingMm: 0.5, ...options,
 });
 const frame = (id, x, y, w, h, options = {}) => ({

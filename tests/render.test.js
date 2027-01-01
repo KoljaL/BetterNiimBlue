@@ -141,6 +141,93 @@ test('shrink reduces in 0.5 pt steps until everything fits, not below 4 pt', () 
   assert.equal(impossible.hasOverflow, true);
 });
 
+test('italic text uses the italic font for measurement and rendering', () => {
+  const fonts = [];
+  const measurer = {
+    ...fakeMeasurer,
+    width(text, font) {
+      fonts.push(font);
+      return fakeMeasurer.width(text, font);
+    },
+  };
+  const layout = layoutText(textSpec({ fontStyle: 'italic' }), measurer);
+  assert.match(layout.font, /^italic normal /);
+  assert.ok(fonts.every((font) => font.startsWith('italic normal ')));
+  assert.equal(layout.fontStyle, 'italic');
+});
+
+test('text transform is applied to resolved placeholder values before wrapping', () => {
+  const template = createDefaultTemplate('50x30');
+  template.elements = [{
+    ...template.elements[0], value: '{{name}}', textTransform: 'uppercase', overflow: 'clip',
+  }];
+  const scene = buildScene(template, { name: 'straße' }, services);
+  assert.equal(scene.items[0].value, 'straße');
+  assert.equal(scene.items[0].text.lines[0].text, 'STRASSE');
+  const lower = layoutText(textSpec({ value: 'ÄBC', textTransform: 'lowercase' }), fakeMeasurer);
+  assert.equal(lower.lines[0].text, 'äbc');
+});
+
+test('letter spacing participates in wrapping and shrink measurement but zero is unchanged', () => {
+  const plain = layoutText(textSpec({ value: 'eins zwei', overflow: 'clip' }), fakeMeasurer);
+  const zero = layoutText(textSpec({ value: 'eins zwei', overflow: 'clip', letterSpacingMm: 0 }), fakeMeasurer);
+  assert.equal(zero.lines[0].width, plain.lines[0].width);
+
+  const spaced = layoutText(textSpec({
+    value: 'eins zwei', overflow: 'wrap', box: { x: 0, y: 0, w: 41, h: 150 }, letterSpacingMm: 0.5,
+  }), fakeMeasurer);
+  assert.ok(spaced.lines.length > 2);
+  assert.ok(spaced.lines.every((line) => line.width <= 41));
+
+  const shrinkPlain = layoutText(textSpec({
+    value: 'abcde', overflow: 'shrink', box: { x: 0, y: 0, w: 50, h: 40 },
+  }), fakeMeasurer);
+  const shrinkSpaced = layoutText(textSpec({
+    value: 'abcde', overflow: 'shrink', box: { x: 0, y: 0, w: 50, h: 40 }, letterSpacingMm: 1,
+  }), fakeMeasurer);
+  assert.ok(shrinkSpaced.fontSizePt < shrinkPlain.fontSizePt);
+});
+
+test('SVG and print scene share underline and letter spacing formatting', () => {
+  const template = createDefaultTemplate('50x30');
+  template.elements = [{
+    ...template.elements[0], value: 'A B', fontStyle: 'italic', underline: true, letterSpacingMm: 0.5,
+  }];
+  const scene = buildScene(template, {}, services);
+  const originalDocument = globalThis.document;
+  const makeNode = (tag) => ({
+    tag, attributes: {}, children: [],
+    setAttribute(name, value) { this.attributes[name] = String(value); },
+    setAttributeNS(_namespace, name, value) { this.attributes[name] = String(value); },
+    appendChild(child) { this.children.push(child); return child; },
+  });
+  globalThis.document = { createElementNS: (_namespace, tag) => makeNode(tag) };
+  try {
+    const root = makeNode('svg');
+    renderScene(root, scene, template.label, 0);
+    const text = root.children[1].children.find((node) => node.tag === 'text');
+    assert.equal(text.attributes['font-style'], 'italic');
+    assert.equal(text.attributes['text-decoration'], 'underline');
+    assert.equal(text.attributes['letter-spacing'], `${scene.items[0].text.letterSpacingPx}px`);
+  } finally {
+    globalThis.document = originalDocument;
+  }
+
+  const calls = [];
+  const ctx = {
+    fillStyle: '#000000', letterSpacing: '0px',
+    save() {}, restore() {}, beginPath() {}, rect() {}, clip() {},
+    fillText: (...args) => calls.push(['fillText', ...args]),
+    moveTo: (...args) => calls.push(['moveTo', ...args]),
+    lineTo: (...args) => calls.push(['lineTo', ...args]),
+    stroke: () => calls.push(['stroke']),
+  };
+  drawScene(ctx, scene);
+  assert.match(ctx.font, /^italic bold /);
+  assert.ok(calls.some(([name]) => name === 'stroke'));
+  assert.ok(calls.some(([name, value]) => name === 'fillText' && value === 'A B'));
+});
+
 test('rectangle geometry follows strokeAlign and clamps the radius', () => {
   const el = { x: 10, y: 10, w: 20, h: 10, strokeWidthMm: 1, cornerRadiusMm: 2 };
   const at = (strokeAlign, extra) => rectGeometry({ ...el, strokeAlign, ...extra }, 254); // 10 px per mm

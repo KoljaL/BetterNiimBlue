@@ -59,6 +59,10 @@ passt zu den Beispieldatensätzen weiter unten:
       "fontSizePt": 11,
       "fontFamily": "Arial, Helvetica, sans-serif",
       "fontWeight": "bold",
+      "fontStyle": "normal",
+      "underline": false,
+      "textTransform": "none",
+      "letterSpacingMm": 0,
       "align": "left",
       "verticalAlign": "middle",
       "lineHeight": 1.2,
@@ -215,6 +219,10 @@ Neben den gemeinsamen Feldern und Boxfeldern:
 | `fontSizePt` | Pflicht | Zahl > 0; Schriftgröße in pt. |
 | `fontFamily` | Pflicht | Nichtleerer String mit CSS-Schriftfamilie, z. B. `Arial, Helvetica, sans-serif`. Die Schrift muss im Browser verfügbar sein. |
 | `fontWeight` | `"normal"` | `normal` oder `bold`. |
+| `fontStyle` | `"normal"` | `normal` oder `italic`. |
+| `underline` | `false` | Boolean; unterstreicht den Text. |
+| `textTransform` | `"none"` | `none`, `uppercase` oder `lowercase`; wird auf den aufgelösten Text vor Umbruch und Messung angewendet. |
+| `letterSpacingMm` | `0` | Zahl von 0 bis 5 mm; Zeichenabstand, der bei Umbruch und Verkleinern mitgemessen wird. |
 | `align` | Pflicht | `left`, `center` oder `right`; horizontale Ausrichtung. |
 | `verticalAlign` | `"top"` | `top`, `middle` oder `bottom`; vertikale Ausrichtung. |
 | `lineHeight` | `1.2` | Zahl ≥ 0.8; Faktor relativ zur Schriftgröße. |

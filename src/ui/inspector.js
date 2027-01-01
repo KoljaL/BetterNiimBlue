@@ -41,6 +41,21 @@ const FIELDS = {
     },
     num('fontSizePt', 'Schrift (pt)', { above: 0, step: 0.5 }),
     choice('fontWeight', 'Schnitt', [['normal', 'Normal'], ['bold', 'Fett']]),
+    {
+      ...choice('fontStyle', 'Stil', [['normal', 'Normal'], ['italic', 'Kursiv']]),
+      tooltip: 'Wendet echten kursiven Schriftschnitt an; Messung und Ausgabe verwenden denselben Schriftschnitt.',
+    },
+    { ...check('underline', 'Unterstrichen'), tooltip: 'Unterstreicht jede sichtbare Textzeile in Vorschau und Druck.' },
+    {
+      ...choice('textTransform', 'Schreibweise', [['none', 'Keine Umwandlung'], ['uppercase', 'Großbuchstaben'], ['lowercase', 'Kleinbuchstaben']]),
+      tooltip: 'Wandelt den aufgelösten Text einschließlich Platzhaltern vor Umbruch und Messung um.',
+      wide: true,
+    },
+    {
+      ...num('letterSpacingMm', 'Buchstabenabstand (mm)', { min: 0, max: 5, step: 0.1 }),
+      tooltip: 'Vergrößert den Abstand zwischen Zeichen um 0 bis 5 mm; der Abstand wird beim Umbruch und Verkleinern mitgemessen.',
+      wide: true,
+    },
     { ...choice('fontFamily', 'Schriftart', FONT_FAMILIES.map((f) => [f, f.split(',')[0]])), wide: true },
     choice('align', 'Ausrichtung', [['left', 'Links'], ['center', 'Mitte'], ['right', 'Rechts']]),
     choice('verticalAlign', 'Vertikal', [['top', 'Oben'], ['middle', 'Mitte'], ['bottom', 'Unten']]),

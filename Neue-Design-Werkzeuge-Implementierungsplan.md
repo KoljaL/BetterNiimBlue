@@ -56,7 +56,7 @@ Unterstützt wird stattdessen ausschließlich SVG-Import für Logos und Vektorgr
 | 5 | Kopieren und Einfügen sowie Warnungs-Sprung | Erledigt | Interner Element-Zwischenspeicher mit frischen IDs/Gruppen und fortlaufendem 2-mm-Versatz; Undo, Tastaturfilter und Warnungs-Sprung aus Statusleiste/Serienbadges umgesetzt. `npm test` (84 Tests), Syntaxprüfung und Browser-Smoke-Test erfolgreich. |
 | 6 | Dynamische Seriendatenfelder | Erledigt | System-Platzhalter, getrennte Feld-/CSV-Auflösung sowie identischer Laufkontext für Kopien in Serienvorschau und Druck ergänzt; Hilfe und Daten-/Renderingtests aktualisiert. `npm test` (88 Tests) erfolgreich. |
 | 7 | Schema-Erweiterung mit Namen, Rotation und Invertierung | Erledigt | Strikte Version 3, Elementrotation und gemeinsame Bounding-Box-/Renderlogik, invertierter Text mit Innenabstand sowie Elementnamen; eingebaute/Beispielvorlagen und JSON-Doku aktualisiert. `npm test` (94 Tests), `npm run build` und Browser-Smoke-Test inkl. Undo/Redo sowie Import/Export erfolgreich. |
-| 8 | Erweiterte Textformatierung | Offen | |
+| 8 | Erweiterte Textformatierung | Erledigt | Schema-Defaults/-Validierung, Inspector-Steuerung und Unicode-Textumwandlung ergänzt; Kursivmessung, Unterstreichung und Zeichenabstand wirken identisch in SVG und Drucklayout. `npm test` (98 Tests), `npm run build` und Browserprüfung inkl. Undo/Redo sowie Mobile-Viewport erfolgreich. |
 | 9 | Linienarten und Ellipse | Offen | |
 | 10 | Piktogramm-Bibliothek | Offen | |
 | 11 | Vorlagen-Galerie und Benutzervorlagen | Offen | |
