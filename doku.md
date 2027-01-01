@@ -1,321 +1,327 @@
-# Benutzerhilfe
+# User Guide
 
-[App öffnen](https://koljal.github.io/BetterNiimBlue/) · [Zurück zur README](./README.md)
+**English** · [Deutsch](./doku.de.md)
 
-Diese Anleitung ist auch direkt in der App über **Hilfe** verfügbar. Bedienelemente bieten zusätzliche Hinweise, wenn du mit der Maus darüberfährst oder sie per Tastatur auswählst.
+[Open App](https://koljal.github.io/BetterNiimBlue/) · [Back to README](./README.md)
 
-## Tastaturkürzel
+This guide is also available directly inside the app via **Help**. Controls provide additional tooltips when you hover over them or focus them with the keyboard.
 
-| Aktion | Eingabe |
+## Keyboard Shortcuts
+
+| Action | Shortcut |
 | --- | --- |
-| Mehrfachauswahl | Shift- oder Cmd/Strg-Klick; auf freier Fläche ziehen |
-| Alles auswählen | Cmd/Strg+A |
-| Ein Element einer Gruppe auswählen | Alt-Klick |
-| Auswahl um 0,1 mm / 1 mm verschieben | Pfeiltasten / Shift + Pfeiltasten |
-| Rückgängig / Wiederholen | Cmd/Strg+Z / Cmd/Strg+Y oder Cmd/Strg+Shift+Z |
-| Kopieren / Einfügen | Cmd/Strg+C / Cmd/Strg+V |
-| Duplizieren / Löschen | Cmd/Strg+D / Entf |
-| Gruppieren / Gruppierung lösen | Cmd/Strg+G / Cmd/Strg+Shift+G |
-| Vorlage als JSON speichern | Cmd/Strg+S |
-| Text / Code bearbeiten | Doppelklick auf das Element |
-| Ohne Einrasten skalieren | Alt beim Ziehen eines Griffs |
-| QR-Code quadratisch skalieren | Shift beim Ziehen einer Ecke |
+| Multi-select | Shift- or Cmd/Ctrl-click; drag on empty canvas |
+| Select all | Cmd/Ctrl+A |
+| Select a single element inside a group | Alt-click |
+| Nudge selection by 0.1 mm / 1 mm | Arrow keys / Shift + Arrow keys |
+| Undo / Redo | Cmd/Ctrl+Z / Cmd/Ctrl+Y or Cmd/Ctrl+Shift+Z |
+| Copy / Paste | Cmd/Ctrl+C / Cmd/Ctrl+V |
+| Duplicate / Delete | Cmd/Ctrl+D / Delete |
+| Group / Ungroup | Cmd/Ctrl+G / Cmd/Ctrl+Shift+G |
+| Save template as JSON | Cmd/Ctrl+S |
+| Edit text / code content | Double-click the element |
+| Resize without snapping | Hold Alt while dragging a handle |
+| Resize QR code as a square | Hold Shift while dragging a corner handle |
 
-## Ausführliche Benutzerhilfe
+## Detailed User Guide
 
-Der folgende Abschnitt wird gemeinsam mit der In-App-Hilfe aus [`src/data/helpContent.js`](./src/data/helpContent.js) erzeugt. Bitte dort bearbeiten und anschließend `npm run docs:sync` ausführen.
+The following section is generated together with the in-app help from [`src/data/helpContent.js`](./src/data/helpContent.js). Edit it there and then run `npm run docs:sync`.
 
 <!-- BEGIN GENERATED HELP -->
-### Schnellstart und Orientierung
+### Quick Start & Orientation
 
-BetterNiimBlue gestaltet Etiketten für NIIMBOT-Drucker direkt im Browser. Öffne https://koljal.github.io/BetterNiimBlue/ in Chrome oder Edge. Alternativ kannst du die App über einen lokalen Webserver starten.
+BetterNiimBlue designs labels for NIIMBOT printers directly in the browser. Open https://koljal.github.io/BetterNiimBlue/ in Chrome or Edge. Alternatively, start the app through a local web server.
 
-Eine direkt geöffnete HTML-Datei (file://) funktioniert wegen der ES-Module nicht. Safari und Firefox unterstützen die benötigten Druckerschnittstellen nicht.
+Opening the HTML file directly (file://) does not work because of ES modules. Safari and Firefox do not support the required printer interfaces.
 
-Wähle oben eine Etikettengröße und klicke auf **Neu**. Die Größe wird erst beim Anlegen der Startvorlage mit Beispielelementen angewendet; die aktuelle Vorlage wird ersetzt, lässt sich aber mit **Rückgängig** zurückholen.
+Choose a label size at the top and click **New ▾**. The size is applied when creating the starter template with sample elements; the current template is replaced, but you can restore it with **Undo**.
 
-Passe die Beispiele an oder füge Text, Rechtecke, Ellipsen, Linien, QR-Codes, Code-128-Barcodes, Symbole oder SVG-Grafiken hinzu.
+Adjust the sample elements or add text, rectangles, ellipses, lines, QR codes, Code 128 barcodes, symbols, or SVG graphics.
 
-Über **Vorlagen** in der Kopfleiste (oder **Vorlagen-Galerie …** im Menü) öffnest du die Vorlagen-Galerie mit Live-Vorschauen, Formatfiltern (**Alle**, „50 × 30“, „2 × 25 × 30“, „Eigene“) und der Möglichkeit, die aktuelle Vorlage lokal im Browser zu speichern.
+Click **Templates** in the header (or **Template Gallery …** in the menu) to open the Template Gallery with live previews, format filters (**All**, “50 × 30”, “2 × 25 × 30”, “Custom”), and the option to save the current template locally in the browser.
 
-Vorhandene Namen lassen sich nach Rückfrage überschreiben; einzelne eigene Vorlagen können direkt in der Galerie gelöscht werden.
+Existing names can be overwritten after confirmation; individual custom templates can be deleted directly inside the gallery.
 
-Die Doppelvorlagen verwenden den Mehrfachmodus: Für zwei gleiche Etiketten die Kopienzahl auf 2 setzen; alternativ zwei Datensätze drucken. Ein einzelnes Etikett lässt den zweiten Platz leer.
+Double templates use multiple mode: set copies to 2 for two identical labels, or print two records. A single label leaves the second slot empty.
 
-Die Arbeitsbereiche im Überblick:
+Workspace overview:
 
-- **Entwurf** zeigt den bearbeitbaren Arbeitsbereich mit ein- und ausblendbaren Millimeter-Linealen.
-- **Drucksimulation** zeigt das schwarz-weiße Druckbild.
-- **Serie** verwaltet Datensätze und ihre Vorschauen.
-- Rechts findest du unter **Element** die Auswahl-Eigenschaften und unter **Etikett** die Etiketteneinstellungen und Ebenenliste.
-- **Drucken** enthält Verbindung, Druckaufträge und Kalibrierung; **Einstellungen** enthält Darstellung und Tooltip-Anzeige.
+- **Design** shows the editable workspace with toggleable millimeter rulers.
+- **Print simulation** shows the black-and-white print image.
+- **Batch** manages data records and their previews.
+- On the right, **Element** shows properties for the current selection and **Label** shows label settings and the layer list.
+- **Print** contains connection, print jobs, and calibration; **Settings** contains language, appearance, and tooltip options.
 
-**Hilfe** links neben dem Hell-/Dunkel-Symbol öffnet diese Anleitung. Schließe sie mit **Schließen**, Escape oder einem Klick auf den abgedunkelten Hintergrund.
+**Help** next to the light/dark icon opens this guide. Close it with **Close**, Escape, or clicking the dimmed backdrop.
 
-Tooltips erklären Bedienelemente beim Darüberfahren oder beim Tastaturfokus. Escape blendet einen Tooltip aus.
+Tooltips explain controls on hover or keyboard focus. Press Escape to dismiss a tooltip.
 
-Das Hell-/Dunkel-Symbol speichert die Darstellung lokal, verändert aber weder Etikett noch Druckbild.
+The light/dark icon saves your appearance locally without changing the label or printed output.
 
-### Vorlagen, Datensätze und sichere Speicherung
+### Templates, Records & Safe Storage
 
-**Öffnen** öffnet eine Dateiauswahl für eine Etikettenvorlage im JSON-Format. **Speichern** lädt die aktuelle Vorlage als JSON-Datei herunter, nicht die Datensätze oder Kalibrierung.
+**Open** opens a file picker for a JSON label template. **Save** downloads the current template as a JSON file, without records or calibration.
 
-Exportiere wichtige Vorlagen regelmäßig als Sicherung; Strg/Cmd+S löst denselben Export aus.
+Export important templates regularly as backups; Ctrl/Cmd+S runs the same export.
 
-Du kannst eine Vorlagen-JSON, eine Datensatzdatei (.json, .csv, .tsv, .txt) oder eine Vektor-SVG-Datei (.svg) ins Fenster ziehen. Ein JSON-Objekt wird als Vorlage behandelt, ein JSON-Array als Datensatzliste.
+You can drag a template JSON, a record file (.json, .csv, .tsv, .txt), or a vector SVG file (.svg) into the window. A JSON object is treated as a template, and a JSON array as a record list.
 
-Rasterbilder wie PNG, JPG, GIF, WebP, BMP oder TIFF werden beim Import abgelehnt. Ungültige Inhalte werden mit einer Fehlermeldung abgelehnt.
+Raster images such as PNG, JPG, GIF, WebP, BMP, or TIFF are rejected on import. Invalid contents are rejected with an error message.
 
-Das vollständige Vorlagen- und Datensatzformat mit Beispielen steht in JSON-Import.md im Repository.
+The full template and record format with examples is documented in JSON-Import.md in the repository.
 
-Vorlage, eigene Vorlagen aus der Galerie, Datensätze, Einstellungen, Kalibrierung und das zuletzt gekoppelte Bluetooth-Gerät werden im LocalStorage dieses Browsers gespeichert. Das ist keine externe Sicherung: Beim Löschen der Browserdaten gehen diese Daten verloren, andere Browser und Geräte teilen sie nicht.
+Your template, custom gallery templates, records, settings, calibration, and last paired Bluetooth device are stored in this browser’s LocalStorage. This is not an external backup: clearing browser data deletes it, and other browsers or devices do not share it.
 
-Bei gesperrtem oder vollem Speicher erscheint eine Warnung. Eigene Galerie-Vorlagen speichern nur das Vorlagen-JSON, keine Datensätze, Kalibrierung oder Druckverläufe.
+If storage is blocked or full, a warning appears. Custom gallery templates store only the template JSON, not records, calibration, or print history.
 
-### Einstellungen und Tooltips
+### Settings, Language & Tooltips
 
-Der rechte Seitenreiter **Einstellungen** enthält die Anzeigeoptionen für Tooltips. **Tooltips anzeigen** aktiviert oder deaktiviert sämtliche Tooltips der Anwendung.
+The **Settings** tab in the sidebar contains language, appearance, and tooltip display options.
 
-Eine deaktivierte Anzeige entfernt einen gerade sichtbaren Tooltip.
+Under **Language**, choose **System / Browser** (follows your browser language; German uses Deutsch, everything else uses English), **English**, or **Deutsch**. Switching languages updates the entire interface immediately without changing your document, saved templates, records, or calibration.
 
-**Tooltip-Verzögerung** läuft zwischen 0 und 2000 Millisekunden. Der Regler und das Zahlenfeld sind synchron. 0 ms bedeutet ohne Wartezeit; 500 ms ist der Standardwert.
+**Show tooltips** turns all application tooltips on or off.
 
-Bei Tastaturfokus und Mauszeiger gilt dieselbe Verzögerung.
+Disabling tooltips immediately hides any visible tooltip.
 
-Ungültige Verzögerungswerte werden als Eingabefehler markiert und nicht übernommen. Der letzte gültige Wert bleibt erhalten.
+**Tooltip delay** runs from 0 to 2000 milliseconds. The slider and number field stay synchronized. 0 ms shows tooltips immediately; 500 ms is the default.
 
-Einstellungen werden lokal im Browser gespeichert; bei Speicherproblemen erscheint die vorhandene Speicherwarnung.
+Keyboard focus and mouse hover use the same delay.
 
-### Als App installieren
+Invalid delay values are marked as input errors and ignored. The last valid value is kept.
 
-Klicke oben auf **Installieren**. Unterstützte Chromium-Browser öffnen dann den nativen Installationsdialog.
+Settings are saved locally in the browser; storage problems trigger the existing storage warning.
 
-Der Dialog ist freiwillig; die App startet ihn nicht automatisch. Wenn er nicht angeboten wird, zeigt die App Hinweise für Chrome, Edge, Safari oder einen anderen Browser.
+### Install as App
 
-Die Installation wird auf dem Startbildschirm oder im Desktop-Anwendungsmenü verfügbar. Nach der Installation wird der Installationsbutton im Standalone-Fenster ausgeblendet.
+Click **Install** at the top. Supported Chromium browsers then open the native install dialog.
 
-Der Browser entscheidet selbst, ob und wann eine Installation möglich ist.
+Installation is optional; the app never triggers it automatically. When the prompt is unavailable, the app shows instructions for Chrome, Edge, Safari, or other browsers.
 
-Die PWA benötigt einen sicheren Kontext: localhost beim lokalen Test oder HTTPS im Netzwerk bzw. im Hosting. Ohne HTTPS, außerhalb unterstützter Browser oder auf nicht unterstützten Plattformen bleibt die manuelle Installation möglich oder kann nicht angeboten werden.
+The installed app appears on your home screen or desktop app launcher. Once launched standalone, the install button is hidden.
 
-Die PWA ist keine vollständige Offline-Version. Der Service Worker erzeugt absichtlich keinen App-Cache und bietet keine Garantie, dass die Anwendung nach einem Offline-Neustart verfügbar ist.
+The browser decides whether and when installation is offered.
 
-Gespeicherte Vorlagen und Daten bleiben LocalStorage, Bluetooth- und USB-Druck funktionieren weiterhin nur innerhalb der bestehenden Browsergrenzen.
+The PWA requires a secure context: localhost for local testing or HTTPS when hosted. Without HTTPS, or in unsupported browsers and platforms, manual installation may remain possible or unavailable.
 
-### Elemente auswählen, bewegen und anordnen
+The PWA is not a full offline version. The service worker intentionally does not maintain an app cache and does not guarantee availability after an offline reload.
 
-Ein Klick auf ein Element wählt es aus und zeigt rechts unter **Element** seine Eigenschaften. Ziehen verschiebt ungesperrte Elemente.
+Saved templates and data remain in LocalStorage, and Bluetooth/USB printing continues to operate within existing browser limits.
 
-Ein Klick auf die freie Fläche hebt die Auswahl auf; dann erscheinen rechts die Etiketteneinstellungen. Eine Gummiband-Auswahl (auf freier Fläche ziehen) markiert alle berührten Elemente.
+### Selecting, Moving & Arranging Elements
 
-Shift- oder Strg/Cmd-Klick beziehungsweise Shift beim Gummiband erweitert oder verkleinert die Auswahl. Bei Gruppen wählt Alt-Klick ein einzelnes Mitglied.
+Click an element to select it and show its properties under **Element**. Dragging moves unlocked elements.
 
-Ziehe die Griffe der Auswahl, um ihre Größe zu ändern; bei Linien verschiebst du damit die Endpunkte. Shift beim Ziehen einer QR-Ecke erzwingt ein exaktes 1:1-Quadrat.
+Click empty canvas space to clear selection and display label settings on the right. Marquee drag on empty space selects every element it touches.
 
-Alt beim Ziehen eines Griffs deaktiviert das Einrasten. Die Pfeiltasten verschieben die Auswahl um 0,1 mm, Shift+Pfeiltaste um 1 mm.
+Shift-click, Ctrl/Cmd-click, or Shift-drag expands or reduces the selection. In groups, Alt-click selects an individual member.
 
-Gesperrte Elemente lassen sich weiterhin auswählen und über Eigenschaften bearbeiten, aber nicht verschieben oder skalieren.
+Drag selection handles to resize elements; for lines, drag the endpoints. Hold Shift while dragging a QR corner to lock an exact 1:1 square.
 
-**Duplizieren** erstellt Kopien der Auswahl. **Löschen** entfernt die Auswahl.
+Hold Alt while dragging a handle to disable snapping. Arrow keys nudge selection by 0.1 mm; Shift+Arrow nudges by 1 mm.
 
-**Gruppieren** verbindet mindestens zwei ausgewählte Elemente für gemeinsame Auswahl und Bewegung; **Lösen** entfernt deren Gruppierung, nicht die Elemente.
+Locked elements can still be selected and edited through properties, but cannot be moved or resized on the canvas.
 
-Unter **Anordnen** findest du Ausrichten-Funktionen (Links, X-Mitte, Rechts, Oben, Y-Mitte, Unten, auf dem Etikett zentrieren), Verteilen (bei drei oder mehr Elementen), Ebenen-Buttons (↑, ↓, **Vorn**, **Hinten**) sowie **Breite füllen** und **Höhe füllen** zum Einpassen an die Ränder.
+**Duplicate** creates copies of the selection. **Delete** removes the selection.
 
-Die klappbare Ebenenliste unter **Etikett** zeigt alle Elemente mit Name, Sperre, Auswahl und Z-Reihenfolge. Ein Klick auf eine Warnung in der Statusleiste oder auf einer Serienkarte springt direkt zu den betroffenen Elementen; Alt-Klick in der Statusleiste öffnet die Drucksimulation.
+**Group** links two or more selected elements so they move and select together; **Ungroup** removes their grouping without deleting elements.
 
-Das Raster legt die Schrittweite für das Einrasten fest; „aus“ deaktiviert es. Hilfslinien unterstützen das Ausrichten an Kanten, Mittelpunkten und Rändern.
+Under **Arrange**, you will find alignment actions (Left, Center X, Right, Top, Center Y, Bottom, center on label), distribute (for three or more elements), layer buttons (↑, ↓, **⤒ Front**, **⤓ Back**), plus **Fill width** and **Fill height** to fit to label margins.
 
-**Lineale** blendet oben und links im Entwurf Millimeter-Lineale ein oder aus, die Format, Zoom und Scrollposition folgen und in Simulation, Serie und Export nicht erscheinen. Alle drei Optionen sind unabhängig voneinander.
+The collapsible layer list under **Label** shows every element with its name, lock state, selection, and Z-order. Clicking a warning in the status bar or on a batch card jumps to the affected elements; Alt-click in the status bar opens Print simulation.
 
-Die Zoomtasten verändern nur die Bildschirmdarstellung. **Einpassen** passt das Etikett in den verfügbaren Arbeitsbereich ein.
+Grid sets the snap increment; “off” disables snapping. Guides help align edges, centers, and margins.
 
-- Rückgängig: Strg/Cmd+Z.
-- Wiederholen: Strg/Cmd+Y oder Strg/Cmd+Shift+Z.
-- Kopieren/Einfügen: Strg/Cmd+C und Strg/Cmd+V (außerhalb von Eingabefeldern und offenen Dialogen; Einfügen versetzt fortlaufend um 2 mm).
-- Alles auswählen: Strg/Cmd+A.
-- Duplizieren: Strg/Cmd+D.
-- Löschen: Entf/Backspace außerhalb von Eingabefeldern.
-- Gruppieren: Strg/Cmd+G.
-- Gruppierung lösen: Strg/Cmd+Shift+G.
+**Rulers** toggles millimeter rulers at the top and left of Design view. They follow format, zoom, and scroll position and do not appear in simulation, batch, or export. All three options are independent.
 
-Ein Doppelklick auf Text oder einen Code öffnet dessen Inhaltsfeld.
+Zoom controls affect only screen display. **Fit** fits the label into the available workspace.
 
-### Eigenschaften, Text und Codes
+- Undo: Ctrl/Cmd+Z.
+- Redo: Ctrl/Cmd+Y or Ctrl/Cmd+Shift+Z.
+- Copy/Paste: Ctrl/Cmd+C and Ctrl/Cmd+V (outside input fields and open dialogs; paste offsets consecutively by 2 mm).
+- Select all: Ctrl/Cmd+A.
+- Duplicate: Ctrl/Cmd+D.
+- Delete: Delete/Backspace outside input fields.
+- Group: Ctrl/Cmd+G.
+- Ungroup: Ctrl/Cmd+Shift+G.
 
-Ohne Auswahl stellst du Breite, Höhe, Eckenradius, Auflösung und Ränder des Etiketts ein. Maße und Positionen sind in Millimetern angegeben.
+Double-clicking text or a code focuses its content field.
 
-Die Auflösung in dpi bestimmt die Umrechnung in Druckpixel und sollte zum Drucker passen. Ränder sind Orientierungshilfen, keine automatische Verschiebung des Inhalts.
+### Properties, Text & Codes
 
-Bei einer Auswahl kannst du optional einen lesbaren **Name** für die Ebenenliste vergeben und das Element über **Drehung** in 90°-Schritten (0°, 90°, 180°, 270°) um seine Mitte drehen. X und Y bestimmen die Position ab der linken oberen Etikettenecke; Breite und Höhe den Elementbereich.
+With no selection, configure label width, height, corner radius, resolution, and margins. Sizes and positions are in millimeters.
 
-Linien nutzen stattdessen die Koordinaten ihrer beiden Endpunkte. Rechtecke bieten Eckenradius, Linienbreite, Linienlage, Füllung und durchgezogene, gestrichelte oder gepunktete Konturen.
+Resolution in dpi controls pixel conversion and should match the printer. Margins are guides only and do not automatically move content.
 
-Ellipsen verwenden Breite und Höhe als Oval oder Kreis und unterstützen Linienlage, Füllung sowie ebenfalls durchgezogene, gestrichelte oder gepunktete Konturen. Linien können genauso durchgezogen, gestrichelt oder gepunktet sein.
+With a selection, you can set a readable **Name** for the layer list and rotate the element via **Rotation** in 90° steps (0°, 90°, 180°, 270°) around its center. X and Y position from the top-left corner; Width and Height define the element box.
 
-**Keine** Füllung lässt den Hintergrund durchscheinen; Weiß kann dahinterliegende Inhalte verdecken.
+Lines use their two endpoint coordinates instead. Rectangles support corner radius, stroke width, stroke alignment, fill, and solid, dashed, or dotted outlines.
 
-Text bietet Inhalt, Schriftgröße in Punkt, Schriftart, normalen oder fetten Schnitt sowie optional Kursivschrift, Unterstreichung und **Invertiert** (weiße Schrift auf schwarzer Fläche mit einstellbarem Innenabstand). Die Schreibweise kann nach Auflösung der Platzhalter in Groß- oder Kleinbuchstaben umgewandelt werden.
+Ellipses use width and height as ovals or circles and support stroke alignment, fill, and solid, dashed, or dotted outlines. Lines likewise support solid, dashed, and dotted styles.
 
-Der Buchstabenabstand ist von 0 bis 5 mm einstellbar und wird bei Messung und Umbruch berücksichtigt. Horizontale und vertikale Ausrichtung sowie Zeilenhöhe steuern die Position.
+**None** fill lets the background show through; White covers elements behind it.
 
-**Überlauf** entscheidet, was mit zu langem Text passiert: Verkleinern passt die Schrift an, Umbrechen verteilt Text auf Zeilen, Abschneiden begrenzt den sichtbaren Inhalt, Warnen weist auf Überlauf hin. Prüfe lange Texte in der Simulation.
+Text provides content, font size in points, font family, normal or bold weight, plus optional italic, underline, and **Inverted (white on black)** (white text on a black box with configurable padding). Case transform can convert text to uppercase or lowercase after placeholder substitution.
 
-QR-Codes bieten Fehlerkorrektur L, M, Q oder H und die Aktion **Quadratisch machen** (1:1). Eine höhere Stufe verträgt mehr Beschädigung, braucht aber bei gleichem Inhalt mehr Module und damit ausreichend Platz.
+Letter spacing is configurable from 0 to 5 mm and is accounted for during measurement and wrapping. Horizontal/vertical alignment and line height control placement.
 
-Die Ruhezone ist der freie Rand in Modulbreiten. Code-128-Barcodes können ihren Inhalt zusätzlich als Klartext anzeigen.
+**Overflow** decides what happens when text is too long: Shrink scales the font down, Wrap breaks onto multiple lines, Clip hides excess text, and Warn flags overflow. Check long text in Print simulation.
 
-Zu kleine Codes oder unzureichende Ruhezonen können unlesbar sein; Warnungen vor einem echten Testdruck beheben.
+QR codes offer error correction L, M, Q, or H and the **Make square** action (1:1). Higher levels survive more damage but require more modules and space for the same content.
 
-In Text- und Code-Inhalte kannst du Platzhalter wie \{\{name\}\} schreiben oder über die Platzhalter-Chips unterhalb des Inhaltsfelds direkt einfügen. Der jeweils aktive Datensatz ersetzt sie.
+Quiet zone is the clear margin measured in modules. Code 128 barcodes can also show human-readable text underneath.
 
-Für Serien gibt es zusätzlich \{\{\_nr\}\}, \{\{\_nr04\}\}, \{\{\_gesamt\}\}, \{\{\_datum\}\}, \{\{\_monat\}\} und \{\{\_jahr\}\}. Nummern laufen in tatsächlicher Druckreihenfolge ab 1; Kopien werden einzeln gezählt.
+Codes that are too small or lack quiet zones may fail to scan; fix warnings before running a test print.
 
-Datum, Monat und Jahr verwenden das Druckdatum. Diese Systemfelder benötigen keine Datensatzspalte.
+In text and code content you can write placeholders such as \{\{name\}\} or insert them directly via placeholder chips below the content field. The active record supplies the values.
 
-Fehlende normale Felder werden als Warnung angezeigt. Die Datensatzpfeile unten wechseln die Vorschau, ändern aber nicht die Vorlage.
+Batch runs also provide \{\{\_nr\}\}, \{\{\_nr04\}\}, \{\{\_gesamt\}\}, \{\{\_datum\}\}, \{\{\_monat\}\}, and \{\{\_jahr\}\}. Numbers increment from 1 in actual print order; copies count individually.
 
-Mit **\+ Symbol** öffnest du die eingebaute, lizenzfreie Piktogramm-Bibliothek mit Suchfeld und Umschalter zwischen weißem und schwarzem Vorschau-Hintergrund. Ein Klick fügt das Symbol mittig als SVG-Element ein; bei schwarzem Hintergrund wird es automatisch invertiert.
+Date, month, and year use the print run date. These system fields do not require a record column.
 
-Mit **\+ SVG** (oder per Drag-and-Drop einer .svg-Datei) importierst du lokale Vektor-Logos. Die App prüft jede SVG-Datei streng per Allowlist: Skripte, Ereignisattribute, Inline-Styles, eingebettete Rasterbilder (&lt;image&gt;), externe Referenzen, Filter, Animationen sowie &lt;text&gt;-Elemente werden abgelehnt.
+Missing standard fields trigger a warning. Record arrows at the bottom change the preview without altering the template.
 
-Texte bitte vor dem Import in Pfade umwandeln. Zulässig sind Dateien bis 2 MB, maximal 100.000 Zeichen und eine viewBox bis 5.000 Einheiten pro Achse.
+**\+ Symbol** opens the built-in royalty-free pictogram library with search and a toggle between white and black preview backgrounds. Clicking inserts the symbol centered as an SVG element; on a black background it is automatically inverted.
 
-Vorschau, Drucksimulation, PNG-Export und Druck verwenden dasselbe 1-Bit-Rasterbild (längste Kante max. 600 px) mit einstellbarer Schwelle (1–254) und Invertierung.
+**\+ SVG** (or dragging a .svg file) imports local vector logos. The app validates every SVG via a strict allowlist: scripts, event attributes, inline styles, embedded raster images (&lt;image&gt;), external references, filters, animations, and &lt;text&gt; elements are rejected.
 
-Ungültige Zahleneingaben werden rot markiert und nicht übernommen. Beim Verlassen des Feldes wird wieder der gültige Wert angezeigt.
+Convert text to paths before importing. Maximum size is 2 MB, 100,000 characters, and a viewBox up to 5,000 units per axis.
 
-Änderungen an gültigen Eigenschaften wirken direkt; für eine Korrektur kannst du **Rückgängig** nutzen.
+Preview, Print simulation, PNG export, and printing all share the same 1-bit raster image (longest edge max. 600 px) with configurable threshold (1–254) and invert option.
 
-### Serien, Spalten-Zuordnung und PNG-Kontaktbogen
+Invalid numeric entries are highlighted in red and ignored. Leaving the field restores the last valid value.
 
-Öffne **Serie** und lade Daten über **Daten importieren** oder füge CSV, TSV beziehungsweise ein JSON-Array in das Textfeld ein. **Eingefügtes übernehmen** startet den Import.
+Valid property changes take effect immediately; use **Undo** to revert.
 
-Eine JSON-Liste wird direkt übernommen; Tabellen zeigen zunächst die Spalten-Zuordnung.
+### Batch Runs, Column Mapping & PNG Contact Sheets
 
-Prüfe bei Tabellen das Trennzeichen und ob die erste Zeile eine Kopfzeile ist. Ordne jedem Platzhalter eine Spalte zu; **nicht zuordnen** lässt dieses Feld leer.
+Open **Batch** and load data via **Import data (CSV/TSV/JSON) …** or paste CSV, TSV, or a JSON array into the text field. **Apply pasted data** starts the import.
 
-Die Tabelle zeigt die ersten fünf Datenzeilen zur Kontrolle. Erst **Datensätze übernehmen** ersetzt die bisherige Liste.
+JSON arrays apply immediately; tables open column mapping first.
 
-**Abbrechen** verwirft nur die noch offene Tabellen-Zuordnung. **Datensätze leeren** entfernt die gesamte importierte Liste, nicht die Vorlage.
+For tables, verify the delimiter and whether the first row is a header. Map each placeholder to a column; **— do not map —** leaves that field empty.
 
-**Alle** wählt sämtliche Etiketten für Export und Druck aus, **Keine** hebt die Auswahl auf. Die Checkbox jeder Karte wählt nur dieses Etikett; die Kopienzahl daneben gilt für den Druck.
+The table previews the first five data rows. Only **Apply N records** replaces the current record list.
 
-Ein Klick auf die Kartenvorschau öffnet den betreffenden Datensatz im Entwurf. Ohne Datensätze gibt es eine Karte für das aktuelle Etikett.
+**Cancel** discards only the pending column mapping. **Clear records** removes the entire imported record list without touching the template.
 
-Die Vorschau kann zwischen dem Layout und der 1-Bit-Simulation wechseln. **PNG-Spalten** bestimmt die Spaltenzahl des Kontaktbogens (1–12).
+**All** selects every label for export and printing; **None** clears the selection. Each card’s checkbox toggles only that label; the copies input next to it applies to printing.
 
-**PNG exportieren** lädt einen Kontaktbogen der ausgewählten Etiketten herunter, bei großen Serien mehrere PNG-Dateien. Jedes ausgewählte Etikett erscheint einmal (mit dem ersten zugehörigen Laufnummern-Kontext); die Druck-Kopienzahl vervielfacht es im PNG nicht.
+Clicking a card preview loads that record into Design view. When no records exist, one card represents the current label.
 
-Diese Vorschau ist kein kalibrierter Druckkopfbeschnitt.
+Previews can toggle between layout and 1-bit simulation. **PNG columns** sets the contact sheet column count (1–12).
 
-Unter **Drucken** kannst du **Mehrere pro Trägerfläche** wählen. Die Vorlage beschreibt weiterhin nur das kleine Etikett; Breite und Höhe darunter bleiben unverändert.
+**Export PNG** downloads a contact sheet of selected labels, or multiple PNG files for large runs. Each selected label appears once (with its first sequence context); print copies do not duplicate it in PNG output.
 
-Die Druckanordnung legt zusätzlich Trägergröße, Raster, Drehung, Zwischenabstand und Außenrand fest. Ein passender Vorschlag übernimmt eine gültige Anordnung; die Vorschau zeigt jede Trägerfläche mit belegten und leeren Druckplätzen.
+This preview is not a calibrated printhead crop.
 
-Der Assistent **Etiketten pro Träger** berechnet für 1–5 Plätze passende 0°- oder 90°-Varianten. **Entwurf umrechnen** skaliert und zentriert den Entwurf einmalig auf das endgültige kleine Etikett und ist ein Rückgängig-Schritt.
+Under **Print**, you can enable **Multiple labels per carrier**. The template continues to describe only the small label; its width and height remain unchanged.
 
-Starkes Verkleinern oder zu kleine Schrift wird gewarnt. Unter **Erweitert** bleiben Reihen, Spalten, Abstände und Ränder manuell einstellbar.
+Print layout additionally configures carrier size, grid, rotation, gap, and outer margins. Selecting a suggestion applies a valid layout; the preview shows each carrier with occupied and empty slots.
 
-Beim Zurückstellen auf 1 Etikett wird der Entwurf nicht automatisch vergrößert. **Auf Trägergröße hochskalieren** passt ihn ausdrücklich auf die gewählte Trägerfläche an.
+The **Count** planner computes valid 0° or 90° layouts for 1–5 slots. **Convert design** scales and centers the design once onto the final small label as a single undo step.
 
-Änderungen von Anzahl, Drehung oder Trägermaß skalieren nicht stillschweigend weiter.
+Heavy downscaling or tiny fonts trigger warnings. Under **Advanced**, rows, columns, gaps, and margins can still be edited manually.
 
-Eine Datenzeile beziehungsweise jede Kopie erzeugt ein kleines Etikett. Die Plätze werden in Reihenfolge gefüllt; nicht belegte Plätze am Ende bleiben leer und werden nicht durch zusätzliche Datensätze aufgefüllt. „7 kleine Etiketten · 3 Trägerflächen (3 + 3 + 1)“ bedeutet beispielsweise drei zusammengesetzte Druckseiten.
+Switching back to 1 label does not automatically enlarge the design. Use **Scale up to carrier size** to explicitly fit it to the carrier size.
 
-Im Mehrfachmodus exportiert **PNG exportieren** zusammengesetzte Trägerflächen statt einzelner Etiketten. Vorschau, PNG und Druck verwenden dieselbe Reihenfolge und dieselbe Seitenzuordnung.
+Changing count, rotation, or carrier size does not silently rescale the design further.
 
-**Ausgewählte drucken** wechselt zum Druckerbereich und startet einen Auftrag für die Auswahl einschließlich ihrer Kopienzahlen. Prüfe zuerst Warnungen, Verbindung und Kalibrierung.
+Each record or copy generates one small label. Slots fill in order; unused slots at the end stay empty rather than pulling extra records. For example, “7 small labels · 3 carriers (3 + 3 + 1)” means three composed print pages.
 
-Die aktive Datensatzvorschau ist unabhängig von der Serienauswahl.
+In multiple mode, **Export PNG** exports composed carrier sheets instead of single labels. Preview, PNG, and print share the exact same order and page assignment.
 
-### Drucksimulation und Druckeinstellungen
+**Print selected** switches to the Print panel and starts a job for the selected labels and copy counts. Check warnings, connection, and calibration first.
 
-Die Drucksimulation zeigt das in Schwarz und Weiß umgerechnete Etikett. Die Schwelle (1–254) legt fest, ab welcher Helligkeit ein Pixel schwarz wird; ein höherer Wert macht mehr Pixel schwarz.
+The active preview record is independent of batch selection.
 
-Die Dichte (1–5) steuert dagegen die Druckintensität am Gerät, nicht die Bildschirmfarbe.
+### Print Simulation & Print Settings
 
-**Kalibrierung anwenden** schaltet die gespeicherte Positions-, Drehungs- und Skalierungskorrektur in der Simulation ein oder aus. Es verändert nicht das gespeicherte Profil.
+Print simulation shows the label converted to pure black and white. Threshold (1–254) defines the brightness cutoff: higher values turn more pixels black.
 
-Ist das Etikett breiter als der Druckkopf, wird das echte Druckbild mittig beschnitten; die Simulation markiert den nicht druckbaren Bereich grau.
+Density (1–5) controls printhead intensity on the hardware, not screen color.
 
-Eine Bildschirmvorschau garantiert weder den tatsächlichen Druck noch die Lesbarkeit von QR-Codes und Barcodes. Prüfe das Ergebnis am Gerät mit einem Testdruck und scanne gedruckte Codes, besonders bei kleinen Modulen.
+**Apply calibration** toggles saved position, rotation, and scale corrections in simulation without modifying the saved profile.
 
-Der Mehrfachmodus ist nur für eine ausreichend große, durchgehend bedruckbare Rolle oder Fläche geeignet. Vorgestanzte Einzel-Etiketten werden nicht physisch in mehrere kleine Etiketten geteilt.
+If the label is wider than the printhead, the actual print is cropped centrally; simulation marks the unprintable area in gray.
 
-Zu kleine Druckkopfflächen oder Layouts außerhalb des Trägers werden vor dem Druck abgewiesen statt unbemerkt beschnitten.
+On-screen previews do not guarantee final print quality or barcode/QR readability. Verify with a test print and scan printed codes, especially with small modules.
 
-### Drucker verbinden und kalibrieren
+Multiple mode is suitable only for sufficiently large, continuously printable rolls or sheets. Pre-cut single labels are not physically split into smaller labels.
 
-Unter **Drucken** öffnet **Bluetooth verbinden** die Geräteauswahl des Browsers. Schalte den NIIMBOT ein und erteile den Zugriff.
+Printheads that are too small or layouts exceeding the carrier are rejected before printing rather than silently cropped.
 
-Web Bluetooth unterstützt nur Bluetooth Low Energy, nicht klassisches Bluetooth SPP. **USB (Seriell) verbinden** öffnet stattdessen die Auswahl eines seriellen Anschlusses.
+### Connecting & Calibrating Printers
 
-Verfügbarkeit hängt von Browser, Betriebssystem und Gerät ab.
+Under **Print**, **Connect Bluetooth** opens the browser device picker. Power on your NIIMBOT and grant access.
 
-Modell, Auflösung, Druckrichtung und Druckkopfbreite werden nach Möglichkeit vom Gerät ermittelt. **Automatisch** ist die empfohlene Einstellung für Druckaufgabe und Druckrichtung.
+Web Bluetooth supports only Bluetooth Low Energy, not classic Bluetooth SPP. **Connect USB (Serial)** opens a serial port picker instead.
 
-Manuelle Vorgaben überschreiben die Erkennung; eine falsche Druckaufgabe kann den Druck verhindern. Eine leere Druckkopfbreite verwendet die Erkennung beziehungsweise Modellvorgaben.
+Availability depends on browser, operating system, and device.
 
-Bei einer Auflösungswarnung übernimmt **Auf … dpi umstellen** die Geräteauflösung in die Vorlage.
+Model, resolution, print direction, and printhead width are detected automatically whenever possible. **Auto** is recommended for print task and print direction.
 
-Die Kalibrierung korrigiert den Druck, nicht die Geometrie der Vorlage. Versatz X/Y verschiebt das Druckbild, Drehung dreht es und Skalierung X/Y streckt oder staucht es; 1 bedeutet unveränderte Größe.
+Manual overrides replace detection; selecting the wrong print task can prevent printing. Leaving printhead width blank uses detection or model defaults.
 
-Das Profil wird lokal pro Druckermodell und Etikettengröße gespeichert und nicht mit der Vorlage exportiert.
+When a resolution mismatch warning appears, **Switch to … dpi** copies the printer’s resolution into the template.
 
-**Testbild anzeigen** blendet eine Kalibrierungsvorschau ein oder aus, ohne zu drucken. **Testdruck** druckt eine Kalibrierungsseite.
+Calibration corrects physical output without altering template geometry. Offset X/Y shifts the print, Rotation turns it, and Scale X/Y stretches or shrinks it (1 means unchanged).
 
-Messe das Ergebnis und passe das Profil an. **Zurücksetzen** setzt nur das aktuelle Kalibrierungsprofil auf Versatz 0, Drehung 0 und Skalierung 1 zurück.
+Profiles are saved locally per printer model and label size and are not exported with templates.
 
-### Automatische Bluetooth-Verbindung und Grenzen
+**Show test image** shows or hides a calibration preview without printing. **Test print** prints a calibration page.
 
-**Bluetooth automatisch verbinden &amp; halten** ist optional. Kopple den Drucker zuerst einmal mit **Bluetooth verbinden**.
+Measure the result and adjust the profile. **Reset** resets only the current profile back to offset 0, rotation 0, and scale 1.
 
-Die App speichert die Option und das zuletzt gekoppelte Gerät lokal. Auf macOS muss Google Chrome in den Systemeinstellungen Bluetooth-Zugriff erhalten.
+### Bluetooth Auto-Connect & Limitations
 
-Für automatische Verbindung nach einem Neuladen braucht Chrome derzeit das experimentelle Flag chrome://flags/#enable-experimental-web-platform-features. Es schaltet getDevices() und watchAdvertisements() frei.
+**Auto-connect &amp; keep Bluetooth link** is optional. Pair the printer once first using **Connect Bluetooth**.
 
-Ohne diese Funktionen ist nach dem Neuladen erneut manuelles Verbinden nötig; Wiederverbinden innerhalb derselben Sitzung kann trotzdem funktionieren. Experimentelle Browserfunktionen können sich ändern.
+The app stores this preference and the last paired device locally. On macOS, grant Google Chrome Bluetooth permission in System Settings.
 
-Die App prüft den verbundenen Drucker regelmäßig (Heartbeat alle 2 Sekunden). Nach einem Abbruch wiederholt sie die Verbindung mit wachsenden Wartezeiten von 1 bis maximal 30 Sekunden.
+Reconnecting automatically after a page reload currently requires Chrome’s experimental flag chrome://flags/#enable-experimental-web-platform-features, which enables getDevices() and watchAdvertisements().
 
-Empfangene BLE-Advertisements können den Versuch beschleunigen. Auch beim Start eines Druckauftrags und bei der Rückkehr in den Tab wird eine mögliche Wiederverbindung geprüft.
+Without these features, manual reconnection is required after reload; reconnecting within the same session may still work. Experimental browser features can change.
 
-**Jetzt wiederverbinden** versucht den gespeicherten Drucker sofort zu erreichen, ohne eine neue Geräteauswahl. **Trennen** beendet die Verbindung und pausiert die Automatik für diese Sitzung, lässt die gespeicherte Option aber erhalten.
+The app checks connected printers regularly (heartbeat every 2 seconds). After a disconnect, it retries with increasing delays from 1 up to 30 seconds.
 
-**Vergessen** entfernt das gespeicherte Gerät; danach musst du es erneut koppeln.
+BLE advertisements can speed up reconnection. Reconnect checks also trigger when starting a print job or returning to the tab.
 
-Unter **Drucken** zeigt **Bluetooth-Diagnose** nach **Diagnose aktualisieren** die gespeicherte Geräte-ID, die vom Browser freigegebenen Geräte, deren ID-Abgleich und mögliche API-Fehler. Nach Änderungen oder Neuladen erneut aktualisieren.
+**Reconnect now** tries the saved printer immediately without opening a device picker. **Disconnect** closes the link and pauses auto-connect for this session while keeping the saved preference.
 
-Die Ausgabe enthält Geräte-IDs, Gerätenamen und Browserdaten; prüfe sie vor dem Weitergeben.
+**Forget** removes the saved device; you will need to pair again afterward.
 
-Die Automatik ist eine Komfortfunktion, keine garantierte Hintergrundverbindung. Drucker können sich bei Inaktivität abschalten, Browser drosseln Hintergrundtabs und macOS-Ruhezustand unterbricht Verbindungen.
+Under **Print**, **Bluetooth diagnostics** shows saved device ID, browser-granted devices, ID matching, and API errors after clicking **Refresh diagnostics**. Refresh after changes or reloads.
 
-Schalte das Gerät wieder ein und bringe den Browser in den Vordergrund. Ein nativer Print-Proxy und USB-Auto-Reconnect sind mögliche spätere Erweiterungen, derzeit nicht implementiert.
+Output includes device IDs, device names, and browser data; review before sharing.
 
-### Druckaufträge, Pause, Abbruch und Wiederholung
+Auto-connect is a convenience feature, not a guaranteed background link. Printers may power off when idle, browsers throttle background tabs, and macOS sleep drops connections.
 
-**Aktuelles Etikett drucken** druckt die Vorlage mit dem aktiven Datensatz und der Kopienzahl im Druckerbereich (1–999). **Ausgewählte drucken** verwendet stattdessen die Auswahl und Kopienzahlen der Serienkarten.
+Power the printer back on and bring the browser to the foreground. A native print proxy and USB auto-reconnect are possible future additions and not currently implemented.
 
-Ein Auftrag hält einen Schnappschuss der Vorlage fest; spätere Änderungen ändern diesen laufenden Auftrag nicht. Es kann nur ein Auftrag gleichzeitig laufen.
+### Print Jobs, Pause, Cancel & Retry
 
-Im Mehrfachmodus ist jeder Job-Eintrag eine zusammengesetzte Trägerseite, nicht ein einzelnes kleines Etikett. Kopien werden vorab auf Druckplätze verteilt.
+**Print current label** prints the template with the active record and the copy count in the Print panel (1–999). **Print selected** uses the selection and copy counts from the Batch cards instead.
 
-Das Protokoll nennt daher die Trägerfläche sowie die enthaltene Belegung. Wiederholen und Fortsetzen betreffen Seiten; sie drucken keine einzelnen Plätze aus Versehen doppelt.
+Each job captures a snapshot of the template; later edits do not affect a running job. Only one job can run at a time.
 
-**Pause** stoppt nach der laufenden Seite, nicht mitten im bereits übertragenen Druck. **Abbrechen** fordert das Beenden des Auftrags an; bereits gesendete oder gedruckte Etiketten lassen sich nicht zurückholen.
+In multiple mode, each job entry represents one composed carrier sheet, not one small label. Copies are pre-packed into slots.
 
-Druckaufträge werden nicht als dauerhaftes Protokoll über ein Neuladen hinweg gespeichert.
+The log therefore identifies each carrier sheet and its slot occupancy. Retry and resume act on whole sheets so individual slots are not accidentally duplicated.
 
-Das Job-Protokoll zeigt pro Seite Status und gesendete Kopienzahl. „Gesendet (unbestätigt)“ bedeutet nicht sicher „gedruckt“.
+**Pause** stops after the current page finishes transmitting. **Cancel** requests job termination; labels already sent or printed cannot be recalled.
 
-Prüfe das Papier, bevor du wiederholst, um doppelte Etiketten zu vermeiden. Fehler werden im Protokoll und als Meldung angezeigt.
+Print jobs are not persisted as a permanent history across reloads.
 
-**Fehlgeschlagenes Etikett wiederholen** versucht fehlgeschlagene Seiten erneut. **Fortsetzen** beziehungsweise **Ab nächstem Etikett fortsetzen** arbeitet die noch wartenden Seiten ab.
+The job log displays each page’s status and sent copy count. “Sent (unconfirmed)” does not guarantee “printed”.
 
-Der Kreis-Pfeil einer Protokollzeile druckt genau diese Seite erneut. Vor einem erneuten Druck Verbindung, Papier und Fehlermeldung prüfen.
+Check the paper before retrying to avoid duplicate labels. Errors appear in both the log and status messages.
 
-Die Drucklogik wurde mit simulierter Übertragung gegen die mitgelieferte niimbluelib geprüft, nicht vollständig mit physischer Hardware. Gerätesuche, echte Statusantworten, Drucklage, Dichte, Code-Lesbarkeit und Pause/Abbruch müssen am eigenen Gerät geprüft werden.
+**Retry failed label** retries failed pages. **Resume** or **Continue from next label** processes remaining pending pages.
 
-Für die erste Inbetriebnahme: Testdruck, ein einzelnes Etikett, dann zwei Serienetiketten mit Pause.
+The circular arrow button on a log entry reprints that specific page. Verify connection, paper, and error details before reprinting.
+
+Print logic has been verified with simulated transport against the bundled niimbluelib, not exhaustively across physical hardware. Discovery, real status responses, alignment, density, barcode scanability, and pause/cancel must be verified on your device.
+
+For first-time setup: run a test print, print one single label, then run two batch labels with a pause.
 <!-- END GENERATED HELP -->

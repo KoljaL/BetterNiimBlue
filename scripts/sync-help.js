@@ -7,6 +7,8 @@ export const endMarker = '<!-- END GENERATED HELP -->';
 export const HELP_TARGETS = [
   { file: 'README.md', locale: 'en' },
   { file: 'README.de.md', locale: 'de' },
+  { file: 'doku.md', locale: 'en' },
+  { file: 'doku.de.md', locale: 'de' },
 ];
 
 export function renderGeneratedHelp(locale) {
