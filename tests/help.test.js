@@ -1,6 +1,50 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { tooltipText } from '../src/ui/tooltips.js';
+import { helpMarkdown, helpSections } from '../src/data/helpContent.js';
+import { renderHelpBlock } from '../src/ui/help.js';
+
+test('help blocks render paragraphs, lists and action names as text nodes', () => {
+  const originalDocument = globalThis.document;
+  globalThis.document = {
+    createElement: (tag) => ({
+      tag,
+      children: [],
+      append(...children) { this.children.push(...children); },
+    }),
+  };
+  try {
+    const action = { type: 'action', text: '<Drucken>' };
+    const paragraph = renderHelpBlock({ type: 'paragraph', content: ['Klicke ', action, '.'] });
+    assert.equal(paragraph.tag, 'p');
+    assert.equal(paragraph.children[0], 'Klicke ');
+    assert.equal(paragraph.children[1].tag, 'strong');
+    assert.equal(paragraph.children[1].className, 'help-action');
+    assert.deepEqual(paragraph.children[1].children, ['<Drucken>']);
+    const list = renderHelpBlock({ type: 'list', items: [['Erstens'], [action, ' danach']] });
+    assert.equal(list.tag, 'ul');
+    assert.deepEqual(list.children.map((item) => item.tag), ['li', 'li']);
+    assert.equal(list.children[1].children[0].tag, 'strong');
+    assert.throws(() => renderHelpBlock({ type: 'unknown' }), /Unbekannter Hilfeblock/);
+    assert.throws(() => renderHelpBlock({ type: 'paragraph', content: [{ type: 'unknown' }] }), /Inlinetyp/);
+  } finally {
+    globalThis.document = originalDocument;
+  }
+});
+
+test('help markdown preserves lists, action emphasis and literal special characters', () => {
+  const sections = [{
+    title: 'Test',
+    blocks: [
+      { type: 'paragraph', content: ['Ein <image> & ', { type: 'action', text: 'Neu*' }, '.'] },
+      { type: 'list', items: [['{{_nr}}'], [{ type: 'action', text: 'Drucken' }]] },
+    ],
+  }];
+  assert.equal(helpMarkdown(sections),
+    '### Test\n\nEin &lt;image&gt; &amp; **Neu\\***.\n\n- \\{\\{\\_nr\\}\\}\n- **Drucken**');
+  assert.throws(() => helpMarkdown([{ title: 'Test', blocks: [{ type: 'unknown' }] }]), /Unbekannter Hilfeblock/);
+  assert.ok(helpSections.some(({ blocks }) => blocks.some(({ type }) => type === 'list')));
+});
 
 function control({ dataset = {}, name = '', text = '', classes = [], card = false, job = false, label = '', type = '', title = '' } = {}) {
   return {
