@@ -13,7 +13,7 @@
     <script src="src/ui/theme.js"></script>
     <link rel="stylesheet" href="styles.css" />
   </head>
-  <body>
+  <body data-mobile-view="canvas">
     <header class="app-header">
       <div class="app-bar">
         <div class="brand-lockup">
@@ -21,24 +21,35 @@
           <strong class="brand">BetterNiimBlue</strong>
           <span id="label-summary-badge" class="label-badge"></span>
         </div>
-        <div class="toolbar-divider" aria-hidden="true"></div>
+        <div class="toolbar-divider desktop-only" aria-hidden="true"></div>
         <div class="app-actions">
           <details id="new-menu" class="menu-dropdown">
             <summary class="menu-trigger" aria-haspopup="menu">Neu ▾</summary>
             <div id="new-menu-list" class="menu-popover" role="menu"></div>
           </details>
-          <button type="button" data-action="import" title="JSON-Vorlage öffnen">Öffnen</button>
-          <button type="button" data-action="export" title="Vorlage als JSON speichern (Strg/Cmd+S)">Speichern</button>
+          <button type="button" class="desktop-only" data-action="import" title="JSON-Vorlage öffnen">Öffnen</button>
+          <button type="button" class="desktop-only" data-action="export" title="Vorlage als JSON speichern (Strg/Cmd+S)">Speichern</button>
           <input type="file" id="template-file" accept=".json,application/json" hidden />
         </div>
         <div class="app-utilities">
-          <button type="button" id="printer-pill" class="printer-pill" data-action="open-printer">
+          <button type="button" id="printer-pill" class="printer-pill desktop-only" data-action="open-printer">
             <span class="status-dot" aria-hidden="true"></span>
             <span id="printer-pill-text">Drucker</span>
           </button>
           <button type="button" id="header-print" class="primary" data-action="quick-print">Drucken</button>
-          <button type="button" id="pwa-install" class="pwa-install" hidden>Installieren</button>
-          <button type="button" id="help-toggle" class="help-toggle" aria-haspopup="dialog" aria-controls="help-dialog" aria-expanded="false">Hilfe</button>
+          <button type="button" id="pwa-install" class="pwa-install desktop-only" hidden>Installieren</button>
+          <button type="button" id="help-toggle" class="help-toggle desktop-only" aria-haspopup="dialog" aria-controls="help-dialog" aria-expanded="false">Hilfe</button>
+          <details id="mobile-more-menu" class="menu-dropdown mobile-only">
+            <summary class="menu-trigger mobile-more-trigger" aria-label="Weitere Aktionen" aria-haspopup="menu">⋯</summary>
+            <div class="menu-popover menu-popover-right" role="menu">
+              <button type="button" class="menu-item" role="menuitem" data-action="more-import">Vorlage öffnen</button>
+              <button type="button" class="menu-item" role="menuitem" data-action="more-export">Vorlage speichern</button>
+              <button type="button" class="menu-item" role="menuitem" data-action="more-printer">Drucker verbinden / Status</button>
+              <div class="menu-sep"></div>
+              <button type="button" class="menu-item" id="more-install" role="menuitem" data-action="more-install">App installieren</button>
+              <button type="button" class="menu-item" role="menuitem" data-action="more-help">Hilfe</button>
+            </div>
+          </details>
           <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Dunkelmodus aktivieren" title="Dunkelmodus aktivieren">
             <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13Z" />
@@ -81,12 +92,15 @@
       </div>
     </header>
 
-    <main>
+    <main id="app-main">
       <section class="workspace">
-        <nav class="tabs" role="tablist" aria-label="Arbeitsbereich">
+        <nav class="tabs workspace-tabs" role="tablist" aria-label="Arbeitsbereich">
           <button type="button" role="tab" id="tab-view-edit" data-view="edit" aria-controls="stage" aria-selected="true">Entwurf</button>
           <button type="button" role="tab" id="tab-view-sim" data-view="sim" aria-controls="stage" aria-selected="false">Drucksimulation</button>
           <button type="button" role="tab" id="tab-view-batch" data-view="batch" aria-controls="batch" aria-selected="false">Serie</button>
+          <div class="tabs-spacer"></div>
+          <button type="button" id="split-toggle" class="split-toggle" aria-pressed="false" title="Entwurf und Drucksimulation nebeneinander">Nebeneinander</button>
+          <button type="button" id="sidebar-expand" class="sidebar-expand desktop-only" aria-label="Seitenleiste einblenden" title="Seitenleiste einblenden" hidden>« Panel</button>
         </nav>
         <div id="stage" class="stage"></div>
         <div id="batch" class="batch" hidden></div>
@@ -96,22 +110,26 @@
             <span id="record-label"></span>
             <button type="button" data-action="record-next" aria-label="Nächster Datensatz">▶</button>
           </div>
-          <span id="status-info"></span>
+          <span id="status-info" class="status-info"></span>
           <span id="status-warnings" class="status-warnings" role="button" tabindex="0"></span>
           <div class="zoom">
             <button type="button" data-action="zoom-out" aria-label="Verkleinern">−</button>
+            <button type="button" id="zoom-level" class="zoom-level" data-action="zoom-cycle" aria-label="Zoomstufe umschalten" title="Zoom wechseln (Fit / 100 % / 200 % / 400 %)">100 %</button>
             <button type="button" data-action="zoom-fit">Einpassen</button>
             <button type="button" data-action="zoom-in" aria-label="Vergrößern">+</button>
           </div>
         </footer>
       </section>
 
-      <aside class="sidebar">
-        <nav class="tabs" role="tablist" aria-label="Seitenleiste">
+      <div id="sidebar-resizer" class="sidebar-resizer desktop-only" role="separator" aria-orientation="vertical" aria-label="Breite der Seitenleiste anpassen" tabindex="0" title="Ziehen zum Anpassen · Doppelklick zum Zurücksetzen"></div>
+
+      <aside id="sidebar" class="sidebar">
+        <nav class="tabs sidebar-tabs" role="tablist" aria-label="Seitenleiste">
           <button type="button" role="tab" id="tab-panel-element" data-panel="element" aria-controls="panel-element" aria-selected="false">Element</button>
           <button type="button" role="tab" id="tab-panel-label" data-panel="label" aria-controls="panel-label" aria-selected="true">Etikett</button>
           <button type="button" role="tab" id="tab-panel-printer" data-panel="printer" aria-controls="panel-printer" aria-selected="false">Drucken</button>
           <button type="button" role="tab" id="tab-panel-settings" data-panel="settings" aria-controls="panel-settings" aria-selected="false">Einstellungen</button>
+          <button type="button" id="sidebar-collapse" class="sidebar-collapse desktop-only" aria-label="Seitenleiste einklappen" title="Seitenleiste einklappen">»</button>
         </nav>
         <div id="panel-element" class="panel" role="tabpanel" aria-labelledby="tab-panel-element" hidden></div>
         <div id="panel-label" class="panel" role="tabpanel" aria-labelledby="tab-panel-label"></div>
@@ -155,6 +173,15 @@
         </footer>
       </aside>
     </main>
+
+    <nav id="mobile-nav" class="mobile-nav mobile-only" aria-label="Schnellnavigation">
+      <button type="button" data-mobile="canvas" aria-current="page">Canvas</button>
+      <button type="button" data-mobile="element">Element</button>
+      <button type="button" data-mobile="label">Etikett</button>
+      <button type="button" data-mobile="printer">Drucken</button>
+      <button type="button" data-mobile="batch">Serie</button>
+      <button type="button" data-mobile="settings" aria-label="Einstellungen">⚙</button>
+    </nav>
 
     <div id="toasts" class="toasts" aria-live="polite"></div>
     <dialog id="help-dialog" class="help-dialog" aria-labelledby="help-title">

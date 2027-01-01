@@ -61,15 +61,22 @@ export function resizeBox(box, handle, dx, dy, snapX, snapY) {
   return { x: roundMm(left), y: roundMm(top), w: roundMm(right - left), h: roundMm(bottom - top) };
 }
 
-export function createEditorCanvas({ host, store, getPrintProfile, onEditValue, onStatus }) {
+export function createEditorCanvas({ host, store, getPrintProfile, onEditValue, onStatus, onZoomChange }) {
   const svg = svgEl('svg', { class: 'editor-svg' });
-  const sim = h('div', { class: 'sim', hidden: true });
-  host.append(svg, sim);
+  const sim = h('div', { class: 'sim' });
+  const editPane = h('div', { class: 'stage-pane stage-edit' }, svg);
+  const simPane = h('div', { class: 'stage-pane stage-sim', hidden: true }, sim);
+  host.append(editPane, simPane);
 
   let view = 'edit';
+  let splitView = false;
   let zoom = 'fit';
   let scale = 4;
   let drag = null;
+  let pan = null;
+  let pinch = null;
+  let spaceDown = false;
+  const activePointers = new Map();
   let guides = [];
   let lastClick = { id: null, time: 0 };
   let applyCalibrationInSim = true;
@@ -78,15 +85,20 @@ export function createEditorCanvas({ host, store, getPrintProfile, onEditValue, 
   let simThresholdEl = null;
   let simThresholdValEl = null;
   let simNotesEl = null;
+  let simThrottleTimer = null;
 
+  const isCoarse = () => globalThis.matchMedia?.('(pointer: coarse)').matches === true;
+  const effectiveSplit = () => splitView && view !== 'batch' && (globalThis.matchMedia?.('(min-width: 1440px)').matches ?? true);
   const template = () => store.state.template;
   const dpi = () => template().label.dpi;
   const px = (mm) => mmToPx(mm, dpi());
 
-  function computeScale(widthPx, heightPx) {
+  function computeScale(widthPx, heightPx, pane = editPane) {
     if (zoom !== 'fit') return zoom;
-    const fit = Math.min((host.clientWidth - 32) / widthPx, (host.clientHeight - 32) / heightPx);
-    return Math.max(0.25, Math.min(fit, 6));
+    const availW = (pane.clientWidth || host.clientWidth) - 32;
+    const availH = (pane.clientHeight || host.clientHeight) - 32;
+    const fit = Math.min(availW / widthPx, availH / heightPx);
+    return Math.max(0.25, Math.min(fit, 12));
   }
 
   // ---- rendering -------------------------------------------------------------
@@ -132,7 +144,7 @@ export function createEditorCanvas({ host, store, getPrintProfile, onEditValue, 
   }
 
   function drawHitAreas(layer) {
-    const minStroke = 10 / scale;
+    const minStroke = (isCoarse() ? 22 : 10) / scale;
     for (const el of template().elements) {
       const attrs = { 'data-hit': el.id, class: `hit${el.locked ? ' locked' : ''}` };
       if (el.type === 'line') {
@@ -153,10 +165,16 @@ export function createEditorCanvas({ host, store, getPrintProfile, onEditValue, 
   }
 
   function drawHandle(layer, x, y, name, cursor) {
-    const size = 9 / scale;
+    const coarse = isCoarse();
+    const size = (coarse ? 14 : 9) / scale;
+    const hitSize = (coarse ? 28 : 14) / scale;
     svgEl('rect', {
       class: 'handle', 'data-handle': name, x: x - size / 2, y: y - size / 2, width: size, height: size,
-      'stroke-width': 1.2 / scale, style: `cursor:${cursor}`,
+      'stroke-width': 1.2 / scale, style: `cursor:${cursor};pointer-events:none`,
+    }, layer);
+    svgEl('rect', {
+      class: 'handle-hit', 'data-handle': name, x: x - hitSize / 2, y: y - hitSize / 2, width: hitSize, height: hitSize,
+      style: `cursor:${cursor}`,
     }, layer);
   }
 
@@ -215,7 +233,7 @@ export function createEditorCanvas({ host, store, getPrintProfile, onEditValue, 
     const pad = px(PAD_MM);
     const width = scene.widthPx + 2 * pad;
     const height = scene.heightPx + 2 * pad;
-    scale = computeScale(width, height);
+    scale = computeScale(width, height, editPane);
     svg.setAttribute('viewBox', `${-pad} ${-pad} ${width} ${height}`);
     svg.setAttribute('width', width * scale);
     svg.setAttribute('height', height * scale);
@@ -351,9 +369,10 @@ export function createEditorCanvas({ host, store, getPrintProfile, onEditValue, 
       }
     }
 
-    scale = computeScale(full.width, full.height + 130);
+    const simScale = computeScale(full.width, full.height + 130, simPane);
+    if (!effectiveSplit() && view === 'sim') scale = simScale;
     full.className = 'sim-canvas';
-    const size = `width:${full.width * scale}px;height:${full.height * scale}px`;
+    const size = `width:${full.width * simScale}px;height:${full.height * simScale}px`;
     full.style.cssText = size;
     overlay.style.cssText = size;
 
@@ -367,13 +386,12 @@ export function createEditorCanvas({ host, store, getPrintProfile, onEditValue, 
       ...scene.warnings.map((key) => `⚠ ${WARNING_LABELS[key]}${key === 'missingFields' ? `: ${scene.missingFields.join(', ')}` : ''}`),
     ].filter(Boolean);
 
-    const legend = h('div', { class: 'sim-legend', 'aria-label': 'Farblegende' },
-      h('span', { class: 'legend-item' }, h('span', { class: 'legend-swatch legend-margin' }), 'Randzone'),
-      h('span', { class: 'legend-item' }, h('span', { class: 'legend-swatch legend-error' }), 'Pixel im Rand'),
-      h('span', { class: 'legend-item' }, h('span', { class: 'legend-swatch legend-crop' }), 'Beschnitt'),
-    );
-
     if (!simStageEl) {
+      const legend = h('div', { class: 'sim-legend', 'aria-label': 'Farblegende' },
+        h('span', { class: 'legend-item' }, h('span', { class: 'legend-swatch legend-margin' }), 'Randzone'),
+        h('span', { class: 'legend-item' }, h('span', { class: 'legend-swatch legend-error' }), 'Pixel im Rand'),
+        h('span', { class: 'legend-item' }, h('span', { class: 'legend-swatch legend-crop' }), 'Beschnitt'),
+      );
       simStageEl = h('div', { class: 'sim-stage' });
       simCalibCheckbox = h('input', {
         type: 'checkbox',
@@ -415,15 +433,31 @@ export function createEditorCanvas({ host, store, getPrintProfile, onEditValue, 
       simThresholdEl.value = String(t.print.threshold);
     }
     simNotesEl.replaceChildren(...notes.map((n) => h('li', {}, n)));
-    onStatus?.('1-Bit-Drucksimulation', []);
+    if (!effectiveSplit()) onStatus?.('1-Bit-Drucksimulation', []);
+  }
+
+  function scheduleSimulation() {
+    if (simThrottleTimer) return;
+    simThrottleTimer = setTimeout(() => {
+      simThrottleTimer = null;
+      if (effectiveSplit() && simPane.clientWidth > 0) renderSimulation();
+    }, 80);
   }
 
   function render() {
-    svg.style.display = view === 'edit' ? '' : 'none';
-    sim.hidden = view !== 'sim';
+    const isSplit = effectiveSplit();
+    host.classList.toggle('is-split', isSplit);
+    const showEdit = view === 'edit' || isSplit;
+    const showSim = view === 'sim' || isSplit;
+    editPane.hidden = !showEdit;
+    simPane.hidden = !showSim;
     if (host.clientWidth === 0) return;
-    if (view === 'edit') renderEditor();
-    else if (view === 'sim') renderSimulation();
+    if (showEdit && editPane.clientWidth > 0) renderEditor();
+    if (showSim && simPane.clientWidth > 0) {
+      if (isSplit && store.inTransaction) scheduleSimulation();
+      else renderSimulation();
+    }
+    onZoomChange?.({ scale, isFit: zoom === 'fit' });
   }
 
   // ---- pointer interaction ----------------------------------------------------
@@ -434,7 +468,7 @@ export function createEditorCanvas({ host, store, getPrintProfile, onEditValue, 
   }
 
   svg.addEventListener('pointerdown', (event) => {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || spaceDown || pinch || activePointers.size >= 2) return;
     event.preventDefault();
     document.activeElement?.blur?.();
     const handle = event.target.dataset?.handle;
@@ -546,6 +580,103 @@ export function createEditorCanvas({ host, store, getPrintProfile, onEditValue, 
   svg.addEventListener('pointerup', () => finishDrag(false));
   svg.addEventListener('pointercancel', () => finishDrag(true));
 
+  // ---- touch pinch-to-zoom, desktop wheel zoom & panning ----------------------
+
+  function pinchMetrics() {
+    const [p1, p2] = [...activePointers.values()];
+    const rect = editPane.getBoundingClientRect();
+    return {
+      dist: Math.max(1, Math.hypot(p2.x - p1.x, p2.y - p1.y)),
+      midX: (p1.x + p2.x) / 2 - rect.left,
+      midY: (p1.y + p2.y) / 2 - rect.top,
+    };
+  }
+
+  editPane.addEventListener('pointerdown', (event) => {
+    if (event.pointerType === 'touch') {
+      activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (activePointers.size === 2) {
+        finishDrag(true);
+        const m = pinchMetrics();
+        pinch = {
+          dist: m.dist,
+          scale,
+          midX: m.midX,
+          midY: m.midY,
+          scrollLeft: editPane.scrollLeft,
+          scrollTop: editPane.scrollTop,
+        };
+      }
+      return;
+    }
+    if (event.button === 1 || (event.button === 0 && spaceDown)) {
+      event.preventDefault();
+      pan = {
+        pointerId: event.pointerId,
+        startX: event.clientX,
+        startY: event.clientY,
+        scrollLeft: editPane.scrollLeft,
+        scrollTop: editPane.scrollTop,
+      };
+      editPane.classList.add('is-panning');
+      editPane.setPointerCapture(event.pointerId);
+    }
+  }, true);
+
+  editPane.addEventListener('pointermove', (event) => {
+    if (event.pointerType === 'touch' && activePointers.has(event.pointerId)) {
+      activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (pinch && activePointers.size >= 2) {
+        event.preventDefault();
+        const m = pinchMetrics();
+        const nextScale = Math.max(0.25, Math.min(12, pinch.scale * (m.dist / pinch.dist)));
+        const ratio = nextScale / pinch.scale;
+        zoom = nextScale;
+        render();
+        editPane.scrollLeft = (pinch.scrollLeft + pinch.midX) * ratio - m.midX;
+        editPane.scrollTop = (pinch.scrollTop + pinch.midY) * ratio - m.midY;
+      }
+      return;
+    }
+    if (pan && pan.pointerId === event.pointerId) {
+      event.preventDefault();
+      editPane.scrollLeft = pan.scrollLeft - (event.clientX - pan.startX);
+      editPane.scrollTop = pan.scrollTop - (event.clientY - pan.startY);
+    }
+  });
+
+  function clearPanePointer(event) {
+    if (event.pointerType === 'touch') {
+      activePointers.delete(event.pointerId);
+      if (activePointers.size < 2) pinch = null;
+    }
+    if (pan && pan.pointerId === event.pointerId) {
+      pan = null;
+      editPane.classList.remove('is-panning');
+    }
+  }
+  editPane.addEventListener('pointerup', clearPanePointer);
+  editPane.addEventListener('pointercancel', clearPanePointer);
+
+  editPane.addEventListener('wheel', (event) => {
+    if (!(event.ctrlKey || event.metaKey)) return;
+    event.preventDefault();
+    const rect = editPane.getBoundingClientRect();
+    const cx = event.clientX - rect.left;
+    const cy = event.clientY - rect.top;
+    const oldScale = scale;
+    const factor = event.deltaY < 0 ? 1.1 : 1 / 1.1;
+    const nextScale = Math.max(0.25, Math.min(12, oldScale * factor));
+    if (nextScale === oldScale) return;
+    const contentX = editPane.scrollLeft + cx;
+    const contentY = editPane.scrollTop + cy;
+    zoom = nextScale;
+    render();
+    const ratio = nextScale / oldScale;
+    editPane.scrollLeft = contentX * ratio - cx;
+    editPane.scrollTop = contentY * ratio - cy;
+  }, { passive: false });
+
   // ---- commands ---------------------------------------------------------------
 
   const selection = () => store.state.selectedIds;
@@ -569,7 +700,12 @@ export function createEditorCanvas({ host, store, getPrintProfile, onEditValue, 
 
   window.addEventListener('keydown', (event) => {
     if (document.querySelector('dialog[open]')) return;
-    if (view !== 'edit' || isTextInput(event.target) || event.target.tagName === 'SELECT') return;
+    const inField = isTextInput(event.target) || event.target.tagName === 'SELECT';
+    if (event.code === 'Space' && !inField && (view === 'edit' || effectiveSplit())) {
+      spaceDown = true;
+      return;
+    }
+    if ((view !== 'edit' && !effectiveSplit()) || inField) return;
     const mod = event.metaKey || event.ctrlKey;
     const key = event.key.toLowerCase();
     const arrows = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] };
@@ -595,14 +731,34 @@ export function createEditorCanvas({ host, store, getPrintProfile, onEditValue, 
       store.select(template().elements.map((e) => e.id));
     }
   });
+  window.addEventListener('keyup', (event) => {
+    if (event.code === 'Space') spaceDown = false;
+  });
+  window.addEventListener('blur', () => {
+    spaceDown = false;
+    activePointers.clear();
+    pinch = null;
+    if (pan) {
+      pan = null;
+      editPane.classList.remove('is-panning');
+    }
+  });
 
-  new ResizeObserver(() => { if (!drag) render(); }).observe(host);
+  new ResizeObserver(() => { if (!drag && !pinch) render(); }).observe(host);
 
   return {
     render,
     commands,
     setView(next) {
       view = next;
+      render();
+    },
+    setSplitView(enabled) {
+      splitView = Boolean(enabled);
+      render();
+    },
+    setZoom(next) {
+      zoom = next === 'fit' ? 'fit' : Math.max(0.25, Math.min(12, Number(next) || 1));
       render();
     },
     zoomBy(factor) {
@@ -613,5 +769,7 @@ export function createEditorCanvas({ host, store, getPrintProfile, onEditValue, 
       zoom = 'fit';
       render();
     },
+    getScale: () => scale,
+    isFit: () => zoom === 'fit',
   };
 }

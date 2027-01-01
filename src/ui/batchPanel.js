@@ -47,6 +47,8 @@ export function createBatchPanel({ host, store, onOpenRecord, onPrint }) {
   let visible = false;
   let singleSelected = true;
   let singleCopies = 1;
+  let searchQuery = '';
+  let filterMode = 'all';
   let observer = null;
   let refreshTimer = null;
 
@@ -62,8 +64,69 @@ export function createBatchPanel({ host, store, onOpenRecord, onPrint }) {
     rows: 3, spellcheck: false, placeholder: 'CSV/TSV (z. B. aus Excel) oder JSON-Array hier einfügen …', 'aria-label': 'Daten einfügen',
   });
   const mappingHost = h('div', { class: 'mapping', hidden: true });
+  const importBox = h('div', { class: 'import' },
+    h('div', { class: 'buttons' },
+      h('button', { type: 'button', onclick: () => fileInput.click() }, 'Daten importieren (CSV/TSV/JSON) …'),
+      h('button', { type: 'button', onclick: () => { if (pasteArea.value.trim()) importText(pasteArea.value, 'Zwischenablage'); } }, 'Eingefügtes übernehmen'),
+      h('button', {
+        type: 'button',
+        onclick: () => {
+          const previous = structuredClone(store.state.records);
+          csv = null;
+          renderMapping();
+          store.setRecords([]);
+          if (previous.length) {
+            toast(
+              `${previous.length} Datensätze entfernt`,
+              'info',
+              {
+                label: 'Rückgängig',
+                onClick: () => {
+                  store.setRecords(previous);
+                  toast(`${previous.length} Datensätze wiederhergestellt`);
+                },
+              },
+            );
+          }
+        },
+      }, 'Datensätze leeren'),
+      fileInput,
+    ),
+    pasteArea,
+  );
+  const setupWrap = h('div', { class: 'batch-setup' }, importBox, mappingHost);
   const summary = h('p', { class: 'summary' });
   const grid = h('div', { class: 'sheet-grid' });
+
+  const searchInput = h('input', {
+    type: 'search',
+    class: 'batch-search',
+    placeholder: 'Suche …',
+    'aria-label': 'Datensätze durchsuchen',
+    oninput: (e) => {
+      searchQuery = e.target.value;
+      renderGrid();
+    },
+  });
+  const chipDefs = [
+    ['all', 'Alle'],
+    ['selected', 'Ausgewählt'],
+    ['warnings', 'Mit Warnungen'],
+  ];
+  const filterChips = chipDefs.map(([id, label]) => h('button', {
+    type: 'button',
+    class: 'filter-chip',
+    dataset: { filter: id },
+    'aria-pressed': String(filterMode === id),
+    onclick: () => {
+      filterMode = id;
+      for (const chip of filterChips) {
+        chip.setAttribute('aria-pressed', String(chip.dataset.filter === filterMode));
+      }
+      renderGrid();
+    },
+  }, label));
+  const filtersBar = h('div', { class: 'batch-filters' }, searchInput, ...filterChips);
 
   const toolbar = h('div', { class: 'batch-toolbar' },
     h('button', { type: 'button', onclick: () => setAll(true) }, 'Alle'),
@@ -78,38 +141,9 @@ export function createBatchPanel({ host, store, onOpenRecord, onPrint }) {
   );
 
   host.append(
-    h('div', { class: 'import' },
-      h('div', { class: 'buttons' },
-        h('button', { type: 'button', onclick: () => fileInput.click() }, 'Daten importieren (CSV/TSV/JSON) …'),
-        h('button', { type: 'button', onclick: () => { if (pasteArea.value.trim()) importText(pasteArea.value, 'Zwischenablage'); } }, 'Eingefügtes übernehmen'),
-        h('button', {
-          type: 'button',
-          onclick: () => {
-            const previous = structuredClone(store.state.records);
-            csv = null;
-            renderMapping();
-            store.setRecords([]);
-            if (previous.length) {
-              toast(
-                `${previous.length} Datensätze entfernt`,
-                'info',
-                {
-                  label: 'Rückgängig',
-                  onClick: () => {
-                    store.setRecords(previous);
-                    toast(`${previous.length} Datensätze wiederhergestellt`);
-                  },
-                },
-              );
-            }
-          },
-        }, 'Datensätze leeren'),
-        fileInput,
-      ),
-      pasteArea,
-      mappingHost,
-    ),
+    setupWrap,
     toolbar,
+    filtersBar,
     summary,
     grid,
   );
@@ -153,6 +187,7 @@ export function createBatchPanel({ host, store, onOpenRecord, onPrint }) {
 
   function renderMapping() {
     mappingHost.hidden = !csv;
+    setupWrap.classList.toggle('has-mapping', Boolean(csv));
     if (!csv) {
       mappingHost.replaceChildren();
       return;
@@ -268,21 +303,24 @@ export function createBatchPanel({ host, store, onOpenRecord, onPrint }) {
   }
 
   let warningCount = 0;
+  let visibleCount = 0;
+  const isFiltered = () => searchQuery.trim() !== '' || filterMode !== 'all';
   function updateSummary() {
     const total = store.state.records.length;
     const template = store.state.template;
+    const filterSuffix = isFiltered() ? ` · ${visibleCount} angezeigt` : '';
     if (template.layout?.mode === 'multiple') {
       const packed = packSeries(selectedItems(), template.label, template.layout);
       const smallCount = packed.pages?.reduce((sum, page) => sum + page.slots.filter((slot) => slot.item).length, 0) ?? 0;
       const pageCount = packed.pages?.length ?? 0;
       summary.textContent = packed.errors?.length
         ? packed.errors.join(' · ')
-        : `${smallCount} kleine Etiketten · ${pageCount} Trägerflächen${pageCount ? ` (${packed.pages.map((page) => page.slots.filter((slot) => slot.item).length).join(' + ')})` : ''} · ${warningCount} mit Warnungen`;
+        : `${smallCount} kleine Etiketten · ${pageCount} Trägerflächen${pageCount ? ` (${packed.pages.map((page) => page.slots.filter((slot) => slot.item).length).join(' + ')})` : ''} · ${warningCount} mit Warnungen${filterSuffix}`;
       return;
     }
     summary.textContent = total
-      ? `${total} Datensätze · ${selectedItems().length} ausgewählt · ${warningCount} mit Warnungen`
-      : `Keine Datensätze – Vorschau des aktuellen Etiketts · ${warningCount ? 'mit Warnungen' : 'ohne Warnungen'}`;
+      ? `${total} Datensätze · ${selectedItems().length} ausgewählt · ${warningCount} mit Warnungen${filterSuffix}`
+      : `Keine Datensätze – Vorschau des aktuellen Etiketts · ${warningCount ? 'mit Warnungen' : 'ohne Warnungen'}${filterSuffix}`;
   }
 
   function card(data, index, scene) {
@@ -357,33 +395,63 @@ export function createBatchPanel({ host, store, onOpenRecord, onPrint }) {
       }
     }, { root: null, rootMargin: '200px' });
 
-    const { records, template } = store.state;
+    const { records, recordOptions, template } = store.state;
+    const query = searchQuery.trim().toLowerCase();
     if (template.layout?.mode === 'multiple') {
       const packed = packSeries(selectedItems(), template.label, template.layout);
       warningCount = 0;
+      const pagesToShow = [];
       if (packed.pages) {
         for (const page of packed.pages) {
+          let pageHasWarning = false;
           for (const slot of page.slots) {
             if (!slot.item) continue;
             const scene = buildScene(template, slot.item.data);
-            if (scene.warnings.length) warningCount += 1;
+            if (scene.warnings.length) {
+              warningCount += 1;
+              pageHasWarning = true;
+            }
           }
+          if (filterMode === 'warnings' && !pageHasWarning) continue;
+          if (query) {
+            const pageText = [
+              `trägerfläche ${page.carrierIndex}`,
+              ...page.slots.filter((slot) => slot.item).map((slot) => slot.item.label),
+            ].join(' ').toLowerCase();
+            if (!pageText.includes(query)) continue;
+          }
+          pagesToShow.push(page);
         }
       }
-      grid.replaceChildren(...(packed.pages?.map((page) => carrierCard(template, page)) ?? []));
-      if (packed.errors?.length) grid.append(h('p', { class: 'warning' }, packed.errors.join(' ')));
+      visibleCount = pagesToShow.length;
+      const cards = pagesToShow.map((page) => carrierCard(template, page));
+      if (cards.length) grid.replaceChildren(...cards);
+      else if (packed.errors?.length) grid.replaceChildren(h('p', { class: 'warning' }, packed.errors.join(' ')));
+      else grid.replaceChildren(h('p', { class: 'empty-hint' }, 'Keine Trägerflächen entsprechen dem aktuellen Filter.'));
+      if (cards.length && packed.errors?.length) grid.append(h('p', { class: 'warning' }, packed.errors.join(' ')));
       grid.querySelectorAll('.preview').forEach((p) => observer.observe(p));
       updateSummary();
       return;
     }
     const list = records.length ? records.map((r, i) => [r, i]) : [[{}, null]];
     warningCount = 0;
-    const cards = list.map(([data, index]) => {
+    const cards = [];
+    for (const [data, index] of list) {
       const scene = buildScene(store.state.template, data);
-      if (scene.warnings.length) warningCount += 1;
-      return card(data, index, scene);
-    });
-    grid.replaceChildren(...cards);
+      const hasWarnings = scene.warnings.length > 0;
+      if (hasWarnings) warningCount += 1;
+      const isSelected = index === null ? singleSelected : Boolean(recordOptions[index]?.selected);
+      if (filterMode === 'selected' && !isSelected) continue;
+      if (filterMode === 'warnings' && !hasWarnings) continue;
+      if (query) {
+        const hay = `${index === null ? 'etikett' : `#${index + 1}`} ${Object.values(data).filter((v) => v != null).join(' ')}`.toLowerCase();
+        if (!hay.includes(query)) continue;
+      }
+      cards.push(card(data, index, scene));
+    }
+    visibleCount = cards.length;
+    if (cards.length) grid.replaceChildren(...cards);
+    else grid.replaceChildren(h('p', { class: 'empty-hint' }, 'Keine Datensätze entsprechen dem aktuellen Filter.'));
     grid.querySelectorAll('.preview').forEach((p) => observer.observe(p));
     updateSummary();
   }

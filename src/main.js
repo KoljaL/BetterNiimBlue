@@ -30,6 +30,86 @@ function updateHeaderPrinter({ state, text, canPrint, printing }) {
   headerPrintBtn.disabled = !canPrint || printing;
 }
 
+const zoomLevelBtn = $('#zoom-level');
+const splitToggleBtn = $('#split-toggle');
+const sidebarResizer = $('#sidebar-resizer');
+const sidebarCollapseBtn = $('#sidebar-collapse');
+const sidebarExpandBtn = $('#sidebar-expand');
+const mobileMoreMenu = $('#mobile-more-menu');
+const pwaInstallBtn = $('#pwa-install');
+const moreInstallBtn = $('#more-install');
+
+const isMobile = () => window.matchMedia('(max-width: 900px)').matches;
+let splitView = false;
+let currentSidebar = 'label';
+
+const SIDEBAR_WIDTH_KEY = 'bnb.sidebarWidth';
+const SIDEBAR_COLLAPSED_KEY = 'bnb.sidebarCollapsed';
+const SIDEBAR_MIN = 280;
+const SIDEBAR_MAX = 560;
+
+function readStorage(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeStorage(key, value) {
+  try {
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
+  } catch {
+    // Ignore storage quota/privacy mode failures for UI layout preferences.
+  }
+}
+
+function updateZoomReadout({ scale, isFit }) {
+  if (!zoomLevelBtn) return;
+  const pct = Math.round(scale * 100);
+  zoomLevelBtn.textContent = isFit ? `Fit · ${pct} %` : `${pct} %`;
+}
+
+function setMobileView(target) {
+  document.body.dataset.mobileView = target;
+  document.querySelectorAll('#mobile-nav button[data-mobile]').forEach((btn) => {
+    if (btn.dataset.mobile === target) btn.setAttribute('aria-current', 'page');
+    else btn.removeAttribute('aria-current');
+  });
+}
+
+function closeMobileMoreMenu() {
+  if (mobileMoreMenu) mobileMoreMenu.open = false;
+}
+
+function applySidebarWidth(widthPx, persist = true) {
+  const clamped = Math.round(Math.max(SIDEBAR_MIN, Math.min(SIDEBAR_MAX, widthPx)));
+  document.documentElement.style.setProperty('--sidebar-width', `${clamped}px`);
+  if (persist) writeStorage(SIDEBAR_WIDTH_KEY, String(clamped));
+  return clamped;
+}
+
+function resetSidebarWidth() {
+  document.documentElement.style.removeProperty('--sidebar-width');
+  writeStorage(SIDEBAR_WIDTH_KEY, null);
+  editor?.render();
+}
+
+function applySidebarCollapsed(collapsed, persist = true) {
+  document.body.classList.toggle('sidebar-collapsed', collapsed);
+  if (sidebarExpandBtn) sidebarExpandBtn.hidden = !collapsed;
+  if (persist) writeStorage(SIDEBAR_COLLAPSED_KEY, collapsed ? '1' : '0');
+  editor?.render();
+}
+
+function setSplitView(enabled) {
+  splitView = Boolean(enabled);
+  if (splitToggleBtn) splitToggleBtn.setAttribute('aria-pressed', String(splitView));
+  if (splitView && view === 'batch') showView('edit');
+  editor?.setSplitView(splitView);
+}
+
 const printer = createPrinterPanel({
   host: $('#panel-printer'),
   overridesMount: $('#printer-overrides-host'),
@@ -46,7 +126,7 @@ const editor = createEditorCanvas({
   store,
   getPrintProfile: () => printer.getPrintProfile(),
   onEditValue: () => {
-    showSidebar('element');
+    showSidebar('element', { focusMobile: true });
     inspector.focusValue();
   },
   onStatus: (info, warnings) => {
@@ -55,6 +135,7 @@ const editor = createEditorCanvas({
     warnEl.textContent = warnings.length ? `⚠ ${warnings.join(' · ')}` : '';
     warnEl.title = warnings.length ? 'Klicken, um die Drucksimulation zu öffnen' : '';
   },
+  onZoomChange: updateZoomReadout,
 });
 
 const inspector = createInspector({
@@ -71,9 +152,10 @@ const batch = createBatchPanel({
   onOpenRecord: (index) => {
     store.setActiveRecord(index);
     showView('edit');
+    setMobileView('canvas');
   },
   onPrint: (items) => {
-    showSidebar('printer');
+    showSidebar('printer', { focusMobile: true });
     printer.printItems(items);
   },
 });
@@ -82,6 +164,7 @@ const batch = createBatchPanel({
 
 function showView(next) {
   view = next;
+  document.body.classList.toggle('in-batch', next === 'batch');
   document.querySelectorAll('[data-view]').forEach((b) => {
     const active = b.dataset.view === next;
     b.setAttribute('aria-selected', String(active));
@@ -91,11 +174,14 @@ function showView(next) {
   $('#batch').hidden = next !== 'batch';
   $('#stage').hidden = next === 'batch';
   $('#statusbar').hidden = next === 'batch';
+  if (next === 'batch') setMobileView('batch');
+  else if (document.body.dataset.mobileView === 'batch') setMobileView('canvas');
   editor.setView(next);
   batch.setVisible(next === 'batch');
 }
 
-function showSidebar(panel) {
+function showSidebar(panel, { focusMobile = false } = {}) {
+  currentSidebar = panel;
   document.querySelectorAll('[data-panel]').forEach((b) => {
     const active = b.dataset.panel === panel;
     b.setAttribute('aria-selected', String(active));
@@ -109,10 +195,89 @@ function showSidebar(panel) {
     if (isTarget) element.removeAttribute('aria-hidden');
     else element.setAttribute('aria-hidden', 'true');
   }
+  if (focusMobile) setMobileView(panel);
 }
 
-document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => showView(b.dataset.view)));
-document.querySelectorAll('[data-panel]').forEach((b) => b.addEventListener('click', () => showSidebar(b.dataset.panel)));
+document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => {
+  if (splitView && b.dataset.view !== 'batch') setSplitView(false);
+  showView(b.dataset.view);
+  if (b.dataset.view !== 'batch') setMobileView('canvas');
+}));
+document.querySelectorAll('[data-panel]').forEach((b) => b.addEventListener('click', () => showSidebar(b.dataset.panel, { focusMobile: true })));
+document.querySelectorAll('#mobile-nav button[data-mobile]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const target = btn.dataset.mobile;
+    if (target === 'canvas') {
+      if (view === 'batch') showView('edit');
+      setMobileView('canvas');
+    } else if (target === 'batch') {
+      showView('batch');
+      setMobileView('batch');
+    } else {
+      showSidebar(target, { focusMobile: true });
+    }
+  });
+});
+
+if (splitToggleBtn) {
+  splitToggleBtn.addEventListener('click', () => setSplitView(!splitView));
+}
+window.matchMedia('(min-width: 1440px)').addEventListener('change', () => editor.render());
+
+if (sidebarCollapseBtn) {
+  sidebarCollapseBtn.addEventListener('click', () => applySidebarCollapsed(true));
+}
+if (sidebarExpandBtn) {
+  sidebarExpandBtn.addEventListener('click', () => applySidebarCollapsed(false));
+}
+if (sidebarResizer) {
+  let resizing = false;
+  const finishResize = () => {
+    if (!resizing) return;
+    resizing = false;
+    document.body.classList.remove('is-resizing-sidebar');
+    editor.render();
+  };
+  sidebarResizer.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0 || isMobile()) return;
+    event.preventDefault();
+    resizing = true;
+    document.body.classList.add('is-resizing-sidebar');
+    sidebarResizer.setPointerCapture(event.pointerId);
+  });
+  sidebarResizer.addEventListener('pointermove', (event) => {
+    if (!resizing) return;
+    applySidebarWidth(window.innerWidth - event.clientX);
+  });
+  sidebarResizer.addEventListener('pointerup', finishResize);
+  sidebarResizer.addEventListener('pointercancel', finishResize);
+  sidebarResizer.addEventListener('dblclick', resetSidebarWidth);
+  sidebarResizer.addEventListener('keydown', (event) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    const sidebarRect = $('#sidebar')?.getBoundingClientRect();
+    const currentWidth = sidebarRect?.width || 360;
+    const delta = event.key === 'ArrowLeft' ? 16 : -16;
+    applySidebarWidth(currentWidth + delta);
+    editor.render();
+  });
+}
+
+const syncMoreInstall = () => {
+  if (moreInstallBtn && pwaInstallBtn) moreInstallBtn.hidden = pwaInstallBtn.hidden;
+};
+syncMoreInstall();
+if (pwaInstallBtn && moreInstallBtn) {
+  new MutationObserver(syncMoreInstall).observe(pwaInstallBtn, { attributes: true, attributeFilter: ['hidden'] });
+}
+
+const savedWidth = Number(readStorage(SIDEBAR_WIDTH_KEY));
+if (Number.isFinite(savedWidth) && savedWidth >= SIDEBAR_MIN && savedWidth <= SIDEBAR_MAX) {
+  applySidebarWidth(savedWidth, false);
+}
+if (readStorage(SIDEBAR_COLLAPSED_KEY) === '1') {
+  applySidebarCollapsed(true, false);
+}
 
 // WAI-ARIA Left/Right arrow navigation for tablists.
 document.querySelectorAll('[role="tablist"]').forEach((tablist) => {
@@ -248,9 +413,12 @@ function loadBuiltIn(entry) {
 
 document.addEventListener('click', (event) => {
   if (newMenu.open && !newMenu.contains(event.target)) closeNewMenu();
+  if (mobileMoreMenu?.open && !mobileMoreMenu.contains(event.target)) closeMobileMoreMenu();
 });
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && newMenu.open) closeNewMenu();
+  if (event.key !== 'Escape') return;
+  if (newMenu.open) closeNewMenu();
+  if (mobileMoreMenu?.open) closeMobileMoreMenu();
 });
 
 // ---- toolbar actions ---------------------------------------------------------
@@ -272,8 +440,13 @@ function addElement(type) {
   }
   store.update((t) => { t.elements.push(element); });
   showView('edit');
-  showSidebar('element');
   store.select([element.id]);
+  if (isMobile()) {
+    setMobileView('canvas');
+    toast('Element hinzugefügt – im Tab „Element“ bearbeiten');
+  } else {
+    showSidebar('element');
+  }
 }
 
 const fileInput = $('#template-file');
@@ -283,19 +456,36 @@ fileInput.addEventListener('change', async () => {
   if (file) importTemplate(await file.text(), file.name);
 });
 
+function cycleZoom() {
+  if (editor.isFit()) {
+    editor.setZoom(1);
+  } else {
+    const s = editor.getScale();
+    if (Math.abs(s - 1) < 0.05) editor.setZoom(2);
+    else if (Math.abs(s - 2) < 0.05) editor.setZoom(4);
+    else editor.zoomFit();
+  }
+}
+
 const actions = {
   import: () => fileInput.click(),
   export: exportTemplate,
-  'open-printer': () => showSidebar('printer'),
+  'open-printer': () => showSidebar('printer', { focusMobile: true }),
   'quick-print': () => {
-    showSidebar('printer');
+    showSidebar('printer', { focusMobile: true });
     printer.printCurrent();
   },
+  'more-import': () => { closeMobileMoreMenu(); fileInput.click(); },
+  'more-export': () => { closeMobileMoreMenu(); exportTemplate(); },
+  'more-printer': () => { closeMobileMoreMenu(); showSidebar('printer', { focusMobile: true }); },
+  'more-install': () => { closeMobileMoreMenu(); pwaInstallBtn?.click(); },
+  'more-help': () => { closeMobileMoreMenu(); $('#help-toggle')?.click(); },
   undo: () => store.undo(),
   redo: () => store.redo(),
   'zoom-in': () => editor.zoomBy(1.25),
   'zoom-out': () => editor.zoomBy(0.8),
   'zoom-fit': () => editor.zoomFit(),
+  'zoom-cycle': cycleZoom,
   'record-prev': () => store.setActiveRecord(store.state.activeRecord - 1),
   'record-next': () => store.setActiveRecord(store.state.activeRecord + 1),
 };
@@ -402,11 +592,12 @@ store.subscribe((reason) => {
   }
 });
 
-showSidebar('label');
+showSidebar(currentSidebar);
 inspector.render();
 updateLabelBadge();
 updateToolbar();
 updateRecordNav();
+setMobileView('canvas');
 showView(view);
 
 if (store.state.loadError) showError('Gespeicherte Vorlage war ungültig', store.state.loadError);

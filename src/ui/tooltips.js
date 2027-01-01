@@ -11,10 +11,16 @@ const actions = {
   'zoom-in': 'Vergrößert die Bildschirmansicht des Etiketts. Die echte Etikettengröße und der Druck bleiben unverändert.',
   'zoom-out': 'Verkleinert die Bildschirmansicht des Etiketts. Die echte Etikettengröße und der Druck bleiben unverändert.',
   'zoom-fit': 'Passt die Ansicht des gesamten Etiketts an den verfügbaren Arbeitsbereich an, ohne die Vorlage zu verändern.',
+  'zoom-cycle': 'Wechselt die Zoomstufe zyklisch zwischen Einpassen (Fit), 100 %, 200 % und 400 %.',
   'record-prev': 'Zeigt den vorherigen Datensatz in der Etikettenvorschau. Die Vorlage und die Serienauswahl bleiben unverändert.',
   'record-next': 'Zeigt den nächsten Datensatz in der Etikettenvorschau. Die Vorlage und die Serienauswahl bleiben unverändert.',
   'open-printer': 'Öffnet den Tab „Drucken“ mit Druckerverbindung, Druckbild-Reglern, Protokoll und Kalibrierung.',
   'quick-print': 'Öffnet den Tab „Drucken“ und druckt das aktuelle Etikett mit dem aktiven Datensatz.',
+  'more-import': 'Öffnet die Dateiauswahl für eine JSON-Etikettenvorlage.',
+  'more-export': 'Lädt die aktuelle Etikettenvorlage als JSON-Datei herunter.',
+  'more-printer': 'Öffnet die Druckeransicht zum Verbinden und Status prüfen.',
+  'more-install': 'Öffnet den Installationsdialog für BetterNiimBlue.',
+  'more-help': 'Öffnet die ausführliche Anleitung als Overlay.',
 };
 const buttons = {
   Duplizieren: actions.duplicate, Löschen: actions.delete, Gruppieren: actions.group,
@@ -153,6 +159,23 @@ export function tooltipText(node) {
   if (node.id === 'tooltip-delay-range') return 'Stellt die Tooltip-Verzögerung auf 0 bis 2000 Millisekunden ein. 0 ms bedeutet ohne Wartezeit.';
   if (node.id === 'grid') return 'Wählt die Rasterweite für das Einrasten beim Verschieben und Skalieren. „aus“ deaktiviert das Raster.';
   if (node.id === 'guides') return 'Aktiviert oder deaktiviert Hilfslinien und das Einrasten an Kanten, Mittelpunkten und Etikettenrändern.';
+  if (node.id === 'split-toggle') return 'Zeigt Entwurf und 1-Bit-Drucksimulation gleichzeitig nebeneinander an.';
+  if (node.id === 'sidebar-collapse') return 'Klappt die rechte Seitenleiste ein, um mehr Platz für das Etikett zu gewinnen.';
+  if (node.id === 'sidebar-expand') return 'Blendet die rechte Seitenleiste wieder ein.';
+  if (node.matches('#mobile-nav button[data-mobile]')) return {
+    canvas: 'Zeigt die Etiketten-Arbeitsfläche.',
+    element: 'Öffnet die Eigenschaften des ausgewählten Elements.',
+    label: 'Öffnet Etikettengröße, Ränder, Auflösung und Trägeranordnung.',
+    printer: 'Öffnet Druckerverbindung, Druckaktionen und Kalibrierung.',
+    batch: 'Öffnet Datenimport, Serienvorschau und Kontaktbogen.',
+    settings: 'Öffnet Darstellung, Tooltips und Diagnose.',
+  }[dataset.mobile];
+  if (node.matches('.batch-search')) return 'Filtert die angezeigten Serienkarten nach Text oder Datensatznummer. Die Auswahl für den Druck bleibt unverändert.';
+  if (node.matches('.filter-chip')) return {
+    all: 'Zeigt alle Datensätze in der Serienvorschau an.',
+    selected: 'Zeigt nur für den Druck ausgewählte Datensätze in der Vorschau an.',
+    warnings: 'Zeigt nur Datensätze mit Warnungen (z. B. Überlauf oder fehlende Felder) an.',
+  }[dataset.filter];
   if (node.matches('.toast-action')) return 'Macht die letzte Änderung sofort rückgängig.';
   if (node.matches('.preset-row button')) return `Setzt die Etikettengröße sofort auf ${node.textContent.trim()}.`;
   if (node.matches('.menu-item')) {
