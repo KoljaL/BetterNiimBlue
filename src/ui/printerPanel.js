@@ -2,6 +2,7 @@
 import { createJob, createJobControl, pendingEntries, failedEntries } from '../printer/niimbotAdapter.js';
 import { renderPrintCanvas, renderCalibrationCanvas, fitToPrinthead, DEFAULT_CALIBRATION } from '../render/printCanvas.js';
 import { renderCarrierCanvas } from '../render/printCanvas.js';
+import { ensureTemplateSvgRasters } from '../render/svgRaster.js';
 import { calculateLayout, packSeries, planCarrierLayouts, scaleTemplate } from '../model/layout.js';
 import { createSeriesItems, hasSystemPlaceholders } from '../data/merge.js';
 import { loadCalibration, saveCalibration } from '../state.js';
@@ -564,6 +565,7 @@ export function createPrinterPanel({
     const running = job;
     renderJob();
     try {
+      await ensureTemplateSvgRasters(running.template);
       await adapter.print({
         job: running,
         entries,

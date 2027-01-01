@@ -8,6 +8,7 @@ import { resolveValue, findPlaceholders } from '../data/merge.js';
 import { createCanvasMeasurer, layoutText } from './textLayout.js';
 import { layoutCode } from './barcodeLayout.js';
 import { strokePattern } from './strokes.js';
+import { getCachedSvgRaster, svgDataUrl, svgRasterSize } from './svgRaster.js';
 
 let defaultServices;
 export function getDefaultServices() {
@@ -147,6 +148,24 @@ export function buildElement(el, record, dpi, services, context, labelBounds) {
       }
       if (code.isUnreadable) item.warnings.push('quietZone');
       if (code.error) item.warnings.push('encodeError');
+      break;
+    }
+    case 'svg': {
+      item.box = boxPx(el, dpi);
+      const size = svgRasterSize(el.w, el.h, dpi);
+      const rasterSpec = {
+        svgData: el.svgData,
+        width: size.width,
+        height: size.height,
+        threshold: el.threshold ?? 128,
+        invert: Boolean(el.invert),
+      };
+      const raster = getCachedSvgRaster(rasterSpec, services.svgRasterizer);
+      item.svg = {
+        ...rasterSpec,
+        raster,
+        fallbackHref: svgDataUrl(el.svgData),
+      };
       break;
     }
     default:

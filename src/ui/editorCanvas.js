@@ -4,6 +4,7 @@ import { elementBoxFromBounds, elementCenter, elementEndpoints, rotatePoint } fr
 import { buildScene, getDefaultServices, warningElementIds, WARNING_LABELS } from '../render/scene.js';
 import { renderScene, svgEl } from '../render/svgRenderer.js';
 import { renderPrintCanvas, renderCarrierCanvas, fitToPrinthead } from '../render/printCanvas.js';
+import { onSvgRasterReady } from '../render/svgRaster.js';
 import { calculateLayout } from '../model/layout.js';
 import {
   getBounds, unionBounds, translateElement, expandGroups, movableIds, nudge, elementsIntersectingBounds,
@@ -878,6 +879,7 @@ export function createEditorCanvas({
   });
 
   new ResizeObserver(() => { if (!drag && !pinch) render(); }).observe(host);
+  onSvgRasterReady(() => { if (!drag && !pinch) render(); });
 
   return {
     render,

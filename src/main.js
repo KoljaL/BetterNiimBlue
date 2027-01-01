@@ -13,6 +13,9 @@ import { h, toast, downloadBlob, isTextInput } from './ui/dom.js';
 import { initHelp } from './ui/help.js';
 import { initTooltips } from './ui/tooltips.js';
 import { initPwa } from './ui/pwa.js';
+import { createSymbolPicker } from './ui/symbolPicker.js';
+import { createTemplateGallery } from './ui/templateGallery.js';
+import { isSvgFile, sanitizeSvg, MAX_SVG_BYTES } from './render/svgImport.js';
 
 const $ = (selector) => document.querySelector(selector);
 
@@ -145,12 +148,109 @@ const editor = createEditorCanvas({
   simulationToolbarHost: $('#toolbar-sim'),
 });
 
+const svgFileInput = $('#svg-file');
+
+function fitSvgBox(viewBox, label, { maxRatio = 0.7, maxMm = Infinity } = {}) {
+  const m = label.marginsMm ?? { top: 0, right: 0, bottom: 0, left: 0 };
+  const availW = Math.max(4, label.widthMm - m.left - m.right);
+  const availH = Math.max(4, label.heightMm - m.top - m.bottom);
+  const maxW = Math.min(availW * maxRatio, maxMm);
+  const maxH = Math.min(availH * maxRatio, maxMm);
+  const aspect = viewBox.width / viewBox.height;
+  let w = maxW;
+  let h = w / aspect;
+  if (h > maxH) {
+    h = maxH;
+    w = h * aspect;
+  }
+  return {
+    w: roundMm(Math.max(1, w)),
+    h: roundMm(Math.max(1, h)),
+  };
+}
+
+function insertSvgElement(svgData, viewBox, name, invert = false, fitOptions = {}) {
+  const { template } = store.state;
+  const element = createElement('svg', template.label, new Set(template.elements.map((e) => e.id)));
+  const size = fitSvgBox(viewBox, template.label, fitOptions);
+  element.w = size.w;
+  element.h = size.h;
+  element.x = roundMm(Math.max(0, (template.label.widthMm - element.w) / 2));
+  element.y = roundMm(Math.max(0, (template.label.heightMm - element.h) / 2));
+  element.svgData = svgData;
+  element.mode = 'threshold';
+  element.threshold = 128;
+  element.invert = Boolean(invert);
+  if (name) element.name = name.slice(0, 80);
+  store.update((t) => { t.elements.push(element); });
+  showView('edit');
+  store.select([element.id]);
+  if (isMobile()) {
+    setMobileView('canvas');
+    toast('Grafik hinzugefügt – im Tab „Element“ bearbeiten');
+  } else {
+    showSidebar('element');
+  }
+}
+
+async function importSvgFile(file) {
+  if (!isSvgFile(file)) {
+    const isRaster = /\.(png|jpe?g|gif|webp|bmp|tiff?)$/i.test(file?.name ?? '')
+      || (String(file?.type ?? '').toLowerCase().startsWith('image/') && file.type !== 'image/svg+xml');
+    if (isRaster) {
+      showError('Dateityp nicht unterstützt', 'Nur Vektor-SVG-Dateien (.svg) werden unterstützt. Rasterbilder wie PNG, JPG, GIF, WebP, BMP oder TIFF werden nicht importiert.');
+    } else {
+      showError('Dateityp nicht unterstützt', `„${file?.name ?? 'Datei'}“ ist keine gültige SVG-Datei (.svg).`);
+    }
+    return;
+  }
+  if (file.size > MAX_SVG_BYTES) {
+    showError('SVG-Import abgelehnt', 'SVG-Datei ist größer als das Limit von 2 MB.');
+    return;
+  }
+  try {
+    const text = await file.text();
+    const { svgData, viewBox } = sanitizeSvg(text);
+    const baseName = String(file.name || 'SVG-Grafik').replace(/\.svg$/i, '').trim() || 'SVG-Grafik';
+    insertSvgElement(svgData, viewBox, baseName, false, { maxRatio: 0.7 });
+    toast(`SVG „${baseName}“ importiert`, 'info', undoToastAction());
+  } catch (e) {
+    showError('SVG-Import abgelehnt', e.message);
+  }
+}
+
+const symbolPicker = createSymbolPicker({
+  onSelect: (symbol) => {
+    try {
+      const { svgData, viewBox } = sanitizeSvg(symbol.svgData);
+      insertSvgElement(svgData, viewBox, symbol.name, Boolean(symbol.invert), { maxRatio: 0.6, maxMm: 10 });
+      toast(`Symbol „${symbol.name}“ eingefügt`, 'info', undoToastAction());
+    } catch (e) {
+      showError('Symbol konnte nicht eingefügt werden', e.message);
+    }
+  },
+});
+
+const templateGallery = createTemplateGallery({
+  store,
+  onLoad: (tpl, name) => {
+    store.replaceTemplate(tpl);
+    showView('edit');
+    showSidebar('label');
+    toast(`Vorlage „${name}“ geladen`, 'info', undoToastAction());
+  },
+});
+
 const inspector = createInspector({
   elementHost: $('#panel-element'),
   labelHost: $('#panel-label'),
   layoutHost: printer.layoutHost,
   store,
-  commands: editor.commands,
+  commands: {
+    ...editor.commands,
+    openSymbols: () => symbolPicker.open(),
+    importSvg: () => svgFileInput?.click(),
+  },
 });
 
 const batch = createBatchPanel({
@@ -349,6 +449,10 @@ function exportTemplate() {
 }
 
 async function openFile(file) {
+  if (isSvgFile(file) || /\.(png|jpe?g|gif|webp|bmp|tiff?)$/i.test(file.name)) {
+    await importSvgFile(file);
+    return;
+  }
   const text = await file.text();
   const trimmed = text.replace(/^\uFEFF/, '').trimStart();
   const isJson = /\.json$/i.test(file.name);
@@ -385,6 +489,16 @@ function closeNewMenu() {
 }
 
 newMenuList.append(
+  h('button', {
+    type: 'button',
+    class: 'menu-item',
+    role: 'menuitem',
+    onclick: () => {
+      closeNewMenu();
+      templateGallery.open();
+    },
+  }, 'Vorlagen-Galerie …'),
+  h('div', { class: 'menu-sep' }),
   h('div', { class: 'menu-heading' }, 'Leere Vorlage (Format)'),
   ...PRESETS.map((preset) => h('button', {
     type: 'button',
@@ -474,6 +588,14 @@ fileInput.addEventListener('change', async () => {
   if (file) importTemplate(await file.text(), file.name);
 });
 
+if (svgFileInput) {
+  svgFileInput.addEventListener('change', async () => {
+    const [file] = svgFileInput.files;
+    svgFileInput.value = '';
+    if (file) await importSvgFile(file);
+  });
+}
+
 function cycleZoom() {
   if (editor.isFit()) {
     editor.setZoom(1);
@@ -488,11 +610,15 @@ function cycleZoom() {
 const actions = {
   import: () => fileInput.click(),
   export: exportTemplate,
+  'open-gallery': () => templateGallery.open(),
+  'open-symbols': () => symbolPicker.open(),
+  'import-svg': () => svgFileInput?.click(),
   'open-printer': () => showSidebar('printer', { focusMobile: true }),
   'quick-print': () => {
     showSidebar('printer', { focusMobile: true });
     printer.printCurrent();
   },
+  'more-gallery': () => { closeMobileMoreMenu(); templateGallery.open(); },
   'more-import': () => { closeMobileMoreMenu(); fileInput.click(); },
   'more-export': () => { closeMobileMoreMenu(); exportTemplate(); },
   'more-printer': () => { closeMobileMoreMenu(); showSidebar('printer', { focusMobile: true }); },

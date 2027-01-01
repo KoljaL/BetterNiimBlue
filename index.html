@@ -27,9 +27,11 @@
             <summary class="menu-trigger" aria-haspopup="menu">Neu ▾</summary>
             <div id="new-menu-list" class="menu-popover" role="menu"></div>
           </details>
+          <button type="button" class="desktop-only" data-action="open-gallery" title="Vorlagen-Galerie öffnen">Vorlagen</button>
           <button type="button" class="desktop-only" data-action="import" title="JSON-Vorlage öffnen">Öffnen</button>
           <button type="button" class="desktop-only" data-action="export" title="Vorlage als JSON speichern (Strg/Cmd+S)">Speichern</button>
           <input type="file" id="template-file" accept=".json,application/json" hidden />
+          <input type="file" id="svg-file" accept=".svg,image/svg+xml" hidden />
         </div>
         <div class="app-utilities">
           <button type="button" id="printer-pill" class="printer-pill desktop-only" data-action="open-printer">
@@ -42,6 +44,7 @@
           <details id="mobile-more-menu" class="menu-dropdown mobile-only">
             <summary class="menu-trigger mobile-more-trigger" aria-label="Weitere Aktionen" aria-haspopup="menu">⋯</summary>
             <div class="menu-popover menu-popover-right" role="menu">
+              <button type="button" class="menu-item" role="menuitem" data-action="more-gallery">Vorlagen-Galerie</button>
               <button type="button" class="menu-item" role="menuitem" data-action="more-import">Vorlage öffnen</button>
               <button type="button" class="menu-item" role="menuitem" data-action="more-export">Vorlage speichern</button>
               <button type="button" class="menu-item" role="menuitem" data-action="more-printer">Drucker verbinden / Status</button>
@@ -75,6 +78,8 @@
           <button type="button" data-add="line">+ Linie</button>
           <button type="button" data-add="qr">+ QR</button>
           <button type="button" data-add="barcode">+ Barcode</button>
+          <button type="button" data-action="open-symbols">+ Symbol</button>
+          <button type="button" data-action="import-svg">+ SVG</button>
         </div>
         <div class="group toolbar-view-group" id="toolbar-sim" data-toolbar-view="sim"></div>
         <div class="group toolbar-view-group" id="toolbar-batch-tools" data-toolbar-view="batch"></div>

@@ -117,7 +117,8 @@ passt zu den Beispieldatensätzen weiter unten:
 - Zahlen müssen endliche JSON-Zahlen sein; Ganzzahlen dürfen keine Nachkommastellen
   haben. Längen und Koordinaten sind in Millimetern, Schriftgrößen in Punkt (pt).
 - Nicht aufgeführte Eigenschaften werden beim Import verworfen. Es gibt keine
-  weiteren Elementtypen wie Bild, EAN oder ein eigenes Gruppenobjekt.
+  weiteren Elementtypen wie Rasterbild, EAN oder ein eigenes Gruppenobjekt.
+  Für Vektorgrafiken und Symbole steht ausschließlich `svg` zur Verfügung.
 - Die Prüfung sammelt Fehler mit Feldpfaden und lehnt die gesamte Vorlage ab.
   Sie prüft nicht, ob Elemente im Etikett liegen oder Codes tatsächlich lesbar
   sind. Vorschau und Probedruck prüfen.
@@ -194,13 +195,13 @@ Jeder Eintrag in `elements` muss ein Objekt sein:
 | Feld | Pflicht / Standard | Typ und Bedeutung |
 | --- | --- | --- |
 | `id` | Pflicht | Nichtleerer String, innerhalb der Vorlage eindeutig; nur Leerzeichen reichen nicht. |
-| `type` | Pflicht | Exakt `text`, `rect`, `ellipse`, `line`, `qr` oder `barcode`. |
+| `type` | Pflicht | Exakt `text`, `rect`, `ellipse`, `line`, `qr`, `barcode` oder `svg`. |
 | `groupId` | `null` | String oder `null`; Elemente mit derselben nichtleeren Gruppen-ID bilden im Editor eine Gruppe. Kein separates Gruppenobjekt nötig. |
 | `locked` | `false` | Boolean; sperrt das Verschieben und Skalieren im Editor. |
 | `rotationDeg` | `0` | Ganzzahl `0`, `90`, `180` oder `270`; dreht das Element im Uhrzeigersinn um die Mitte seiner ursprünglichen Box. |
 | `name` | `""` | String für die Ebenenliste; bei leerem Namen wird die technische `id` angezeigt. |
 
-Für `text`, `rect`, `qr` und `barcode` sind zusätzlich diese Boxfelder Pflicht:
+Für `text`, `rect`, `ellipse`, `qr`, `barcode` und `svg` sind zusätzlich diese Boxfelder Pflicht:
 
 | Feld | Typ und Bedeutung |
 | --- | --- |
@@ -306,6 +307,25 @@ Bei QR und Barcode können gültige JSON-Werte dennoch nicht darstellbar oder f�
 die Box und DPI zu groß sein. Module müssen mindestens ein Zielpixel breit sein;
 die App warnt bei zu kleinen oder nicht kodierbaren Codes. Lesbarkeit immer mit
 dem tatsächlichen Drucker und Scanner prüfen.
+
+### `svg`
+
+Neben den gemeinsamen Feldern und Boxfeldern:
+
+| Feld | Pflicht / Standard | Typ und Bedeutung |
+| --- | --- | --- |
+| `svgData` | Pflicht | Nichtleerer String mit sicherem Vektor-SVG (wird beim Import und Laden erneut bereinigt). |
+| `mode` | `"threshold"` | Ausschließlich `"threshold"` (1-Bit-Schwellenwertverfahren). |
+| `threshold` | `128` | Ganzzahl 1–254; Helligkeitsschwelle für die Schwarz-Weiß-Umrechnung. |
+| `invert` | `false` | Boolean; tauscht Schwarz und Weiß nach der Schwellenwertumrechnung. |
+
+Sicherheits- und Formatgrenzen für `svgData`:
+
+- Erlaubt sind nur `svg`, `g`, `path`, `rect`, `circle`, `ellipse`, `line`, `polyline`, `polygon`, `defs`, `clipPath` und `use` (nur lokale `#id`-Verweise ohne Zyklen).
+- Abgelehnt werden u. a. `<script>`, `<foreignObject>`, `<iframe>`, `<object>`, `<embed>`, `<style>`, `<text>`/`<tspan>` (Texte vorab in Pfade umwandeln), `<image>`, `<filter>`/`<fe*>`, Animationen, `<a>`, `on*`-Attribute, Inline-`style`, `DOCTYPE`/`ENTITY`, `xml-stylesheet` und externe URLs (`http:`, `https:`, `data:`, `javascript:`, `vbscript:`).
+- Erlaubte `transform`-Funktionen: nur `translate`, `scale` und `rotate`.
+- Grenzwerte: max. 2 MB Dateigröße, max. 100.000 Zeichen, gültige `viewBox` (oder numerische `width`/`height`) bis max. 5.000 Einheiten pro Achse, max. 1.500 Elemente.
+- Das gemeinsame 1-Bit-Rasterbild für Vorschau, Simulation, PNG-Export und Druck ist auf max. 600 px auf der längsten Kante begrenzt.
 
 ## Datensatzformat und Platzhalter
 

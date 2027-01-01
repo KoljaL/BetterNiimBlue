@@ -1,4 +1,5 @@
 import { calculateLayout, normalizeLayout } from './layout.js';
+import { sanitizeSvg } from '../render/svgImport.js';
 
 export const CURRENT_VERSION = 3;
 
@@ -14,7 +15,7 @@ export const FONT_FAMILIES = [
   'Times New Roman, serif',
 ];
 
-export const ELEMENT_TYPES = ['text', 'rect', 'ellipse', 'line', 'qr', 'barcode'];
+export const ELEMENT_TYPES = ['text', 'rect', 'ellipse', 'line', 'qr', 'barcode', 'svg'];
 
 // Upper bounds keep a broken file from allocating gigantic canvases.
 const MAX_LABEL_MM = 500;
@@ -75,6 +76,14 @@ export function createElement(type, label, taken = new Set()) {
         ...base, x: 2, y: 2, w: fit(30, W - 4), h: fit(11, H - 4), value: '1234567890',
         symbology: 'code128', quietZoneModules: 10, showText: true,
       };
+    case 'svg': {
+      const side = fit(12, Math.min(W, H) - 4);
+      return {
+        ...base, x: 2, y: 2, w: side, h: side,
+        svgData: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" preserveAspectRatio="xMidYMid meet"><rect x="3" y="3" width="18" height="18" fill="none" stroke="#000000" stroke-width="2"/></svg>',
+        mode: 'threshold', threshold: 128, invert: false,
+      };
+    }
     default:
       throw new Error(`Unbekannter Elementtyp: ${type}`);
   }
@@ -279,6 +288,21 @@ function validateElement(raw, index, ids, errors) {
       r.int('quietZoneModules', 0, Infinity, 10);
       r.bool('showText', true);
       break;
+    case 'svg': {
+      box();
+      const svgData = r.nonEmpty('svgData');
+      if (typeof svgData === 'string' && svgData.trim() !== '') {
+        try {
+          r.out.svgData = sanitizeSvg(svgData).svgData;
+        } catch (err) {
+          errors.push(`${path}.svgData: ${err.message}`);
+        }
+      }
+      r.oneOf('mode', ['threshold'], 'threshold');
+      r.int('threshold', 1, 254, 128);
+      r.bool('invert', false);
+      break;
+    }
     default:
       break;
   }

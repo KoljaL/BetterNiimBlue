@@ -670,11 +670,18 @@ body.is-resizing-sidebar {
   gap: 8px;
 }
 .slider-row {
-  grid-template-columns: minmax(90px, 1fr) 62px;
+  grid-template-columns: minmax(0, 1fr) 60px;
+  min-width: 0;
+}
+.slider-row input[type='range'] {
+  width: 100%;
+  min-width: 0;
 }
 .setting-row input[type='number'],
 .slider-row input[type='number'] {
-  width: 68px;
+  width: 100%;
+  max-width: 68px;
+  min-width: 0;
 }
 .field-error {
   min-height: 18px;
@@ -1503,6 +1510,181 @@ dialog pre {
   }
 }
 
+/* ---- symbol picker & template gallery dialogs ----------------------------- */
+
+.picker-dialog,
+.gallery-dialog {
+  width: min(860px, calc(100vw - 24px));
+  max-width: none;
+  max-height: min(760px, calc(100dvh - 32px));
+  padding: 0;
+  overflow: hidden;
+}
+.picker-dialog[open],
+.gallery-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.picker-dialog::backdrop,
+.gallery-dialog::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+.picker-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border);
+}
+.picker-header h2 {
+  margin: 0;
+  font-size: 17px;
+}
+.picker-controls,
+.gallery-save-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 18px 8px;
+}
+.picker-search,
+.gallery-save-name {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.picker-bg-toggle,
+.gallery-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.picker-bg-toggle button[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+.gallery-filters {
+  padding: 4px 18px 10px;
+  border-bottom: 1px solid var(--border);
+}
+.gallery-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 18px 8px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  border: 1px solid color-mix(in srgb, var(--warn-text) 25%, transparent);
+}
+.gallery-dialog > .warning {
+  margin: 0 18px 8px;
+}
+.symbol-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 8px;
+  padding: 12px 18px 18px;
+  overflow: auto;
+  min-height: 0;
+}
+.symbol-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 8px 6px;
+  white-space: normal;
+  text-align: center;
+}
+.symbol-preview {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: #ffffff;
+}
+.symbol-preview img {
+  display: block;
+  width: 36px;
+  height: 36px;
+}
+.symbol-grid.is-dark-bg .symbol-preview {
+  background: #000000;
+  border-color: var(--border-control);
+}
+.symbol-grid.is-dark-bg .symbol-preview img {
+  filter: invert(1);
+}
+.symbol-name {
+  font-size: 11.5px;
+  line-height: 1.25;
+  color: var(--text);
+}
+.gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 12px;
+  padding: 12px 18px 18px;
+  overflow: auto;
+  min-height: 0;
+}
+.gallery-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+}
+.gallery-preview-btn {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 5 / 3;
+  padding: 6px;
+  border-radius: 5px;
+  border-color: var(--border-control);
+  background: var(--lp-surface-muted);
+  overflow: hidden;
+}
+.gallery-preview-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.gallery-card-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.gallery-card-title {
+  font-size: 12.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gallery-card-sub {
+  font-size: 11px;
+  color: var(--muted);
+}
+.gallery-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: auto;
+}
+
 /* ---- desktop vs mobile visibility helpers ---------------------------------- */
 
 .mobile-only {
@@ -1697,6 +1879,21 @@ dialog pre {
   .sheet-grid {
     grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
     gap: 8px;
+  }
+  .symbol-grid {
+    grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+    padding: 10px 12px 14px;
+  }
+  .gallery-grid {
+    grid-template-columns: 1fr;
+    padding: 10px 12px 14px;
+  }
+  .picker-header,
+  .picker-controls,
+  .gallery-save-bar,
+  .gallery-filters {
+    padding-left: 12px;
+    padding-right: 12px;
   }
   .statusbar {
     padding: 5px 8px;

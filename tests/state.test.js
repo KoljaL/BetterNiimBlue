@@ -4,12 +4,14 @@ import {
   createStore, getBounds, nudge, movableIds, copyElements, duplicateElements, pasteElements, groupElements, expandGroups, reorderElements,
   alignElements, centerOnLabel, distributeElements, elementsIntersectingBounds, fitElementsToMargins, makeQrSquare,
   loadCalibration, saveCalibration, loadBluetoothDevice, saveBluetoothDevice, clearBluetoothDevice, HISTORY_LIMIT,
-  normalizeSettings,
+  normalizeSettings, USER_TEMPLATES_KEY, loadUserTemplates, saveUserTemplates, upsertUserTemplate, deleteUserTemplate,
 } from '../src/state.js';
-import { createDefaultTemplate } from '../src/model/schema.js';
+import { createDefaultTemplate, createElement } from '../src/model/schema.js';
 import { snapAxis, resizeBox } from '../src/ui/editorCanvas.js';
 import { binarizePixels, applyCalibration } from '../src/render/printCanvas.js';
-import { memoryStorage } from './helpers.js';
+import { memoryStorage, createXmlDomParser } from './helpers.js';
+
+globalThis.DOMParser = createXmlDomParser();
 
 test('undo/redo, coalesced typing and history limit', () => {
   const store = createStore({ storage: memoryStorage() });
@@ -382,4 +384,54 @@ test('QR corner resizing preserves the original aspect ratio when Shift is held'
     resizeBox({ x: 10, y: 10, w: 8, h: 4 }, 'se', 4, 8, same, same, 2),
     { x: 10, y: 10, w: 24, h: 12 },
   );
+});
+
+test('user templates save, overwrite, delete and skip invalid entries without leaking extra data', () => {
+  const storage = memoryStorage();
+  const tpl = createDefaultTemplate('50x30');
+  const first = upsertUserTemplate([], '  Werkstatt  ', tpl);
+  assert.equal(first.replaced, false);
+  assert.equal(first.entry.name, 'Werkstatt');
+  assert.equal(saveUserTemplates(storage, first.items), true);
+
+  // Overwrite case-insensitively with modified template.
+  const modified = createDefaultTemplate('30x20');
+  const overwritten = upsertUserTemplate(first.items, 'werkstatt', modified);
+  assert.equal(overwritten.replaced, true);
+  assert.equal(overwritten.items.length, 1);
+  assert.equal(overwritten.items[0].template.label.widthMm, 30);
+
+  // Inject one invalid entry and verify it is skipped and counted.
+  const raw = [
+    ...overwritten.items,
+    { id: 'bad', name: 'Kaputt', template: { version: 1 } },
+  ];
+  storage.setItem(USER_TEMPLATES_KEY, JSON.stringify(raw));
+  const loaded = loadUserTemplates(storage);
+  assert.equal(loaded.items.length, 1);
+  assert.equal(loaded.invalidCount, 1);
+  assert.deepEqual(Object.keys(loaded.items[0]).sort(), ['id', 'name', 'savedAt', 'template']);
+
+  const afterDelete = deleteUserTemplate(loaded.items, loaded.items[0].id);
+  assert.equal(afterDelete.length, 0);
+});
+
+test('svg element edits are undoable and locked svg elements cannot be moved', () => {
+  const store = createStore({ storage: memoryStorage() });
+  const svgEl = createElement('svg', store.state.template.label, new Set(store.state.template.elements.map((e) => e.id)));
+  store.update((t) => { t.elements.push(svgEl); });
+  assert.ok(store.state.template.elements.some((e) => e.id === svgEl.id));
+
+  store.update((t) => {
+    const el = t.elements.find((e) => e.id === svgEl.id);
+    el.threshold = 180;
+    el.invert = true;
+    el.locked = true;
+  });
+  assert.equal(nudge(store.state.template, [svgEl.id], 2, 0), 0);
+
+  store.undo();
+  assert.equal(store.state.template.elements.find((e) => e.id === svgEl.id).threshold, 128);
+  store.undo();
+  assert.equal(store.state.template.elements.some((e) => e.id === svgEl.id), false);
 });

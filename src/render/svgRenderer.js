@@ -108,6 +108,29 @@ function appendCode(parent, item) {
   if (text) appendText(parent, text);
 }
 
+function appendSvg(parent, item) {
+  const { x, y, w, h } = item.box;
+  const raster = item.svg?.raster;
+  if (raster?.dataUrl) {
+    svgEl('image', {
+      href: raster.dataUrl,
+      x, y, width: w, height: h,
+      preserveAspectRatio: 'none',
+      'image-rendering': 'pixelated',
+    }, parent);
+    return;
+  }
+  if (item.svg?.fallbackHref) {
+    svgEl('rect', { x, y, width: w, height: h, fill: item.svg.invert ? '#000000' : '#ffffff' }, parent);
+    svgEl('image', {
+      href: item.svg.fallbackHref,
+      x, y, width: w, height: h,
+      preserveAspectRatio: 'xMidYMid meet',
+      style: item.svg.invert ? 'filter: invert(1)' : undefined,
+    }, parent);
+  }
+}
+
 export function appendItem(parent, item) {
   if (item.type === 'text') {
     if (item.invertedBackground) {
@@ -119,6 +142,7 @@ export function appendItem(parent, item) {
   else if (item.type === 'rect') appendRect(parent, item);
   else if (item.type === 'ellipse') appendEllipse(parent, item);
   else if (item.type === 'line') appendLine(parent, item.line);
+  else if (item.type === 'svg') appendSvg(parent, item);
   else appendCode(parent, item);
 }
 

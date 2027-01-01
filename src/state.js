@@ -376,6 +376,59 @@ export function clearBluetoothDevice(storage) {
   }
 }
 
+export const USER_TEMPLATES_KEY = 'bnb.userTemplates';
+
+export function loadUserTemplates(storage) {
+  const raw = readJson(storage, USER_TEMPLATES_KEY);
+  if (!Array.isArray(raw)) return { items: [], invalidCount: raw === null ? 0 : 1 };
+  const items = [];
+  let invalidCount = 0;
+  for (const entry of raw) {
+    if (!entry || typeof entry !== 'object' || typeof entry.name !== 'string' || !entry.name.trim()) {
+      invalidCount += 1;
+      continue;
+    }
+    try {
+      const template = validateTemplate(entry.template);
+      items.push({
+        id: typeof entry.id === 'string' && entry.id.trim() ? entry.id : createId('tpl'),
+        name: entry.name.trim(),
+        savedAt: typeof entry.savedAt === 'string' ? entry.savedAt : '',
+        template,
+      });
+    } catch {
+      invalidCount += 1;
+    }
+  }
+  return { items, invalidCount };
+}
+
+export function saveUserTemplates(storage, items) {
+  return writeJson(storage, USER_TEMPLATES_KEY, items);
+}
+
+export function upsertUserTemplate(items, name, template) {
+  const cleanName = String(name ?? '').trim();
+  if (!cleanName) throw new Error('Bitte einen Vorlagennamen eingeben.');
+  // Keep only the validated template (no calibration, records or print history).
+  const validated = validateTemplate(structuredClone(template));
+  const existingIndex = items.findIndex((entry) => entry.name.toLowerCase() === cleanName.toLowerCase());
+  const next = items.map((entry) => structuredClone(entry));
+  const record = {
+    id: existingIndex >= 0 ? next[existingIndex].id : createId('tpl', new Set(next.map((e) => e.id))),
+    name: cleanName,
+    savedAt: new Date().toISOString(),
+    template: validated,
+  };
+  if (existingIndex >= 0) next[existingIndex] = record;
+  else next.unshift(record);
+  return { items: next, entry: record, replaced: existingIndex >= 0 };
+}
+
+export function deleteUserTemplate(items, id) {
+  return items.filter((entry) => entry.id !== id);
+}
+
 const withRecordOptions = (records) => records.map(() => ({ selected: true, copies: 1 }));
 
 // ---- store -------------------------------------------------------------------

@@ -7,8 +7,10 @@ import {
 } from '../state.js';
 import { h } from './dom.js';
 
-const TYPE_NAMES = { text: 'Text', rect: 'Rechteck', ellipse: 'Ellipse', line: 'Linie', qr: 'QR-Code', barcode: 'Code 128' };
-const TYPE_ICONS = { text: 'T', rect: '□', line: '╱', qr: '⊞', barcode: '║', ellipse: '◯', svg: '◯' };
+const TYPE_NAMES = {
+  text: 'Text', rect: 'Rechteck', ellipse: 'Ellipse', line: 'Linie', qr: 'QR-Code', barcode: 'Code 128', svg: 'SVG-Grafik',
+};
+const TYPE_ICONS = { text: 'T', rect: '□', line: '╱', qr: '⊞', barcode: '║', ellipse: '◯', svg: '◈' };
 
 const num = (prop, label, extra = {}) => ({ prop, label, type: 'number', step: 0.1, ...extra });
 const choice = (prop, label, options) => ({ prop, label, type: 'select', options });
@@ -98,6 +100,25 @@ const FIELDS = {
     num('quietZoneModules', 'Ruhezone (Module)', { min: 0, step: 1, int: true }),
     check('showText', 'Klartext anzeigen'),
   ],
+  svg: [
+    ...COMMON_FIELDS,
+    ...GEOMETRY,
+    {
+      prop: 'threshold',
+      label: 'Schwellwert (1–254)',
+      type: 'slider',
+      min: 1,
+      max: 254,
+      step: 1,
+      int: true,
+      wide: true,
+      tooltip: 'Bestimmt für diese SVG-Grafik, ab welcher Helligkeit Pixel schwarz gedruckt werden (1–254).',
+    },
+    {
+      ...check('invert', 'Invertiert (weiß auf schwarz)'),
+      tooltip: 'Kehrt Schwarz und Weiß der gerasterten SVG-Grafik um.',
+    },
+  ],
 };
 
 const path = (keys) => ({
@@ -122,7 +143,7 @@ function parseInput(field, input) {
   if (field.type === 'select' && field.prop === 'rotationDeg') {
     return { ok: true, value: Number(input.value) };
   }
-  if (field.type !== 'number') return { ok: true, value: input.value };
+  if (field.type !== 'number' && field.type !== 'slider') return { ok: true, value: input.value };
   const v = input.valueAsNumber;
   const ok = Number.isFinite(v)
     && (field.above === undefined || v > field.above)
@@ -142,6 +163,58 @@ export function createInspector({ elementHost, labelHost, layoutHost, store, com
     layersHost);
 
   function control(field, read, write, undoKey, registry) {
+    if (field.type === 'slider') {
+      const range = h('input', {
+        type: 'range',
+        name: `${field.prop}-range`,
+        min: String(field.min ?? 0),
+        max: String(field.max ?? 100),
+        step: String(field.step ?? 1),
+        'aria-label': `${field.label} Regler`,
+      });
+      const numberInput = h('input', {
+        type: 'number',
+        name: field.prop,
+        min: String(field.min ?? 0),
+        max: String(field.max ?? 100),
+        step: String(field.step ?? 1),
+      });
+      if (field.tooltip) {
+        range.dataset.tooltip = field.tooltip;
+        numberInput.dataset.tooltip = field.tooltip;
+      }
+      const sync = () => {
+        const value = read();
+        if (document.activeElement !== numberInput) {
+          numberInput.value = String(value);
+          numberInput.classList.remove('invalid');
+        }
+        range.value = String(value);
+      };
+      range.addEventListener('input', () => {
+        const value = Number(range.value);
+        numberInput.value = String(value);
+        numberInput.classList.remove('invalid');
+        write(value, undoKey);
+      });
+      numberInput.addEventListener('input', () => {
+        const parsed = parseInput(field, numberInput);
+        numberInput.classList.toggle('invalid', !parsed.ok);
+        if (!parsed.ok) return;
+        range.value = String(parsed.value);
+        write(parsed.value, undoKey);
+      });
+      numberInput.addEventListener('blur', () => {
+        store.breakCoalescing();
+        numberInput.classList.remove('invalid');
+        sync();
+      });
+      registry.push(sync);
+      sync();
+      return h('div', { class: `field${field.wide ? ' wide' : ''}` },
+        h('span', {}, field.label),
+        h('div', { class: 'slider-row' }, range, numberInput));
+    }
     let input;
     if (field.type === 'select') {
       input = h('select', {}, field.options.map(([v, l]) => h('option', { value: v }, l)));
@@ -292,6 +365,7 @@ export function createInspector({ elementHost, labelHost, layoutHost, store, com
   }
 
   function layerPreview(el) {
+    if (el.type === 'svg') return el.name ? 'SVG-Grafik' : 'SVG-Grafik';
     if (el.value === undefined) return TYPE_NAMES[el.type] ?? el.type;
     const value = String(el.value).replace(/\s+/g, ' ').trim();
     return value.length > 32 ? `${value.slice(0, 32)}…` : value;
@@ -386,6 +460,9 @@ export function createInspector({ elementHost, labelHost, layoutHost, store, com
       h('h3', {}, 'Anordnen'),
       arrangementTools([id]),
       el.type === 'qr' && h('div', { class: 'buttons' }, squareQrButton(id)),
+      el.type === 'svg' && h('div', { class: 'buttons' },
+        h('button', { type: 'button', onclick: () => commands.importSvg?.() }, 'SVG importieren'),
+        h('button', { type: 'button', onclick: () => commands.openSymbols?.() }, 'Symbol einfügen')),
       h('h3', {}, 'Einpassen'),
       fitButtons([id]),
       h('div', { class: 'buttons' },
@@ -427,6 +504,9 @@ export function createInspector({ elementHost, labelHost, layoutHost, store, com
     return [
       h('h2', {}, 'Element'),
       h('div', { class: 'empty-hint' }, 'Kein Element ausgewählt. Klicke ein Element auf dem Etikett an (Shift+Klick wählt mehrere).'),
+      h('div', { class: 'buttons' },
+        h('button', { type: 'button', onclick: () => commands.openSymbols?.() }, 'Symbol einfügen'),
+        h('button', { type: 'button', onclick: () => commands.importSvg?.() }, 'SVG importieren')),
     ];
   }
 

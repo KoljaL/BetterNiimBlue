@@ -8,7 +8,9 @@ import {
 import { calculateLayout, packSeries, planCarrierLayouts, scaleTemplate } from '../src/model/layout.js';
 import { BUILT_IN_TEMPLATES, builtInTemplate } from '../src/data/templates.js';
 import { createStore, getBounds } from '../src/state.js';
-import { memoryStorage } from './helpers.js';
+import { memoryStorage, createXmlDomParser } from './helpers.js';
+
+globalThis.DOMParser = createXmlDomParser();
 
 test('unit conversion matches the specification', () => {
   assert.equal(mmToPx(50, 203), 400);
@@ -28,7 +30,7 @@ test('only the print head axis is padded to a multiple of 8', () => {
 test('presets and new elements are valid templates', () => {
   for (const preset of PRESETS) {
     const t = createDefaultTemplate(preset.id);
-    for (const type of ['text', 'rect', 'ellipse', 'line', 'qr', 'barcode']) {
+    for (const type of ['text', 'rect', 'ellipse', 'line', 'qr', 'barcode', 'svg']) {
       t.elements.push(createElement(type, t.label, new Set(t.elements.map((e) => e.id))));
     }
     assert.deepEqual(validateTemplate(structuredClone(t)), t);
@@ -178,6 +180,12 @@ test('invalid imports are rejected with the path of the offending field', () => 
     [(t) => { t.elements[1].lineStyle = 'wave'; }, /lineStyle/],
     [(t) => { t.elements[2].lineStyle = 'wave'; }, /lineStyle/],
     [(t) => { t.elements.push({ ...createElement('ellipse', t.label), fill: 'red' }); }, /fill/],
+    [(t) => { t.elements.push({ ...createElement('svg', t.label), svgData: '<svg viewBox="0 0 10 10"><script>alert(1)</script></svg>' }); }, /svgData|script/i],
+    [(t) => { t.elements.push({ ...createElement('svg', t.label), svgData: '' }); }, /svgData/],
+    [(t) => { t.elements.push({ ...createElement('svg', t.label), mode: 'dither' }); }, /mode/],
+    [(t) => { t.elements.push({ ...createElement('svg', t.label), threshold: 0 }); }, /threshold/],
+    [(t) => { t.elements.push({ ...createElement('svg', t.label), threshold: 255 }); }, /threshold/],
+    [(t) => { t.elements.push({ ...createElement('svg', t.label), invert: 'yes' }); }, /invert/],
     [(t) => { t.elements[2].strokeWidthMm = 0; }, /strokeWidthMm/],
     [(t) => { t.elements[3].quietZoneModules = 1.5; }, /quietZoneModules/],
     [(t) => { t.elements[4].symbology = 'ean13'; }, /symbology/],

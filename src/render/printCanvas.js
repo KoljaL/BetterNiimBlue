@@ -183,6 +183,19 @@ function drawCode(ctx, item) {
   if (text) drawText(ctx, text);
 }
 
+function drawSvg(ctx, item) {
+  const { x, y, w, h } = item.box;
+  const raster = item.svg?.raster;
+  if (raster?.canvas) {
+    ctx.drawImage(raster.canvas, x, y, w, h);
+    return;
+  }
+  if (item.svg?.invert) {
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(x, y, w, h);
+  }
+}
+
 export function drawScene(ctx, scene) {
   for (const item of scene.items) {
     ctx.save();
@@ -201,6 +214,7 @@ export function drawScene(ctx, scene) {
     } else if (item.type === 'rect') drawRect(ctx, item);
     else if (item.type === 'ellipse') drawEllipse(ctx, item);
     else if (item.type === 'line') drawLine(ctx, item.line);
+    else if (item.type === 'svg') drawSvg(ctx, item);
     else drawCode(ctx, item);
     ctx.restore();
   }

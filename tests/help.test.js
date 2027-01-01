@@ -51,3 +51,11 @@ test('ellipse and line-style controls have useful tooltips', () => {
   assert.match(ellipse, /wählt das Element aus/);
   assert.match(tooltipText(control({ name: 'lineStyle' })), /gestrichelte oder gepunktete.*Vorschau und Druck/);
 });
+
+test('symbol picker, template gallery and SVG import controls have useful tooltips', () => {
+  assert.match(tooltipText(control({ dataset: { action: 'open-gallery' } })), /Vorlagen-Galerie/);
+  assert.match(tooltipText(control({ dataset: { action: 'open-symbols' } })), /Piktogramm|Symbol/);
+  assert.match(tooltipText(control({ dataset: { action: 'import-svg' } })), /SVG/);
+  assert.match(tooltipText(control({ name: 'invert' })), /Invertiert/);
+  assert.match(tooltipText(control({ text: 'Aktuelle Vorlage speichern' })), /lokal im Browser/);
+});

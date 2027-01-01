@@ -70,9 +70,9 @@ README-Hilfetexte auffallen. Den generierten Abschnitt nicht von Hand bearbeiten
 
 BetterNiimBlue gestaltet Etiketten für NIIMBOT-Drucker direkt im Browser. Starte die App über einen lokalen Webserver und öffne sie in Chrome oder Edge unter localhost oder über HTTPS. Eine direkt geöffnete HTML-Datei (file://) funktioniert wegen der ES-Module nicht. Safari und Firefox unterstützen die benötigten Druckerschnittstellen nicht.
 
-Wähle oben eine Etikettengröße und klicke auf „Neu“. Die Größe wird erst beim Anlegen der Startvorlage mit Beispielelementen angewendet; die aktuelle Vorlage wird ersetzt, lässt sich aber mit „Rückgängig“ zurückholen. Passe die Beispiele an oder füge Text, Rechtecke, Ellipsen, Linien, QR-Codes oder Code-128-Barcodes hinzu.
+Wähle oben eine Etikettengröße und klicke auf „Neu“. Die Größe wird erst beim Anlegen der Startvorlage mit Beispielelementen angewendet; die aktuelle Vorlage wird ersetzt, lässt sich aber mit „Rückgängig“ zurückholen. Passe die Beispiele an oder füge Text, Rechtecke, Ellipsen, Linien, QR-Codes, Code-128-Barcodes, Symbole oder SVG-Grafiken hinzu.
 
-Über „Vorlage auswählen“ kannst du fertige Entwürfe für 50 × 30 mm oder zwei Etiketten à 25 × 30 mm direkt laden. Die Auswahl ersetzt den Entwurf sofort und lässt sich mit „Rückgängig“ zurückholen. Die Doppelvorlagen verwenden den Mehrfachmodus: Für zwei gleiche Etiketten die Kopienzahl auf 2 setzen; alternativ zwei Datensätze drucken. Ein einzelnes Etikett lässt den zweiten Platz leer.
+Über „Vorlagen“ in der Kopfleiste (oder „Vorlagen-Galerie …“ im Menü) öffnest du die Vorlagen-Galerie mit Live-Vorschauen, Formatfiltern („Alle“, „50 × 30“, „2 × 25 × 30“, „Eigene“) und der Möglichkeit, die aktuelle Vorlage lokal im Browser zu speichern. Vorhandene Namen lassen sich nach Rückfrage überschreiben; einzelne eigene Vorlagen können direkt in der Galerie gelöscht werden. „Vorlage auswählen“ im Menü lädt eingebaute Entwürfe weiterhin sofort. Die Doppelvorlagen verwenden den Mehrfachmodus: Für zwei gleiche Etiketten die Kopienzahl auf 2 setzen; alternativ zwei Datensätze drucken. Ein einzelnes Etikett lässt den zweiten Platz leer.
 
 „Entwurf“ zeigt den bearbeitbaren Arbeitsbereich. „Drucksimulation“ zeigt das schwarz-weiße Druckbild. „Serie & Kontaktbogen“ verwaltet Datensätze und ihre Vorschauen. Rechts findest du unter „Etiketten“ die Auswahl- oder Etiketteneinstellungen, unter „Drucker“ Verbindung, Druckaufträge und Kalibrierung und unter „Einstellungen“ die Tooltip-Anzeige.
 
@@ -82,9 +82,9 @@ Wähle oben eine Etikettengröße und klicke auf „Neu“. Die Größe wird ers
 
 „Import“ öffnet eine Dateiauswahl für eine Etikettenvorlage im JSON-Format. „Export“ lädt die aktuelle Vorlage als JSON-Datei herunter, nicht die Datensätze oder Kalibrierung. Exportiere wichtige Vorlagen regelmäßig als Sicherung; Strg/Cmd+S löst denselben Export aus.
 
-Du kannst eine Vorlagen-JSON oder eine Datensatzdatei (.json, .csv, .tsv, .txt) ins Fenster ziehen. Ein JSON-Objekt wird als Vorlage behandelt, ein JSON-Array als Datensatzliste. Ungültige Inhalte werden mit einer Fehlermeldung abgelehnt. Das vollständige Vorlagen- und Datensatzformat mit Beispielen steht in JSON-Import.md im Repository.
+Du kannst eine Vorlagen-JSON, eine Datensatzdatei (.json, .csv, .tsv, .txt) oder eine Vektor-SVG-Datei (.svg) ins Fenster ziehen. Ein JSON-Objekt wird als Vorlage behandelt, ein JSON-Array als Datensatzliste. Rasterbilder wie PNG, JPG, GIF, WebP, BMP oder TIFF werden beim Import abgelehnt. Ungültige Inhalte werden mit einer Fehlermeldung abgelehnt. Das vollständige Vorlagen- und Datensatzformat mit Beispielen steht in JSON-Import.md im Repository.
 
-Vorlage, Datensätze, Einstellungen, Kalibrierung und das zuletzt gekoppelte Bluetooth-Gerät werden im LocalStorage dieses Browsers gespeichert. Das ist keine externe Sicherung: Beim Löschen der Browserdaten gehen diese Daten verloren, andere Browser und Geräte teilen sie nicht. Bei gesperrtem oder vollem Speicher erscheint eine Warnung.
+Vorlage, eigene Vorlagen aus der Galerie, Datensätze, Einstellungen, Kalibrierung und das zuletzt gekoppelte Bluetooth-Gerät werden im LocalStorage dieses Browsers gespeichert. Das ist keine externe Sicherung: Beim Löschen der Browserdaten gehen diese Daten verloren, andere Browser und Geräte teilen sie nicht. Bei gesperrtem oder vollem Speicher erscheint eine Warnung. Eigene Galerie-Vorlagen speichern nur das Vorlagen-JSON, keine Datensätze, Kalibrierung oder Druckverläufe.
 
 ### Einstellungen und Tooltips
 
@@ -127,6 +127,10 @@ Text bietet Inhalt, Schriftgröße in Punkt, Schriftart, normalen oder fetten Sc
 QR-Codes bieten Fehlerkorrektur L, M, Q oder H. Eine höhere Stufe verträgt mehr Beschädigung, braucht aber bei gleichem Inhalt mehr Module und damit ausreichend Platz. Die Ruhezone ist der freie Rand in Modulbreiten. Code-128-Barcodes können ihren Inhalt zusätzlich als Klartext anzeigen. Zu kleine Codes oder unzureichende Ruhezonen können unlesbar sein; Warnungen vor einem echten Testdruck beheben.
 
 In Text- und Code-Inhalte kannst du Platzhalter wie {{name}} schreiben. Der jeweils aktive Datensatz ersetzt sie. Für Serien gibt es zusätzlich {{_nr}}, {{_nr04}}, {{_gesamt}}, {{_datum}}, {{_monat}} und {{_jahr}}. Nummern laufen in tatsächlicher Druckreihenfolge ab 1; Kopien werden einzeln gezählt. Datum, Monat und Jahr verwenden das Druckdatum. Diese Systemfelder benötigen keine Datensatzspalte. Fehlende normale Felder werden als Warnung angezeigt. Die Datensatzpfeile unten wechseln die Vorschau, ändern aber nicht die Vorlage.
+
+Mit „+ Symbol“ öffnest du die eingebaute, lizenzfreie Piktogramm-Bibliothek mit Suchfeld und Umschalter zwischen weißem und schwarzem Vorschau-Hintergrund. Ein Klick fügt das Symbol mittig als SVG-Element ein; bei schwarzem Hintergrund wird es automatisch invertiert.
+
+Mit „+ SVG“ (oder per Drag-and-Drop einer .svg-Datei) importierst du lokale Vektor-Logos. Die App prüft jede SVG-Datei streng per Allowlist: Skripte, Ereignisattribute, Inline-Styles, eingebettete Rasterbilder (<image>), externe Referenzen, Filter, Animationen sowie <text>-Elemente werden abgelehnt. Texte bitte vor dem Import in Pfade umwandeln. Zulässig sind Dateien bis 2 MB, maximal 100.000 Zeichen und eine viewBox bis 5.000 Einheiten pro Achse. Vorschau, Drucksimulation, PNG-Export und Druck verwenden dasselbe 1-Bit-Rasterbild (längste Kante max. 600 px) mit einstellbarer Schwelle (1–254) und Invertierung.
 
 Ungültige Zahleneingaben werden rot markiert und nicht übernommen. Beim Verlassen des Feldes wird wieder der gültige Wert angezeigt. Änderungen an gültigen Eigenschaften wirken direkt; für eine Korrektur kannst du „Rückgängig“ nutzen.
 

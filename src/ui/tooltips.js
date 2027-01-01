@@ -21,6 +21,10 @@ const actions = {
   'more-printer': 'Öffnet die Druckeransicht zum Verbinden und Status prüfen.',
   'more-install': 'Öffnet den Installationsdialog für BetterNiimBlue.',
   'more-help': 'Öffnet die ausführliche Anleitung als Overlay.',
+  'open-gallery': 'Öffnet die Vorlagen-Galerie mit Live-Vorschauen, Filtern und deinen lokal gespeicherten Vorlagen.',
+  'more-gallery': 'Öffnet die Vorlagen-Galerie mit Live-Vorschauen und eigenen Vorlagen.',
+  'open-symbols': 'Öffnet die eingebaute Piktogramm- und Symbolbibliothek.',
+  'import-svg': 'Wählt eine lokale Vektor-SVG-Datei aus, prüft sie sicherheitsgerichtet und fügt sie als 1-Bit-Grafik ein.',
 };
 const buttons = {
   Duplizieren: actions.duplicate, Löschen: actions.delete, Gruppieren: actions.group,
@@ -54,6 +58,15 @@ const buttons = {
   'Entwurf umrechnen': 'Skaliert den Entwurf auf die Etikettengröße der berechneten Anordnung und übernimmt diese. Mit Rückgängig kommst du zum vorherigen Entwurf zurück.',
   'Auf Trägergröße hochskalieren': 'Vergrößert den Entwurf proportional auf die Trägerfläche und wechselt zu einem Etikett pro Druckseite. Mit Rückgängig kannst du das zurücknehmen.',
   'Schließen': 'Schließt dieses Fenster und kehrt zur bisherigen Ansicht zurück. Deine Vorlage bleibt unverändert.',
+  Vorlagen: 'Öffnet die Vorlagen-Galerie mit Live-Vorschauen, Formatfiltern und eigenen Vorlagen.',
+  'Symbol einfügen': 'Öffnet die Piktogramm- und Symbolbibliothek, um ein monochromes Symbol einzufügen.',
+  'SVG importieren': 'Öffnet die Dateiauswahl für eine lokale Vektor-SVG-Datei (.svg). Rasterbilder werden nicht unterstützt.',
+  'Aktuelle Vorlage speichern': 'Speichert die aktuelle Vorlage unter dem eingegebenen Namen lokal im Browser (ohne Datensätze oder Kalibrierung).',
+  'Weißer Hintergrund': 'Zeigt die Symbole schwarz auf weißem Hintergrund und fügt sie normal ein.',
+  'Schwarzer Hintergrund': 'Zeigt die Symbole weiß auf schwarzem Hintergrund und fügt sie invertiert ein.',
+  Laden: 'Lädt diese Vorlage in den Editor und ersetzt den aktuellen Entwurf. Mit Rückgängig kannst du ihn zurückholen.',
+  Überschreiben: 'Ersetzt die bereits gespeicherte eigene Vorlage gleichen Namens durch die aktuelle Vorlage.',
+  'Wirklich löschen?': 'Entfernt diese eigene Vorlage dauerhaft aus dem lokalen Browserspeicher.',
 };
 const fields = {
   x: 'Legt die horizontale Position ab dem linken Etikettenrand in Millimetern fest.',
@@ -89,6 +102,7 @@ const fields = {
   threshold: 'Legt die Helligkeitsschwelle für die Schwarz-Weiß-Umrechnung fest (1–254). Höhere Werte machen mehr Pixel schwarz.',
   'threshold-range': 'Regler für die Helligkeitsschwelle (1–254). Höhere Werte machen mehr Pixel schwarz.',
   'sim-threshold': 'Passt die Schwarz-Weiß-Schwelle (1–254) live direkt in der Drucksimulation an.',
+  invert: 'Invertiert die Schwarz-Weiß-Ausgabe dieser SVG-Grafik (Schwarz und Weiß werden getauscht).',
   btAutoConnect: 'Aktiviert oder deaktiviert automatische Verbindung und Wiederverbindung des gespeicherten Bluetooth-Druckers. Zuerst einmal manuell koppeln; nach Neuladen können experimentelle Browserfunktionen nötig sein.',
   btDiagnostics: 'Zeigt die zuletzt erstellte Bluetooth-Diagnose zum Kopieren. Geräte-IDs, Gerätenamen und Browserdaten vor dem Weitergeben prüfen.',
   taskType: 'Überschreibt die Druckaufgabe des Geräts. „Automatisch“ nutzt die Erkennung; eine falsche manuelle Aufgabe kann den Druck verhindern.',
@@ -176,6 +190,12 @@ export function tooltipText(node) {
     settings: 'Öffnet Darstellung, Tooltips und Diagnose.',
   }[dataset.mobile];
   if (node.matches('.batch-search')) return 'Filtert die angezeigten Serienkarten nach Text oder Datensatznummer. Die Auswahl für den Druck bleibt unverändert.';
+  if (node.matches('[data-gallery-filter]')) return {
+    all: 'Zeigt alle Standard- und eigenen Vorlagen an.',
+    single: 'Zeigt nur Einzel-Vorlagen im Format 50 × 30 mm.',
+    double: 'Zeigt nur Doppel-Vorlagen im Format 2 × 25 × 30 mm.',
+    user: 'Zeigt nur deine lokal im Browser gespeicherten eigenen Vorlagen.',
+  }[dataset.galleryFilter];
   if (node.matches('.filter-chip')) return {
     all: 'Zeigt alle Datensätze in der Serienvorschau an.',
     selected: 'Zeigt nur für den Druck ausgewählte Datensätze in der Vorschau an.',
@@ -183,8 +203,13 @@ export function tooltipText(node) {
   }[dataset.filter];
   if (node.matches('.toast-action')) return 'Macht die letzte Änderung sofort rückgängig.';
   if (node.matches('.preset-row button')) return `Setzt die Etikettengröße sofort auf ${node.textContent.trim()}.`;
+  if (node.matches('.picker-search')) return 'Filtert die Symbole nach Name oder Suchbegriff.';
+  if (node.matches('.symbol-tile')) return node.getAttribute('aria-label') || 'Fügt dieses Symbol in die Vorlage ein.';
+  if (node.matches('.gallery-save-name')) return 'Vergib einen Namen für die aktuelle Vorlage. Ein bestehender Name kann nach Rückfrage überschrieben werden.';
+  if (node.matches('.gallery-preview-btn')) return node.getAttribute('aria-label') || 'Lädt diese Vorlage in den Editor.';
   if (node.matches('.menu-item')) {
     const labelText = node.textContent.trim();
+    if (labelText === 'Vorlagen-Galerie …') return actions['open-gallery'];
     return labelText.startsWith('Neu:')
       ? `Erstellt eine neue Vorlage im Format ${labelText.slice(4).trim()}. Mit Rückgängig holst du die vorherige zurück.`
       : `Lädt die eingebaute Vorlage „${labelText}“ und ersetzt den aktuellen Entwurf.`;

@@ -8,9 +8,17 @@ import { rectGeometry, buildScene, warningElementIds } from '../src/render/scene
 import { drawScene, renderCarrierCanvas, renderPrintCanvas } from '../src/render/printCanvas.js';
 import { renderScene } from '../src/render/svgRenderer.js';
 import { createDefaultTemplate } from '../src/model/schema.js';
-import { loadVendor, fakeMeasurer } from './helpers.js';
+import {
+  sanitizeSvg, isSvgFile, SvgImportError, MAX_SVG_CHARS, MAX_SVG_VIEWBOX, SVG_RASTER_MAX_PX,
+} from '../src/render/svgImport.js';
+import {
+  binarizeSvgPixels, svgRasterSize, ensureSvgRaster, clearSvgRasterCache,
+} from '../src/render/svgRaster.js';
+import { SYMBOL_LIBRARY, searchSymbols } from '../src/data/symbols.js';
+import { loadVendor, fakeMeasurer, createXmlDomParser } from './helpers.js';
 
 loadVendor('qrcode.js');
+globalThis.DOMParser = createXmlDomParser();
 const services = { measurer: fakeMeasurer, qrcodeLib: globalThis.qrcode };
 
 /** Independent decoder: bit array → symbol values → text, verifying stop and checksum. */
@@ -430,4 +438,97 @@ test('warning targets include every element carrying the requested warning', () 
   assert.deepEqual(warningElementIds(scene, 'overflow'), ['text-1']);
   assert.deepEqual(warningElementIds(scene, 'quietZone'), ['qr-1']);
   assert.deepEqual(warningElementIds(scene, 'encodeError'), ['barcode-1']);
+});
+
+test('sanitizeSvg accepts safe vector markup and normalizes viewBox', () => {
+  const safe = '<svg viewBox="0 0 100 50"><defs><clipPath id="c"><rect x="0" y="0" width="50" height="50"/></clipPath></defs><g id="shape" clip-path="url(#c)" transform="translate(5 5)"><path d="M0 0 L40 40" stroke="#000" stroke-width="2" fill="none"/></g><use href="#shape" x="10" y="0"/></svg>';
+  const result = sanitizeSvg(safe);
+  assert.deepEqual(result.viewBox, { minX: 0, minY: 0, width: 100, height: 50 });
+  assert.match(result.svgData, /xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
+  assert.match(result.svgData, /viewBox="0 0 100 50"/);
+  assert.match(result.svgData, /<use href="#shape"/);
+
+  const bySize = sanitizeSvg('<svg width="40" height="20"><circle cx="10" cy="10" r="8" fill="#000"/></svg>');
+  assert.deepEqual(bySize.viewBox, { minX: 0, minY: 0, width: 40, height: 20 });
+});
+
+test('sanitizeSvg rejects unsafe elements, attributes, references and limits', () => {
+  const rejected = [
+    ['<svg viewBox="0 0 10 10"><script>alert(1)</script></svg>', /script/i],
+    ['<svg viewBox="0 0 10 10"><foreignObject width="5" height="5"/></svg>', /foreignObject/i],
+    ['<svg viewBox="0 0 10 10"><image href="https://example.test/a.png"/></svg>', /image|Rasterbilder/i],
+    ['<svg viewBox="0 0 10 10"><style>path{fill:red}</style></svg>', /style/i],
+    ['<svg viewBox="0 0 10 10"><text x="1" y="5">Hallo</text></svg>', /Pfade/i],
+    ['<svg viewBox="0 0 10 10"><filter id="f"><feGaussianBlur/></filter></svg>', /filter/i],
+    ['<svg viewBox="0 0 10 10"><animate attributeName="x" from="0" to="10"/></svg>', /Animation/i],
+    ['<svg viewBox="0 0 10 10"><rect width="5" height="5" onclick="alert(1)"/></svg>', /Ereignisattribut/i],
+    ['<svg viewBox="0 0 10 10"><rect width="5" height="5" style="fill:black"/></svg>', /style/i],
+    ['<svg viewBox="0 0 10 10"><use href="https://evil.example/x.svg#a"/></svg>', /Unsicherer|Externe|lokale/i],
+    ['<svg viewBox="0 0 10 10"><use href="#missing"/></svg>', /fehlende/i],
+    ['<svg viewBox="0 0 10 10"><g id="a"><use href="#b"/></g><g id="b"><use href="#a"/></g></svg>', /Zyklische/i],
+    ['<!DOCTYPE svg [<!ENTITY xxe "bad">]><svg viewBox="0 0 10 10"/>', /DOCTYPE/i],
+    ['<svg viewBox="0 0 10 10"><rect width="5" height="5" transform="matrix(1 0 0 1 0 0)"/></svg>', /transform|matrix/i],
+    ['<svg viewBox="0 0 0 10"><rect width="5" height="5"/></svg>', /größer als 0/i],
+    [`<svg viewBox="0 0 ${MAX_SVG_VIEWBOX + 1} 10"><rect width="5" height="5"/></svg>`, /Limit/i],
+    [`<svg viewBox="0 0 10 10"><!--${'a'.repeat(MAX_SVG_CHARS)}--></svg>`, /Limit/i],
+    ['<svg><rect width="5" height="5"/></svg>', /viewBox/i],
+  ];
+  for (const [markup, pattern] of rejected) {
+    assert.throws(() => sanitizeSvg(markup), (e) => e instanceof SvgImportError && pattern.test(e.message), markup.slice(0, 60));
+  }
+});
+
+test('isSvgFile accepts SVG and rejects raster image formats', () => {
+  assert.equal(isSvgFile({ name: 'logo.svg', type: 'image/svg+xml' }), true);
+  assert.equal(isSvgFile({ name: 'logo.SVG', type: '' }), true);
+  for (const name of ['a.png', 'b.jpg', 'c.jpeg', 'd.gif', 'e.webp', 'f.bmp', 'g.tiff']) {
+    assert.equal(isSvgFile({ name, type: '' }), false, name);
+  }
+  assert.equal(isSvgFile({ name: 'fake.svg', type: 'image/png' }), false);
+});
+
+test('binarizeSvgPixels composites transparency onto white and supports threshold + invert', () => {
+  // pixel 0: transparent black -> white (255); pixel 1: gray 127 -> black at 128; pixel 2: gray 128 -> white at 128
+  const data = new Uint8ClampedArray([
+    0, 0, 0, 0,
+    127, 127, 127, 255,
+    128, 128, 128, 255,
+  ]);
+  binarizeSvgPixels(data, 128, false);
+  assert.deepEqual([data[0], data[4], data[8]], [255, 0, 255]);
+
+  const inverted = new Uint8ClampedArray([0, 0, 0, 0, 0, 0, 0, 255]);
+  binarizeSvgPixels(inverted, 128, true);
+  assert.deepEqual([inverted[0], inverted[4]], [0, 255]);
+});
+
+test('svgRasterSize caps longest edge at 600 px and caches shared raster entries', async () => {
+  clearSvgRasterCache();
+  assert.deepEqual(svgRasterSize(20, 10, 203), { width: 160, height: 80 });
+  const big = svgRasterSize(120, 60, 300);
+  assert.equal(Math.max(big.width, big.height), SVG_RASTER_MAX_PX);
+  assert.deepEqual(big, { width: 600, height: 300 });
+
+  let calls = 0;
+  const fakeRasterizer = async () => {
+    calls += 1;
+    return { canvas: { tag: 'canvas' }, dataUrl: 'data:image/png;base64,AA==', width: 80, height: 80 };
+  };
+  const spec = { svgData: '<svg viewBox="0 0 10 10"/>', width: 80, height: 80, threshold: 128, invert: false };
+  const first = await ensureSvgRaster(spec, fakeRasterizer);
+  const second = await ensureSvgRaster(spec, fakeRasterizer);
+  assert.equal(calls, 1);
+  assert.equal(first, second);
+});
+
+test('symbol library contains 20-40 unique symbols that all pass sanitizeSvg', () => {
+  assert.ok(SYMBOL_LIBRARY.length >= 20 && SYMBOL_LIBRARY.length <= 40, `count=${SYMBOL_LIBRARY.length}`);
+  assert.equal(new Set(SYMBOL_LIBRARY.map((s) => s.id)).size, SYMBOL_LIBRARY.length);
+  for (const symbol of SYMBOL_LIBRARY) {
+    const clean = sanitizeSvg(symbol.svgData);
+    assert.deepEqual(clean.viewBox, { minX: 0, minY: 0, width: 24, height: 24 }, symbol.id);
+  }
+  assert.ok(searchSymbols('warn').length >= 1);
+  assert.equal(searchSymbols('').length, SYMBOL_LIBRARY.length);
+  assert.equal(searchSymbols('nichtvorhandenxyz').length, 0);
 });

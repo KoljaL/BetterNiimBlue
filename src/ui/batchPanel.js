@@ -4,6 +4,7 @@ import { createSeriesItems, extractFields, hasSystemPlaceholders, parseJsonRecor
 import { renderPrintCanvas } from '../render/printCanvas.js';
 import { buildScene, warningElementIds, WARNING_LABELS } from '../render/scene.js';
 import { renderCarrierCanvas } from '../render/printCanvas.js';
+import { ensureTemplateSvgRasters, onSvgRasterReady } from '../render/svgRaster.js';
 import { calculateLayout, packSeries } from '../model/layout.js';
 import { h, select, toast, downloadBlob } from './dom.js';
 
@@ -271,6 +272,7 @@ export function createBatchPanel({ host, toolbarHost, store, onOpenRecord, onPri
       return;
     }
     const template = store.state.template;
+    await ensureTemplateSvgRasters(template);
     const numberedItems = hasSystemPlaceholders(template) ? createSeriesItems(items) : items;
     if (template.layout?.mode === 'multiple') {
       const packed = packSeries(numberedItems, template.label, template.layout);
@@ -481,6 +483,12 @@ export function createBatchPanel({ host, toolbarHost, store, onOpenRecord, onPri
     grid.querySelectorAll('.preview').forEach((p) => observer.observe(p));
     updateSummary();
   }
+
+  onSvgRasterReady(() => {
+    if (visible && (store.state.template.elements ?? []).some((el) => el.type === 'svg')) {
+      invalidate();
+    }
+  });
 
   return {
     selectedItems,
