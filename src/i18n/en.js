@@ -193,6 +193,7 @@ export const enMessages = {
       'inventar-qr': 'Inventory – QR & Asset Number',
       'materialkarte': 'Material – Technical Specs',
       'ablage': 'Storage – Large Drawer Label',
+      'everyday-essentials': 'Everyday – Minimal QR Label',
       'mini-werkstatt': 'Workshop – Small Tag',
       'mini-lager': 'Warehouse – Bin Number',
       'mini-qr': 'Inventory – Compact QR',

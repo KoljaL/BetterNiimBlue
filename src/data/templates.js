@@ -120,6 +120,19 @@ export const BUILT_IN_TEMPLATES = [
     ],
   },
   {
+    id: 'everyday-essentials', format: 'single',
+    elements: [
+      frame('rahmen', 1, 1, 48, 28, { cornerRadiusMm: 2, strokeWidthMm: 0.3 }),
+      text('stern', 3.5, 3.5, 3, 4, '✦', 9, { align: 'center', paddingMm: 0 }),
+      text('kopf', 7.5, 3.5, 38, 4, 'EVERYDAY ESSENTIALS', 7.5, { fontWeight: 'bold', letterSpacingMm: 0.15 }),
+      line('linie', 4, 9, 46, 9, 0.2),
+      text('titel', 4, 11, 42, 6, 'Made to organize', 13, { fontFamily: serif, fontWeight: 'bold' }),
+      text('untertitel', 4, 18, 30, 4, 'Simple. Clear. Yours.', 8),
+      text('fuss', 4, 23, 30, 3, 'DESIGNED FOR EVERY DAY', 6, { letterSpacingMm: 0.1 }),
+      qr('qr', 37, 18, 8, 'https://example.com'),
+    ],
+  },
+  {
     id: 'mini-werkstatt', format: 'double',
     elements: [
       frame('rahmen', 1, 1, 23, 28, { cornerRadiusMm: 1.5, strokeWidthMm: 0.4 }),

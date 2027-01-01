@@ -193,6 +193,7 @@ export const deMessages = {
       'inventar-qr': 'Inventar – QR und Gerätenummer',
       'materialkarte': 'Material – technische Daten',
       'ablage': 'Ablage – große Kennzeichnung',
+      'everyday-essentials': 'Alltag – schlichtes QR-Etikett',
       'mini-werkstatt': 'Werkstatt – kleine Marke',
       'mini-lager': 'Lager – Fachnummer',
       'mini-qr': 'Inventar – kompakter QR',

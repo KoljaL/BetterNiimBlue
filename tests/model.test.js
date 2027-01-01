@@ -65,6 +65,15 @@ test('built-in templates are valid, fit their labels and support both carrier fo
   }
 });
 
+test('everyday template contains an editable QR label without a barcode', () => {
+  const entry = BUILT_IN_TEMPLATES.find(({ id }) => id === 'everyday-essentials');
+  assert.ok(entry);
+  const template = validateTemplate(structuredClone(builtInTemplate(entry)));
+  assert.ok(template.elements.some(({ type, value }) => type === 'text' && value === 'Made to organize'));
+  assert.ok(template.elements.some(({ type, value }) => type === 'qr' && value === 'https://example.com'));
+  assert.ok(!template.elements.some(({ type }) => type === 'barcode'));
+});
+
 test('example templates use version 3 and contain the new element defaults', () => {
   const directory = new URL('../beispiel-layouts/', import.meta.url);
   const files = readdirSync(directory).filter((name) => name.endsWith('.json'));
