@@ -126,7 +126,7 @@ Text bietet Inhalt, Schriftgröße in Punkt, Schriftart, normalen oder fetten Sc
 
 QR-Codes bieten Fehlerkorrektur L, M, Q oder H. Eine höhere Stufe verträgt mehr Beschädigung, braucht aber bei gleichem Inhalt mehr Module und damit ausreichend Platz. Die Ruhezone ist der freie Rand in Modulbreiten. Code-128-Barcodes können ihren Inhalt zusätzlich als Klartext anzeigen. Zu kleine Codes oder unzureichende Ruhezonen können unlesbar sein; Warnungen vor einem echten Testdruck beheben.
 
-In Text- und Code-Inhalte kannst du Platzhalter wie {{name}} schreiben. Der jeweils aktive Datensatz ersetzt sie. Fehlende Felder werden als Warnung angezeigt. Die Datensatzpfeile unten wechseln die Vorschau, ändern aber nicht die Vorlage.
+In Text- und Code-Inhalte kannst du Platzhalter wie {{name}} schreiben. Der jeweils aktive Datensatz ersetzt sie. Für Serien gibt es zusätzlich {{_nr}}, {{_nr04}}, {{_gesamt}}, {{_datum}}, {{_monat}} und {{_jahr}}. Nummern laufen in tatsächlicher Druckreihenfolge ab 1; Kopien werden einzeln gezählt. Datum, Monat und Jahr verwenden das Druckdatum. Diese Systemfelder benötigen keine Datensatzspalte. Fehlende normale Felder werden als Warnung angezeigt. Die Datensatzpfeile unten wechseln die Vorschau, ändern aber nicht die Vorlage.
 
 Ungültige Zahleneingaben werden rot markiert und nicht übernommen. Beim Verlassen des Feldes wird wieder der gültige Wert angezeigt. Änderungen an gültigen Eigenschaften wirken direkt; für eine Korrektur kannst du „Rückgängig“ nutzen.
 

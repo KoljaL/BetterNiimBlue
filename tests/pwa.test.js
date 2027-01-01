@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
 import { initPwa, isStandalone, fallbackInstallHint } from '../src/ui/pwa.js';
+import { syncToolbarView } from '../src/ui/toolbar.js';
 
 function fakePwa({ standalone = false, secure = true, supported = true, ios = false } = {}) {
   const listeners = {};
@@ -104,4 +105,48 @@ test('PWA PNG dimensions and ICO container are valid', () => {
   assert.equal(ico.readUInt16LE(0), 0);
   assert.equal(ico.readUInt16LE(2), 1);
   assert.equal(ico.readUInt16LE(4), 3);
+});
+
+test('shared toolbar switches view groups without hiding history or global controls', () => {
+  const groups = ['edit', 'sim', 'batch'].map((toolbarView) => ({
+    dataset: { toolbarView },
+    hidden: false,
+  }));
+  const attributes = {};
+  const toolbar = {
+    querySelectorAll: (selector) => {
+      assert.equal(selector, '[data-toolbar-view]');
+      return groups;
+    },
+    setAttribute: (name, value) => { attributes[name] = value; },
+  };
+
+  for (const view of ['edit', 'sim', 'batch']) {
+    syncToolbarView(toolbar, view);
+    assert.deepEqual(groups.map((group) => group.hidden), ['edit', 'sim', 'batch'].map((name) => name !== view));
+    assert.equal(attributes['aria-label'], {
+      edit: 'Entwurfswerkzeuge',
+      sim: 'Simulationswerkzeuge',
+      batch: 'Serienwerkzeuge',
+    }[view]);
+  }
+
+  syncToolbarView(toolbar, 'edit', true);
+  assert.deepEqual(groups.map((group) => group.hidden), [false, false, true]);
+});
+
+test('shared toolbar markup and mobile layout retain required controls', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
+  assert.match(html, /id="canvas-toolbar"[^>]*role="toolbar"/);
+  assert.match(html, /data-action="undo"/);
+  assert.match(html, /data-action="redo"/);
+  assert.match(html, /data-toolbar-view="edit"[\s\S]*?data-add="text"[\s\S]*?data-add="barcode"/);
+  assert.match(html, /id="toolbar-sim"[^>]*data-toolbar-view="sim"/);
+  assert.match(html, /id="toolbar-batch-tools"[^>]*data-toolbar-view="batch"/);
+  assert.match(html, /id="grid"/);
+  assert.match(html, /id="guides"/);
+  assert.match(css, /\.canvas-toolbar\s*\{[^}]*min-height:\s*78px/s);
+  assert.match(css, /@media \(max-width: 900px\)[\s\S]*?\.canvas-toolbar\s*\{[^}]*overflow-x:\s*auto;[^}]*-webkit-overflow-scrolling:\s*touch/s);
+  assert.match(css, /\.canvas-toolbar button\.primary\s*\{\s*min-height:\s*44px;/);
 });

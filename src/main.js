@@ -8,6 +8,7 @@ import { createEditorCanvas } from './ui/editorCanvas.js';
 import { createInspector } from './ui/inspector.js';
 import { createBatchPanel } from './ui/batchPanel.js';
 import { createPrinterPanel } from './ui/printerPanel.js';
+import { syncToolbarView } from './ui/toolbar.js';
 import { h, toast, downloadBlob, isTextInput } from './ui/dom.js';
 import { initHelp } from './ui/help.js';
 import { initTooltips } from './ui/tooltips.js';
@@ -106,6 +107,7 @@ function applySidebarCollapsed(collapsed, persist = true) {
 function setSplitView(enabled) {
   splitView = Boolean(enabled);
   if (splitToggleBtn) splitToggleBtn.setAttribute('aria-pressed', String(splitView));
+  syncToolbarView($('#canvas-toolbar'), view, splitView);
   if (splitView && view === 'batch') showView('edit');
   editor?.setSplitView(splitView);
 }
@@ -121,6 +123,7 @@ const printer = createPrinterPanel({
   onStatusChange: updateHeaderPrinter,
 });
 
+let statusWarningIds = [];
 const editor = createEditorCanvas({
   host: $('#stage'),
   store,
@@ -129,13 +132,17 @@ const editor = createEditorCanvas({
     showSidebar('element', { focusMobile: true });
     inspector.focusValue();
   },
-  onStatus: (info, warnings) => {
+  onStatus: (info, warnings, elementIds) => {
     $('#status-info').textContent = info;
     const warnEl = $('#status-warnings');
     warnEl.textContent = warnings.length ? `⚠ ${warnings.join(' · ')}` : '';
-    warnEl.title = warnings.length ? 'Klicken, um die Drucksimulation zu öffnen' : '';
+    statusWarningIds = elementIds;
+    warnEl.title = warnings.length
+      ? 'Klicken, um betroffene Elemente im Entwurf auszuwählen · Alt-Klick öffnet die Drucksimulation'
+      : '';
   },
   onZoomChange: updateZoomReadout,
+  simulationToolbarHost: $('#toolbar-sim'),
 });
 
 const inspector = createInspector({
@@ -148,11 +155,13 @@ const inspector = createInspector({
 
 const batch = createBatchPanel({
   host: $('#batch'),
+  toolbarHost: $('#toolbar-batch-tools'),
   store,
-  onOpenRecord: (index) => {
+  onOpenRecord: (index, warningIds = []) => {
     store.setActiveRecord(index);
     showView('edit');
     setMobileView('canvas');
+    if (warningIds.length) editor.focusElements(warningIds);
   },
   onPrint: (items) => {
     showSidebar('printer', { focusMobile: true });
@@ -170,7 +179,7 @@ function showView(next) {
     b.setAttribute('aria-selected', String(active));
     b.tabIndex = active ? 0 : -1;
   });
-  $('#canvas-toolbar').hidden = next !== 'edit';
+  syncToolbarView($('#canvas-toolbar'), next, splitView);
   $('#batch').hidden = next !== 'batch';
   $('#stage').hidden = next === 'batch';
   $('#statusbar').hidden = next === 'batch';
@@ -293,14 +302,23 @@ document.querySelectorAll('[role="tablist"]').forEach((tablist) => {
   });
 });
 
-// Clicking statusbar warnings jumps straight to print simulation.
-$('#status-warnings').addEventListener('click', () => {
-  if ($('#status-warnings').textContent) showView('sim');
+// Warnings jump to the affected elements; Alt-click keeps the direct simulation route.
+$('#status-warnings').addEventListener('click', (event) => {
+  if (!$('#status-warnings').textContent) return;
+  if (event.altKey) {
+    showView('sim');
+    return;
+  }
+  showView('edit');
+  setMobileView('canvas');
+  editor.focusElements(statusWarningIds);
 });
 $('#status-warnings').addEventListener('keydown', (event) => {
   if ((event.key === 'Enter' || event.key === ' ') && $('#status-warnings').textContent) {
     event.preventDefault();
-    showView('sim');
+    showView('edit');
+    setMobileView('canvas');
+    editor.focusElements(statusWarningIds);
   }
 });
 

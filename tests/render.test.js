@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { PATTERNS, encodeCode128, encodeCode128Symbols } from '../src/render/code128.js';
 import { layoutCode, layoutCode128, layoutQr } from '../src/render/barcodeLayout.js';
 import { layoutText } from '../src/render/textLayout.js';
-import { rectGeometry, buildScene } from '../src/render/scene.js';
+import { rectGeometry, buildScene, warningElementIds } from '../src/render/scene.js';
+import { renderCarrierCanvas, renderPrintCanvas } from '../src/render/printCanvas.js';
 import { createDefaultTemplate } from '../src/model/schema.js';
 import { loadVendor, fakeMeasurer } from './helpers.js';
 
@@ -156,4 +157,65 @@ test('scene reports missing fields, unreadable codes and text overflow', () => {
   assert.equal(scene.items.find((i) => i.id === 'code').value, '');
   const long = buildScene(t, { titel: 'T', nr: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' }, services);
   assert.ok(long.warnings.includes('quietZone'));
+});
+
+test('scene resolves numbered series placeholders with the shared print context', () => {
+  const t = createDefaultTemplate('50x30');
+  t.elements = [{ ...t.elements[0], value: '{{_nr}}/{{_nr04}}/{{_gesamt}}/{{_datum}}/{{_monat}}/{{_jahr}}/{{missing}}' }];
+  const scene = buildScene(t, {}, services, {
+    nr: 2, total: 12, date: new Date(2025, 0, 7),
+  });
+  assert.equal(scene.items[0].value, '2/0002/12/07.01.2025/01/2025/2025/');
+  assert.deepEqual(scene.missingFields, ['missing']);
+});
+
+test('single-label and carrier rendering pass each series item context into the shared scene', () => {
+  const template = createDefaultTemplate('50x30');
+  template.elements = [{ ...template.elements[0], value: '{{_nr}}' }];
+  const drawnValues = [];
+  const createCanvas = (width, height) => {
+    const ctx = {
+      fillText: (value) => drawnValues.push(value),
+      fillRect() {},
+      beginPath() {},
+      rect() {},
+      clip() {},
+      save() {},
+      restore() {},
+      translate() {},
+      rotate() {},
+      drawImage() {},
+    };
+    return { width, height, getContext: () => ctx };
+  };
+  const options = { binarize: false, services, createCanvas };
+  const single = renderPrintCanvas(template, {}, null, 'top', {
+    ...options, context: { nr: 2, total: 2, date: new Date(2025, 0, 7) },
+  });
+  assert.equal(single.scene.items[0].value, '2');
+
+  renderCarrierCanvas(template, {
+    slots: [
+      { x: 0, y: 0, widthMm: 50, heightMm: 30, item: { data: {}, context: { nr: 1, total: 2, date: new Date(2025, 0, 7) } } },
+      { x: 0, y: 0, widthMm: 50, heightMm: 30, item: { data: {}, context: { nr: 2, total: 2, date: new Date(2025, 0, 7) } } },
+    ],
+  }, null, 'top', options);
+  assert.deepEqual(drawnValues, ['2', '1', '2']);
+});
+
+test('warning targets include every element carrying the requested warning', () => {
+  const scene = {
+    missingFields: ['code', 'serial'],
+    items: [
+      { id: 'text-1', type: 'text', warnings: ['missingFields', 'overflow'], missing: ['code'] },
+      { id: 'text-2', type: 'text', warnings: ['missingFields'], missing: ['serial'] },
+      { id: 'qr-1', type: 'qr', warnings: ['quietZone'], missing: [] },
+      { id: 'barcode-1', type: 'barcode', warnings: ['encodeError'], missing: [] },
+      { id: 'text-ok', type: 'text', warnings: [], missing: [] },
+    ],
+  };
+  assert.deepEqual(warningElementIds(scene, 'missingFields'), ['text-1', 'text-2']);
+  assert.deepEqual(warningElementIds(scene, 'overflow'), ['text-1']);
+  assert.deepEqual(warningElementIds(scene, 'quietZone'), ['qr-1']);
+  assert.deepEqual(warningElementIds(scene, 'encodeError'), ['barcode-1']);
 });

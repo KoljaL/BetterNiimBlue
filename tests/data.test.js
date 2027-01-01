@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveValue, extractFields, parseJsonRecords } from '../src/data/merge.js';
+import {
+  createSeriesItems, extractFields, parseJsonRecords, placeholderOptions, resolveValue,
+} from '../src/data/merge.js';
 import { parseCsv, detectDelimiter, parseTable, autoMap, applyMapping } from '../src/data/csvImport.js';
 import { createDefaultTemplate } from '../src/model/schema.js';
 
@@ -14,6 +16,48 @@ test('missing, null and prototype fields render as empty strings and are reporte
 
 test('template fields are unique', () => {
   assert.deepEqual(extractFields(createDefaultTemplate()), ['titel', 'nr']);
+});
+
+test('placeholder options combine record and template fields in stable unique order', () => {
+  const template = createDefaultTemplate();
+  template.elements[0].value = '{{vorlage}} {{titel}} {{_nr}}';
+  assert.deepEqual(
+    placeholderOptions([{ artikel: 'Mutter', titel: 'M3' }, { ort: 'Lager', artikel: 'Schraube' }], template),
+    ['artikel', 'titel', 'ort', 'vorlage', 'nr', '_nr', '_nr04', '_gesamt', '_datum', '_monat', '_jahr'],
+  );
+});
+
+test('system placeholders are formatted independently from record fields', () => {
+  const context = { nr: 12, total: 28, date: new Date(2025, 0, 7) };
+  const result = resolveValue(
+    '{{_nr}}|{{_nr04}}|{{_gesamt}}|{{_datum}}|{{_monat}}|{{_jahr}}|{{_extra}}',
+    { _nr: 'record value', _extra: 'normal field' },
+    context,
+  );
+  assert.equal(result.text, '12|0012|28|07.01.2025|01/2025|2025|normal field');
+  assert.deepEqual(result.missing, []);
+  assert.deepEqual(
+    extractFields({ elements: [{ value: '{{_nr}} {{_custom}} {{code}}' }] }),
+    ['_custom', 'code'],
+  );
+});
+
+test('series item contexts count every copy in order and share the total', () => {
+  const date = new Date(2025, 0, 7);
+  const items = createSeriesItems([
+    { index: 3, data: { sku: 'A' }, copies: 2 },
+    { index: 8, data: { sku: 'B' }, copies: 1 },
+  ], date);
+  assert.deepEqual(items.map(({ index, copyIndex, copies, context }) => [
+    index, copyIndex, copies, context.nr, context.total, context.date,
+  ]), [
+    [3, 1, 1, 1, 3, date],
+    [3, 2, 1, 2, 3, date],
+    [8, 1, 1, 3, 3, date],
+  ]);
+  assert.deepEqual(items.map((item) => resolveValue('{{_nr}}/{{_nr04}}', item.data, item.context).text), [
+    '1/0001', '2/0002', '3/0003',
+  ]);
 });
 
 test('JSON records must be an array of objects', () => {

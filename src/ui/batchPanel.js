@@ -1,8 +1,8 @@
 /** Data import (JSON/CSV/TSV), column mapping, contact sheet and PNG export. */
 import { parseTable, autoMap, applyMapping } from '../data/csvImport.js';
-import { extractFields, parseJsonRecords } from '../data/merge.js';
+import { createSeriesItems, extractFields, hasSystemPlaceholders, parseJsonRecords } from '../data/merge.js';
 import { renderPrintCanvas } from '../render/printCanvas.js';
-import { buildScene, WARNING_LABELS } from '../render/scene.js';
+import { buildScene, warningElementIds, WARNING_LABELS } from '../render/scene.js';
 import { renderCarrierCanvas } from '../render/printCanvas.js';
 import { calculateLayout, packSeries } from '../model/layout.js';
 import { h, select, toast, downloadBlob } from './dom.js';
@@ -39,7 +39,7 @@ export function composeContactSheets(canvases, columns) {
 
 const recordSummary = (record) => Object.values(record).filter((v) => v !== '' && v != null).slice(0, 3).join(' · ');
 
-export function createBatchPanel({ host, store, onOpenRecord, onPrint }) {
+export function createBatchPanel({ host, toolbarHost, store, onOpenRecord, onPrint }) {
   let mode = 'sim';
   let columns = 3;
   let csv = null;
@@ -128,7 +128,7 @@ export function createBatchPanel({ host, store, onOpenRecord, onPrint }) {
   }, label));
   const filtersBar = h('div', { class: 'batch-filters' }, searchInput, ...filterChips);
 
-  const toolbar = h('div', { class: 'batch-toolbar' },
+  const toolbar = h('div', { class: 'batch-toolbar toolbar-batch-actions' },
     h('button', { type: 'button', onclick: () => setAll(true) }, 'Alle'),
     h('button', { type: 'button', onclick: () => setAll(false) }, 'Keine'),
     h('label', {}, 'Vorschau ', select([['sim', '1-Bit-Simulation'], ['layout', 'Layout']], mode, (v) => { mode = v; renderGrid(); })),
@@ -142,11 +142,11 @@ export function createBatchPanel({ host, store, onOpenRecord, onPrint }) {
 
   host.append(
     setupWrap,
-    toolbar,
     filtersBar,
     summary,
     grid,
   );
+  toolbarHost.append(toolbar);
 
   function importText(text, name) {
     try {
@@ -259,7 +259,10 @@ export function createBatchPanel({ host, store, onOpenRecord, onPrint }) {
     invalidate();
   }
 
-  const renderLabel = (data) => renderPrintCanvas(store.state.template, data, null, 'top', { binarize: mode === 'sim' });
+  const renderLabel = (data, context) => renderPrintCanvas(store.state.template, data, null, 'top', {
+    binarize: mode === 'sim',
+    context,
+  });
 
   async function exportPng() {
     const items = selectedItems();
@@ -268,8 +271,9 @@ export function createBatchPanel({ host, store, onOpenRecord, onPrint }) {
       return;
     }
     const template = store.state.template;
+    const numberedItems = hasSystemPlaceholders(template) ? createSeriesItems(items) : items;
     if (template.layout?.mode === 'multiple') {
-      const packed = packSeries(items, template.label, template.layout);
+      const packed = packSeries(numberedItems, template.label, template.layout);
       if (packed.errors?.length) {
         toast(packed.errors.join(' '), 'error');
         return;
@@ -290,7 +294,10 @@ export function createBatchPanel({ host, store, onOpenRecord, onPrint }) {
       toast(`${packed.pages.length} Trägerflächen exportiert`);
       return;
     }
-    const sheets = composeContactSheets(items.map((item) => renderLabel(item.data)), columns);
+    const contexts = new Map(numberedItems.map((item) => [item.index ?? null, item.context]));
+    const sheets = composeContactSheets(items.map((item) => renderLabel(
+      item.data, contexts.get(item.index ?? null),
+    )), columns);
     for (const [i, sheet] of sheets.entries()) {
       const blob = await new Promise((resolve) => sheet.toBlob(resolve, 'image/png'));
       if (!blob) {
@@ -323,7 +330,7 @@ export function createBatchPanel({ host, store, onOpenRecord, onPrint }) {
       : `Keine Datensätze – Vorschau des aktuellen Etiketts · ${warningCount ? 'mit Warnungen' : 'ohne Warnungen'}${filterSuffix}`;
   }
 
-  function card(data, index, scene) {
+  function card(data, index, scene, context) {
     const options = index === null ? { selected: singleSelected, copies: singleCopies } : store.state.recordOptions[index];
     const set = (patch) => {
       if (index === null) {
@@ -338,7 +345,7 @@ export function createBatchPanel({ host, store, onOpenRecord, onPrint }) {
     const preview = h('button', {
       type: 'button', class: 'preview', title: 'Im Editor öffnen', onclick: () => onOpenRecord(index ?? 0),
     });
-    preview.render = () => preview.replaceChildren(renderLabel(data));
+    preview.render = () => preview.replaceChildren(renderLabel(data, context));
     // Placeholder with the label's aspect ratio until the card scrolls into view.
     preview.style.aspectRatio = `${scene.widthPx} / ${scene.heightPx}`;
 
@@ -357,9 +364,12 @@ export function createBatchPanel({ host, store, onOpenRecord, onPrint }) {
         })),
       ),
       preview,
-      h('div', { class: 'badges' }, scene.warnings.map((key) => h('span', {
+      h('div', { class: 'badges' }, scene.warnings.map((key) => h('button', {
+        type: 'button',
         class: `badge badge-${key}`,
         title: key === 'missingFields' ? scene.missingFields.join(', ') : WARNING_LABELS[key],
+        'aria-label': `Betroffene Elemente für „${WARNING_LABELS[key]}“ im Entwurf auswählen`,
+        onclick: () => onOpenRecord(index ?? 0, warningElementIds(scene, key)),
       }, key === 'missingFields' ? `${WARNING_LABELS[key]}: ${scene.missingFields.join(', ')}` : WARNING_LABELS[key]))),
     );
   }
@@ -372,6 +382,17 @@ export function createBatchPanel({ host, store, onOpenRecord, onPrint }) {
     }));
     preview.style.aspectRatio = `${template.layout.carrierWidthMm} / ${template.layout.carrierHeightMm}`;
     const used = page.slots.filter((slot) => slot.item);
+    const warningBadges = used.flatMap((slot) => {
+      const scene = buildScene(template, slot.item.data, undefined, slot.item.context);
+      const recordLabel = slot.item.index == null ? slot.item.label : `#${slot.item.index + 1}`;
+      return scene.warnings.map((key) => h('button', {
+        type: 'button',
+        class: `badge badge-${key}`,
+        title: key === 'missingFields' ? scene.missingFields.join(', ') : WARNING_LABELS[key],
+        'aria-label': `${recordLabel}: betroffene Elemente für „${WARNING_LABELS[key]}“ im Entwurf auswählen`,
+        onclick: () => onOpenRecord(slot.item.index ?? 0, warningElementIds(scene, key)),
+      }, `${recordLabel}: ${key === 'missingFields' ? `${WARNING_LABELS[key]}: ${scene.missingFields.join(', ')}` : WARNING_LABELS[key]}`));
+    });
     return h('div', { class: 'card' },
       h('div', { class: 'card-head' },
         h('strong', {}, `Trägerfläche ${page.carrierIndex}`),
@@ -380,6 +401,7 @@ export function createBatchPanel({ host, store, onOpenRecord, onPrint }) {
       preview,
       h('div', { class: 'badges' },
         h('span', { class: 'badge', title: used.map((slot) => slot.item.label).join(', ') }, used.map((slot) => slot.item.label).join(' · ') || 'leer'),
+        warningBadges,
       ),
     );
   }
@@ -396,9 +418,11 @@ export function createBatchPanel({ host, store, onOpenRecord, onPrint }) {
     }, { root: null, rootMargin: '200px' });
 
     const { records, recordOptions, template } = store.state;
+    const items = selectedItems();
+    const numberedItems = hasSystemPlaceholders(template) ? createSeriesItems(items) : items;
     const query = searchQuery.trim().toLowerCase();
     if (template.layout?.mode === 'multiple') {
-      const packed = packSeries(selectedItems(), template.label, template.layout);
+      const packed = packSeries(numberedItems, template.label, template.layout);
       warningCount = 0;
       const pagesToShow = [];
       if (packed.pages) {
@@ -406,7 +430,7 @@ export function createBatchPanel({ host, store, onOpenRecord, onPrint }) {
           let pageHasWarning = false;
           for (const slot of page.slots) {
             if (!slot.item) continue;
-            const scene = buildScene(template, slot.item.data);
+            const scene = buildScene(template, slot.item.data, undefined, slot.item.context);
             if (scene.warnings.length) {
               warningCount += 1;
               pageHasWarning = true;
@@ -434,10 +458,12 @@ export function createBatchPanel({ host, store, onOpenRecord, onPrint }) {
       return;
     }
     const list = records.length ? records.map((r, i) => [r, i]) : [[{}, null]];
+    const contextByIndex = new Map(numberedItems.map((item) => [item.index ?? null, item.context]));
     warningCount = 0;
     const cards = [];
     for (const [data, index] of list) {
-      const scene = buildScene(store.state.template, data);
+      const context = contextByIndex.get(index);
+      const scene = buildScene(store.state.template, data, undefined, context);
       const hasWarnings = scene.warnings.length > 0;
       if (hasWarnings) warningCount += 1;
       const isSelected = index === null ? singleSelected : Boolean(recordOptions[index]?.selected);
@@ -447,7 +473,7 @@ export function createBatchPanel({ host, store, onOpenRecord, onPrint }) {
         const hay = `${index === null ? 'etikett' : `#${index + 1}`} ${Object.values(data).filter((v) => v != null).join(' ')}`.toLowerCase();
         if (!hay.includes(query)) continue;
       }
-      cards.push(card(data, index, scene));
+      cards.push(card(data, index, scene, context));
     }
     visibleCount = cards.length;
     if (cards.length) grid.replaceChildren(...cards);

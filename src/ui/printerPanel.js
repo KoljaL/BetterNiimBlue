@@ -3,6 +3,7 @@ import { createJob, createJobControl, pendingEntries, failedEntries } from '../p
 import { renderPrintCanvas, renderCalibrationCanvas, fitToPrinthead, DEFAULT_CALIBRATION } from '../render/printCanvas.js';
 import { renderCarrierCanvas } from '../render/printCanvas.js';
 import { calculateLayout, packSeries, planCarrierLayouts, scaleTemplate } from '../model/layout.js';
+import { createSeriesItems, hasSystemPlaceholders } from '../data/merge.js';
 import { loadCalibration, saveCalibration } from '../state.js';
 import { h, select, toast } from './dom.js';
 
@@ -71,7 +72,9 @@ export function createPrinterPanel({
       }), direction);
       return fitToPrinthead(canvas, direction, profile.printheadPx);
     }
-    const canvas = renderPrintCanvas(template, item.data, loadCalibration(storage, profile.model, template.label), direction);
+    const canvas = renderPrintCanvas(template, item.data, loadCalibration(storage, profile.model, template.label), direction, {
+      context: item.context,
+    });
     return fitToPrinthead(canvas, direction, profile.printheadPx);
   };
 
@@ -598,6 +601,7 @@ export function createPrinterPanel({
     }
     const template = structuredClone(store.state.template);
     let printItemsSnapshot = items.map((i) => structuredClone(i));
+    if (hasSystemPlaceholders(template)) printItemsSnapshot = createSeriesItems(printItemsSnapshot);
     if (template.layout?.mode === 'multiple') {
       const calculated = calculateLayout(template.label, template.layout);
       if (calculated.errors.length) {

@@ -144,10 +144,10 @@ function prepare(width, height, calibration, dpi, contentWidth, contentHeight, c
  * @returns HTMLCanvasElement padded along the print head axis; `canvas.scene` carries warnings.
  */
 export function renderPrintCanvas(template, record, calibration, printDirection = 'top', options = {}) {
-  const { binarize = true, services, createCanvas = createDomCanvas } = options;
+  const { binarize = true, services, createCanvas = createDomCanvas, context } = options;
   const { width, height, contentWidth, contentHeight } = getPrintSize(template.label, printDirection);
   const { canvas, ctx } = prepare(width, height, calibration, template.label.dpi, contentWidth, contentHeight, createCanvas);
-  const scene = buildScene(template, record, services);
+  const scene = buildScene(template, record, services, context);
   drawScene(ctx, scene);
   ctx.restore();
   if (binarize) binarizeCanvas(canvas, template.print.threshold);
@@ -156,7 +156,7 @@ export function renderPrintCanvas(template, record, calibration, printDirection 
 }
 
 export function renderCarrierCanvas(template, page, calibration, printDirection = 'top', options = {}) {
-  const { binarize = true, services, createCanvas = createDomCanvas, guides = false } = options;
+  const { binarize = true, services, createCanvas = createDomCanvas, guides = false, context } = options;
   const layout = template.layout;
   const carrier = {
     widthMm: layout?.carrierWidthMm ?? template.label.widthMm,
@@ -175,7 +175,7 @@ export function renderCarrierCanvas(template, page, calibration, printDirection 
     labelCtx.imageSmoothingEnabled = false;
     labelCtx.fillStyle = '#ffffff';
     labelCtx.fillRect(0, 0, labelWidth, labelHeight);
-    const scene = buildScene(template, slot.item.data, services);
+    const scene = buildScene(template, slot.item.data, services, slot.item.context ?? context);
     drawScene(labelCtx, scene);
     if (binarize) binarizeCanvas(labelCanvas, template.print.threshold);
 
@@ -209,7 +209,8 @@ export function renderCarrierCanvas(template, page, calibration, printDirection 
 
   ctx.restore();
   if (binarize) binarizeCanvas(canvas, template.print.threshold);
-  canvas.scene = buildScene(template, page.slots.find((slot) => slot.item)?.item.data ?? {}, services);
+  const firstItem = page.slots.find((slot) => slot.item)?.item;
+  canvas.scene = buildScene(template, firstItem?.data ?? {}, services, firstItem?.context ?? context);
   return canvas;
 }
 

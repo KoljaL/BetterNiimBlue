@@ -1,11 +1,14 @@
 /** Property sidebars: Element tab for the selection, Etikett tab for label size and carrier layout. */
 import { FONT_FAMILIES, PRESETS } from '../model/schema.js';
-import { extractFields } from '../data/merge.js';
+import { extractFields, placeholderOptions } from '../data/merge.js';
 import { roundMm } from '../model/units.js';
-import { reorderElements } from '../state.js';
+import {
+  alignElements, centerOnLabel, distributeElements, fitElementsToMargins, makeQrSquare, movableIds, reorderElements,
+} from '../state.js';
 import { h } from './dom.js';
 
 const TYPE_NAMES = { text: 'Text', rect: 'Rechteck', line: 'Linie', qr: 'QR-Code', barcode: 'Code 128' };
+const TYPE_ICONS = { text: 'T', rect: '□', line: '╱', qr: '⊞', barcode: '║', ellipse: '◯', svg: '◯' };
 
 const num = (prop, label, extra = {}) => ({ prop, label, type: 'number', step: 0.1, ...extra });
 const choice = (prop, label, options) => ({ prop, label, type: 'select', options });
@@ -83,6 +86,10 @@ export function createInspector({ elementHost, labelHost, layoutHost, store, com
   let elementKey = null;
   let elementBindings = [];
   let labelBindings = [];
+  const layersHost = h('div', { class: 'layer-list' });
+  const layersSection = h('details', { class: 'panel-section layer-panel' },
+    h('summary', {}, 'Ebenen'),
+    layersHost);
 
   function control(field, read, write, undoKey, registry) {
     let input;
@@ -127,6 +134,32 @@ export function createInspector({ elementHost, labelHost, layoutHost, store, com
     sync();
 
     if (field.type === 'checkbox') return h('label', { class: 'check wide' }, input, field.label);
+    if (field.type === 'textarea' && field.prop === 'value') {
+      input.id = 'element-value-input';
+      const chips = h('div', { class: 'placeholder-chips', role: 'group', 'aria-label': 'Platzhalter einfügen' });
+      const syncChips = () => {
+        const options = placeholderOptions(store.state.records, store.state.template);
+        chips.replaceChildren(...options.map((name) => h('button', {
+          type: 'button',
+          class: 'placeholder-chip',
+          'aria-label': `Platzhalter {{${name}}} einfügen`,
+          title: `{{${name}}} an der Cursorposition einfügen`,
+          onclick: () => {
+            const start = input.selectionStart ?? input.value.length;
+            const end = input.selectionEnd ?? start;
+            const placeholder = `{{${name}}}`;
+            input.setRangeText(placeholder, start, end, 'end');
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+            input.focus();
+            input.setSelectionRange(start + placeholder.length, start + placeholder.length);
+          },
+        }, `{{${name}}}`)));
+      };
+      registry.push(syncChips);
+      syncChips();
+      return h('div', { class: 'field wide' },
+        h('label', { for: input.id }, field.label), input, chips);
+    }
     return h('label', { class: `field${field.wide ? ' wide' : ''}` }, h('span', {}, field.label), input);
   }
 
@@ -141,6 +174,139 @@ export function createInspector({ elementHost, labelHost, layoutHost, store, com
       h('button', { type: 'button', onclick: move(-1), 'aria-label': 'Eine Ebene nach hinten', title: 'Eine Ebene nach hinten' }, '↓'),
       h('button', { type: 'button', onclick: move(-1, true), 'aria-label': 'Ganz nach hinten', title: 'Ganz nach hinten' }, '⤓ Hinten'),
     );
+  }
+
+  function arrangementTools(ids) {
+    const buttons = [];
+    const makeButton = (label, title, action, needsThree = false) => {
+      const button = h('button', {
+        type: 'button',
+        'aria-label': label,
+        title,
+        onclick: () => update((t) => action(t, ids)),
+      }, label);
+      const sync = () => {
+        const count = movableIds(store.state.template, ids).length;
+        button.disabled = needsThree ? count < 3 : count < 1;
+      };
+      elementBindings.push(sync);
+      sync();
+      buttons.push(button);
+      return button;
+    };
+    const align = (mode) => (t, selected) => alignElements(t, selected, mode);
+    const center = (axis) => (t, selected) => centerOnLabel(t, selected, axis);
+    const distribute = (axis) => (t, selected) => distributeElements(t, selected, axis);
+    return h('div', { class: 'arrange-tools' },
+      h('div', { class: 'arrange-row' },
+        makeButton('← Links', 'Links ausrichten', align('left')),
+        makeButton('X-Mitte', 'Horizontal zentrieren', align('centerX')),
+        makeButton('Rechts →', 'Rechts ausrichten', align('right')),
+        makeButton('↑ Oben', 'Oben ausrichten', align('top')),
+        makeButton('Y-Mitte', 'Vertikal zentrieren', align('centerY')),
+        makeButton('Unten ↓', 'Unten ausrichten', align('bottom'))),
+      h('div', { class: 'arrange-row' },
+        makeButton('Etikett: X', 'Auf dem Etikett horizontal zentrieren', center('x')),
+        makeButton('Y', 'Auf dem Etikett vertikal zentrieren', center('y')),
+        makeButton('Beides', 'Auf dem Etikett horizontal und vertikal zentrieren', center('both')),
+        makeButton('Horizontal verteilen', 'Horizontal verteilen', distribute('x'), true),
+        makeButton('Vertikal verteilen', 'Vertikal verteilen', distribute('y'), true)));
+  }
+
+  function fitButtons(ids) {
+    const makeButton = (label, axis) => {
+      const button = h('button', {
+        type: 'button',
+        onclick: () => update((t) => fitElementsToMargins(t, ids, axis)),
+      }, label);
+      const sync = () => { button.disabled = movableIds(store.state.template, ids).length === 0; };
+      elementBindings.push(sync);
+      sync();
+      return button;
+    };
+    return h('div', { class: 'buttons' },
+      makeButton('Breite füllen', 'x'),
+      makeButton('Höhe füllen', 'y'));
+  }
+
+  function squareQrButton(id) {
+    const button = h('button', {
+      type: 'button',
+      onclick: () => update((t) => makeQrSquare(t, [id])),
+    }, 'Quadratisch machen');
+    const sync = () => { button.disabled = movableIds(store.state.template, [id]).length === 0; };
+    elementBindings.push(sync);
+    sync();
+    return button;
+  }
+
+  function layerPreview(el) {
+    if (el.value === undefined) return TYPE_NAMES[el.type] ?? el.type;
+    const value = String(el.value).replace(/\s+/g, ' ').trim();
+    return value.length > 32 ? `${value.slice(0, 32)}…` : value;
+  }
+
+  function renderLayers() {
+    const elements = store.state.template.elements;
+    const selected = new Set(store.state.selectedIds);
+    const frontToBack = elements.map((el, index) => ({ el, index })).reverse();
+    layersHost.replaceChildren(...frontToBack.map(({ el, index }) => {
+      const isSelected = selected.has(el.id);
+      const idsToMove = isSelected ? [...selected] : [el.id];
+      const name = el.name || el.id;
+      const typeName = TYPE_NAMES[el.type] ?? el.type;
+      const selectButton = h('button', {
+        type: 'button',
+        class: `layer-main${isSelected ? ' selected' : ''}`,
+        'aria-label': `${typeName}: ${name}, ${layerPreview(el)}`,
+        'aria-pressed': String(isSelected),
+        title: `${typeName}: ${name}`,
+        onclick: (event) => {
+          if (event.shiftKey || event.ctrlKey || event.metaKey) {
+            const next = new Set(store.state.selectedIds);
+            if (next.has(el.id)) next.delete(el.id);
+            else next.add(el.id);
+            store.select([...next]);
+          } else {
+            store.select([el.id]);
+          }
+        },
+      },
+      h('span', { class: 'layer-icon', 'aria-hidden': 'true' }, TYPE_ICONS[el.type] ?? '◯'),
+      h('span', { class: 'layer-description' },
+        h('span', { class: 'layer-name' }, name),
+        h('span', { class: 'layer-preview' }, layerPreview(el))),
+      el.groupId && h('span', { class: 'layer-group' }, 'Gruppe'));
+      const lockButton = h('button', {
+        type: 'button',
+        class: 'layer-action',
+        'aria-label': el.locked ? `${name} entsperren` : `${name} sperren`,
+        title: el.locked ? 'Element entsperren' : 'Element sperren',
+        onclick: (event) => {
+          event.stopPropagation();
+          update((t) => {
+            const target = t.elements.find((item) => item.id === el.id);
+            if (target) target.locked = !target.locked;
+          });
+        },
+      }, el.locked ? '🔒' : '🔓');
+      const reorderButton = (direction, label, disabled) => h('button', {
+        type: 'button',
+        class: 'layer-action',
+        'aria-label': `${name} ${label === '↑' ? 'nach vorne' : 'nach hinten'}`,
+        title: `${label === '↑' ? 'Eine Ebene nach vorne' : 'Eine Ebene nach hinten'}`,
+        disabled,
+        onclick: (event) => {
+          event.stopPropagation();
+          update((t) => reorderElements(t, idsToMove, direction));
+        },
+      }, label);
+      return h('div', { class: `layer-row${isSelected ? ' selected' : ''}` },
+        selectButton,
+        lockButton,
+        reorderButton(1, '↑', index === elements.length - 1),
+        reorderButton(-1, '↓', index === 0));
+    }));
   }
 
   function buildSingle(el) {
@@ -167,7 +333,10 @@ export function createInspector({ elementHost, labelHost, layoutHost, store, com
       el.value !== undefined && h('p', { class: 'help' }, 'Platzhalter: {{feldname}} wird durch den Datensatz ersetzt.'),
       el.groupId && h('p', { class: 'help' }, 'Teil einer Gruppe (Alt+Klick wählt einzeln).'),
       h('h3', {}, 'Anordnen'),
-      arrangeButtons([id]),
+      arrangementTools([id]),
+      el.type === 'qr' && h('div', { class: 'buttons' }, squareQrButton(id)),
+      h('h3', {}, 'Einpassen'),
+      fitButtons([id]),
       h('div', { class: 'buttons' },
         h('button', { type: 'button', onclick: () => commands.duplicate() }, 'Duplizieren'),
         el.groupId && h('button', { type: 'button', onclick: () => commands.ungroup() }, 'Gruppierung lösen'),
@@ -193,7 +362,9 @@ export function createInspector({ elementHost, labelHost, layoutHost, store, com
         h('button', { type: 'button', onclick: () => commands.ungroup() }, 'Gruppierung lösen'),
       ),
       h('h3', {}, 'Anordnen'),
-      arrangeButtons(ids),
+      arrangementTools(ids),
+      h('h3', {}, 'Einpassen'),
+      fitButtons(ids),
       h('div', { class: 'buttons' },
         h('button', { type: 'button', onclick: () => commands.duplicate() }, 'Duplizieren'),
         h('button', { type: 'button', class: 'danger', onclick: () => commands.remove() }, 'Löschen'),
@@ -256,10 +427,11 @@ export function createInspector({ elementHost, labelHost, layoutHost, store, com
       const content = elements.length === 0 ? buildEmptyElement()
         : elements.length === 1 ? buildSingle(elements[0])
           : buildMulti(elements.map((e) => e.id));
-      elementHost.replaceChildren(...content.filter(Boolean));
+      elementHost.replaceChildren(...content.filter(Boolean), layersSection);
     } else {
       elementBindings.forEach((sync) => sync());
     }
+    renderLayers();
     labelBindings.forEach((sync) => sync());
   }
 

@@ -62,21 +62,23 @@
         </div>
       </div>
 
-      <div id="canvas-toolbar" class="canvas-toolbar" role="toolbar" aria-label="Entwurfswerkzeuge">
-        <div class="group">
+      <div id="canvas-toolbar" class="canvas-toolbar" role="toolbar" aria-label="Werkzeuge">
+        <div class="group toolbar-history">
           <button type="button" data-action="undo" aria-label="Rückgängig" title="Rückgängig (Strg/Cmd+Z)">↶</button>
           <button type="button" data-action="redo" aria-label="Wiederholen" title="Wiederholen (Strg/Cmd+Y)">↷</button>
         </div>
         <div class="toolbar-divider" aria-hidden="true"></div>
-        <div class="group">
+        <div class="group toolbar-view-group" data-toolbar-view="edit">
           <button type="button" data-add="text">+ Text</button>
           <button type="button" data-add="rect">+ Rechteck</button>
           <button type="button" data-add="line">+ Linie</button>
           <button type="button" data-add="qr">+ QR</button>
           <button type="button" data-add="barcode">+ Barcode</button>
         </div>
+        <div class="group toolbar-view-group" id="toolbar-sim" data-toolbar-view="sim"></div>
+        <div class="group toolbar-view-group" id="toolbar-batch-tools" data-toolbar-view="batch"></div>
         <div class="toolbar-divider" aria-hidden="true"></div>
-        <div class="group">
+        <div class="group toolbar-global">
           <label
             >Raster
             <select id="grid">

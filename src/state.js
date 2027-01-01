@@ -56,14 +56,165 @@ export function unionBounds(elements) {
 
 export function translateElement(el, dx, dy) {
   if (el.type === 'line') {
-    el.x1 = roundMm(el.x1 + dx);
-    el.x2 = roundMm(el.x2 + dx);
-    el.y1 = roundMm(el.y1 + dy);
-    el.y2 = roundMm(el.y2 + dy);
+    if (dx !== 0) {
+      el.x1 = roundMm(el.x1 + dx);
+      el.x2 = roundMm(el.x2 + dx);
+    }
+    if (dy !== 0) {
+      el.y1 = roundMm(el.y1 + dy);
+      el.y2 = roundMm(el.y2 + dy);
+    }
   } else {
-    el.x = roundMm(el.x + dx);
-    el.y = roundMm(el.y + dy);
+    if (dx !== 0) el.x = roundMm(el.x + dx);
+    if (dy !== 0) el.y = roundMm(el.y + dy);
   }
+}
+
+export function elementsIntersectingBounds(template, bounds) {
+  const x1 = Math.min(bounds.x, bounds.x + bounds.w);
+  const y1 = Math.min(bounds.y, bounds.y + bounds.h);
+  const x2 = Math.max(bounds.x, bounds.x + bounds.w);
+  const y2 = Math.max(bounds.y, bounds.y + bounds.h);
+  return template.elements.filter((el) => {
+    const box = getBounds(el);
+    return box.x <= x2 && box.x + box.w >= x1 && box.y <= y2 && box.y + box.h >= y1;
+  }).map((el) => el.id);
+}
+
+export function fitElementsToMargins(template, ids, axis) {
+  if (axis !== 'x' && axis !== 'y') throw new RangeError(`Ungültige Einpass-Achse: ${axis}`);
+  const { widthMm, heightMm, marginsMm } = template.label;
+  const left = marginsMm.left;
+  const top = marginsMm.top;
+  const right = Math.max(left + 1, widthMm - marginsMm.right);
+  const bottom = Math.max(top + 1, heightMm - marginsMm.bottom);
+  const movable = new Set(movableIds(template, ids));
+  const elements = template.elements.filter((el) => movable.has(el.id));
+  for (const el of elements) {
+    if (el.type === 'line') {
+      if (axis === 'x') {
+        el.x1 = left;
+        el.x2 = right;
+      } else {
+        el.y1 = top;
+        el.y2 = bottom;
+      }
+    } else if (axis === 'x') {
+      el.x = left;
+      el.w = right - left;
+    } else {
+      el.y = top;
+      el.h = bottom - top;
+    }
+  }
+  return elements.length;
+}
+
+export function makeQrSquare(template, ids) {
+  const { widthMm, heightMm, marginsMm } = template.label;
+  const maxWidth = Math.max(1, widthMm - marginsMm.left - marginsMm.right);
+  const maxHeight = Math.max(1, heightMm - marginsMm.top - marginsMm.bottom);
+  const movable = new Set(movableIds(template, ids));
+  const elements = template.elements.filter((el) => movable.has(el.id) && el.type === 'qr');
+  for (const el of elements) {
+    const side = roundMm(Math.max(1, Math.min(Math.max(el.w, el.h), maxWidth, maxHeight)));
+    const x = Math.max(marginsMm.left, Math.min(el.x + (el.w - side) / 2, widthMm - marginsMm.right - side));
+    const y = Math.max(marginsMm.top, Math.min(el.y + (el.h - side) / 2, heightMm - marginsMm.bottom - side));
+    el.x = roundMm(x);
+    el.y = roundMm(y);
+    el.w = side;
+    el.h = side;
+  }
+  return elements.length;
+}
+
+const ALIGNMENT_MODES = new Set(['left', 'centerX', 'right', 'top', 'centerY', 'bottom']);
+const ALIGNMENT_AXES = new Set(['x', 'y', 'both']);
+
+function requireAlignmentValue(value, allowed, kind) {
+  if (!allowed.has(value)) throw new RangeError(`Ungültige ${kind}: ${value}`);
+}
+
+function axisBounds(bounds, axis) {
+  return axis === 'x'
+    ? { start: bounds.x, end: bounds.x + bounds.w, center: bounds.x + bounds.w / 2 }
+    : { start: bounds.y, end: bounds.y + bounds.h, center: bounds.y + bounds.h / 2 };
+}
+
+function moveElements(elements, dxFor, dyFor) {
+  elements.forEach((el) => translateElement(el, dxFor(el), dyFor(el)));
+  return elements.length;
+}
+
+/** Aligns movable elements to one another, or a single element to the label. */
+export function alignElements(template, ids, mode) {
+  requireAlignmentValue(mode, ALIGNMENT_MODES, 'Ausrichtungsmodus');
+  const movable = new Set(movableIds(template, ids));
+  const elements = template.elements.filter((el) => movable.has(el.id));
+  if (!elements.length) return 0;
+
+  const horizontal = ['left', 'centerX', 'right'].includes(mode);
+  const axis = horizontal ? 'x' : 'y';
+  const bounds = elements.map(getBounds);
+  const label = template.label;
+  let target;
+
+  if (elements.length === 1) {
+    const margin = label.marginsMm;
+    if (mode === 'left') target = margin.left;
+    else if (mode === 'right') target = label.widthMm - margin.right;
+    else if (mode === 'top') target = margin.top;
+    else if (mode === 'bottom') target = label.heightMm - margin.bottom;
+    else target = (axis === 'x' ? label.widthMm : label.heightMm) / 2;
+  } else {
+    const box = unionBounds(elements);
+    const b = axisBounds(box, axis);
+    if (mode === 'left' || mode === 'top') target = b.start;
+    else if (mode === 'right' || mode === 'bottom') target = b.end;
+    else target = b.center;
+  }
+
+  const deltaFor = (el) => {
+    const value = axisBounds(getBounds(el), axis);
+    if (mode === 'left' || mode === 'top') return target - value.start;
+    if (mode === 'right' || mode === 'bottom') return target - value.end;
+    return target - value.center;
+  };
+  return moveElements(elements,
+    (el) => horizontal ? deltaFor(el) : 0,
+    (el) => horizontal ? 0 : deltaFor(el));
+}
+
+/** Centers the selected movable bounding box on the label along the requested axis. */
+export function centerOnLabel(template, ids, axis) {
+  requireAlignmentValue(axis, ALIGNMENT_AXES, 'Achse');
+  const movable = new Set(movableIds(template, ids));
+  const elements = template.elements.filter((el) => movable.has(el.id));
+  if (!elements.length) return 0;
+  const box = unionBounds(elements);
+  const dx = axis !== 'y' ? template.label.widthMm / 2 - (box.x + box.w / 2) : 0;
+  const dy = axis !== 'x' ? template.label.heightMm / 2 - (box.y + box.h / 2) : 0;
+  return moveElements(elements, () => dx, () => dy);
+}
+
+/** Distributes element centers evenly between the outer movable elements. */
+export function distributeElements(template, ids, axis) {
+  if (axis !== 'x' && axis !== 'y') throw new RangeError(`Ungültige Achse: ${axis}`);
+  const movable = new Set(movableIds(template, ids));
+  const elements = template.elements.filter((el) => movable.has(el.id));
+  if (elements.length < 3) return 0;
+
+  const ordered = elements
+    .map((el) => ({ el, center: axisBounds(getBounds(el), axis).center }))
+    .sort((a, b) => a.center - b.center || template.elements.indexOf(a.el) - template.elements.indexOf(b.el));
+  const first = ordered[0].center;
+  const last = ordered.at(-1).center;
+  const gap = (last - first) / (ordered.length - 1);
+  const positions = new Map(ordered.map(({ el }, index) => [el.id, first + gap * index]));
+
+  return moveElements(elements,
+    (el) => axis === 'x' ? positions.get(el.id) - axisBounds(getBounds(el), 'x').center : 0,
+    (el) => axis === 'y' ? positions.get(el.id) - axisBounds(getBounds(el), 'y').center : 0);
 }
 
 // ---- selection & grouping ---------------------------------------------------
@@ -98,16 +249,26 @@ export function nudge(template, ids, dx, dy) {
   return movable.size;
 }
 
-export function duplicateElements(template, ids, offsetMm = 1) {
+export function copyElements(template, ids) {
+  const selected = new Set(ids);
+  return structuredClone(template.elements.filter((e) => selected.has(e.id)));
+}
+
+export function pasteElements(template, sourceElements, offsetMm = 2) {
   const taken = new Set(template.elements.map((e) => e.id));
   const groupMap = new Map();
-  const copies = template.elements.filter((e) => ids.includes(e.id)).map((e) => {
+  const takenGroups = new Set(template.elements.map((e) => e.groupId).filter(Boolean));
+  const copies = sourceElements.map((e) => {
     const copy = structuredClone(e);
     copy.id = createId(e.type, taken);
     taken.add(copy.id);
     copy.locked = false;
     if (copy.groupId) {
-      if (!groupMap.has(copy.groupId)) groupMap.set(copy.groupId, createId('grp'));
+      if (!groupMap.has(copy.groupId)) {
+        const groupId = createId('grp', takenGroups);
+        takenGroups.add(groupId);
+        groupMap.set(copy.groupId, groupId);
+      }
       copy.groupId = groupMap.get(copy.groupId);
     }
     translateElement(copy, offsetMm, offsetMm);
@@ -115,6 +276,10 @@ export function duplicateElements(template, ids, offsetMm = 1) {
   });
   template.elements.push(...copies);
   return copies.map((c) => c.id);
+}
+
+export function duplicateElements(template, ids, offsetMm = 1) {
+  return pasteElements(template, template.elements.filter((e) => ids.includes(e.id)), offsetMm);
 }
 
 export function deleteElements(template, ids) {

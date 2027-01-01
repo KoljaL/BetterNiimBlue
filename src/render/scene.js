@@ -66,11 +66,11 @@ export function lineGeometry(el, dpi) {
 
 const boxPx = (el, dpi) => ({ x: mmToPx(el.x, dpi), y: mmToPx(el.y, dpi), w: mmToPx(el.w, dpi), h: mmToPx(el.h, dpi) });
 
-export function buildElement(el, record, dpi, services) {
+export function buildElement(el, record, dpi, services, context) {
   const item = { id: el.id, type: el.type, el, warnings: [], missing: [], placeholders: [] };
   let value = '';
   if (typeof el.value === 'string') {
-    const resolved = resolveValue(el.value, record);
+    const resolved = resolveValue(el.value, record, context);
     value = resolved.text;
     item.missing = resolved.missing;
     item.placeholders = findPlaceholders(el.value);
@@ -116,9 +116,9 @@ export function buildElement(el, record, dpi, services) {
   return item;
 }
 
-export function buildScene(template, record, services = getDefaultServices()) {
+export function buildScene(template, record, services = getDefaultServices(), context) {
   const { dpi } = template.label;
-  const items = template.elements.map((el) => buildElement(el, record ?? {}, dpi, services));
+  const items = template.elements.map((el) => buildElement(el, record ?? {}, dpi, services, context));
   return {
     widthPx: mmToPx(template.label.widthMm, dpi),
     heightPx: mmToPx(template.label.heightMm, dpi),
@@ -126,6 +126,14 @@ export function buildScene(template, record, services = getDefaultServices()) {
     warnings: [...new Set(items.flatMap((i) => i.warnings))],
     missingFields: [...new Set(items.flatMap((i) => i.missing))],
   };
+}
+
+export function warningElementIds(scene, warningKey) {
+  const missing = warningKey === 'missingFields' ? new Set(scene.missingFields) : null;
+  return scene.items
+    .filter((item) => item.warnings.includes(warningKey)
+      && (!missing || item.missing.some((field) => missing.has(field))))
+    .map((item) => item.id);
 }
 
 export const WARNING_LABELS = {

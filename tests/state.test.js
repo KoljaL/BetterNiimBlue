@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  createStore, nudge, movableIds, duplicateElements, groupElements, expandGroups, reorderElements,
+  createStore, nudge, movableIds, copyElements, duplicateElements, pasteElements, groupElements, expandGroups, reorderElements,
+  alignElements, centerOnLabel, distributeElements, elementsIntersectingBounds, fitElementsToMargins, makeQrSquare,
   loadCalibration, saveCalibration, loadBluetoothDevice, saveBluetoothDevice, clearBluetoothDevice, HISTORY_LIMIT,
   normalizeSettings,
 } from '../src/state.js';
@@ -77,6 +78,50 @@ test('duplicates get new ids and a new common group', () => {
   assert.notEqual(copies[0].groupId, groupId);
 });
 
+test('clipboard snapshots paste deleted grouped sources with fresh unlocked IDs and increasing offsets', () => {
+  const t = createDefaultTemplate();
+  t.elements = [
+    { id: 'first', type: 'rect', x: 1, y: 2, w: 3, h: 4, locked: true, groupId: 'old-group' },
+    { id: 'second', type: 'text', x: 5, y: 6, w: 7, h: 8, value: 'copied', groupId: 'old-group' },
+  ];
+  const clipboard = copyElements(t, ['first', 'second']);
+  t.elements = [];
+
+  const firstIds = pasteElements(t, clipboard);
+  const firstCopies = t.elements.filter((element) => firstIds.includes(element.id));
+  assert.equal(firstIds.length, 2);
+  assert.equal(new Set(firstIds).size, 2);
+  assert.deepEqual(firstCopies.map((element) => [element.x, element.y]), [[3, 4], [7, 8]]);
+  assert.ok(firstCopies.every((element) => element.locked === false));
+  assert.equal(firstCopies[0].groupId, firstCopies[1].groupId);
+  assert.notEqual(firstCopies[0].groupId, 'old-group');
+  assert.deepEqual(clipboard.map((element) => element.id), ['first', 'second']);
+
+  const secondIds = pasteElements(t, clipboard, 4);
+  const secondCopies = t.elements.filter((element) => secondIds.includes(element.id));
+  assert.ok(secondIds.every((id) => !firstIds.includes(id)));
+  assert.deepEqual(secondCopies.map((element) => [element.x, element.y]), [[5, 6], [9, 10]]);
+  assert.notEqual(secondCopies[0].groupId, firstCopies[0].groupId);
+  assert.deepEqual(pasteElements(t, []), []);
+});
+
+test('pasting is one undo step and selecting pasted elements is not a document change', () => {
+  const store = createStore({ storage: memoryStorage() });
+  const initialElements = structuredClone(store.state.template.elements);
+  const clipboard = copyElements(store.state.template, ['title']);
+  let pastedIds;
+
+  store.update((template) => { pastedIds = pasteElements(template, clipboard); });
+  store.select(pastedIds);
+  assert.equal(store.state.template.elements.length, initialElements.length + 1);
+  assert.deepEqual(store.state.selectedIds, pastedIds);
+  assert.equal(store.canUndo(), true);
+
+  store.undo();
+  assert.deepEqual(store.state.template.elements, initialElements);
+  assert.equal(store.canUndo(), false);
+});
+
 test('reordering keeps the relative order of the selection', () => {
   const t = createDefaultTemplate();
   const order = () => t.elements.map((e) => e.id);
@@ -84,6 +129,152 @@ test('reordering keeps the relative order of the selection', () => {
   assert.deepEqual(order(), ['divider', 'title', 'border', 'code', 'ean']);
   reorderElements(t, ['code'], -1, true);
   assert.equal(order()[0], 'code');
+});
+
+test('layer selection does not enter history and lock changes are undoable', () => {
+  const store = createStore({ storage: memoryStorage() });
+  store.select(['title']);
+  assert.equal(store.canUndo(), false);
+
+  store.update((t) => { t.elements.find((el) => el.id === 'title').locked = true; });
+  assert.equal(store.state.template.elements.find((el) => el.id === 'title').locked, true);
+  assert.deepEqual(store.state.selectedIds, ['title']);
+  assert.equal(store.canUndo(), true);
+
+  store.undo();
+  assert.equal(store.state.template.elements.find((el) => el.id === 'title').locked, false);
+  assert.deepEqual(store.state.selectedIds, ['title']);
+  store.redo();
+  assert.equal(store.state.template.elements.find((el) => el.id === 'title').locked, true);
+});
+
+test('single-element alignment uses label margins and label center', () => {
+  const t = createDefaultTemplate();
+  t.elements = [{ id: 'box', type: 'rect', x: 10.123, y: 8.456, w: 6, h: 4 }];
+  t.label.widthMm = 50;
+  t.label.heightMm = 30;
+  t.label.marginsMm = { top: 2, right: 3, bottom: 4, left: 5 };
+
+  alignElements(t, ['box'], 'left');
+  assert.equal(t.elements[0].x, 5);
+  assert.equal(t.elements[0].y, 8.456);
+  alignElements(t, ['box'], 'right');
+  assert.equal(t.elements[0].x, 41);
+  alignElements(t, ['box'], 'top');
+  assert.equal(t.elements[0].y, 2);
+  assert.equal(t.elements[0].x, 41);
+  alignElements(t, ['box'], 'bottom');
+  assert.equal(t.elements[0].y, 22);
+  alignElements(t, ['box'], 'centerX');
+  assert.equal(t.elements[0].x, 22);
+  alignElements(t, ['box'], 'centerY');
+  assert.equal(t.elements[0].y, 13);
+  centerOnLabel(t, ['box'], 'both');
+  assert.deepEqual([t.elements[0].x, t.elements[0].y], [22, 13]);
+});
+
+test('multi-element alignment uses shared bounds and moves lines geometrically', () => {
+  const t = createDefaultTemplate();
+  t.elements = [
+    { id: 'rect', type: 'rect', x: 4, y: 5, w: 6, h: 4 },
+    { id: 'text', type: 'text', x: 7, y: 9, w: 5, h: 3, value: 'x' },
+    { id: 'line', type: 'line', x1: 20, y1: 16, x2: 10, y2: 10 },
+  ];
+  alignElements(t, ['rect', 'line'], 'left');
+  assert.deepEqual([t.elements[0].x, t.elements[2].x1, t.elements[2].x2], [4, 14, 4]);
+  alignElements(t, ['rect', 'text', 'line'], 'left');
+  assert.equal(t.elements[1].x, 4);
+  const stable = structuredClone(t.elements);
+  alignElements(t, ['rect', 'text', 'line'], 'left');
+  assert.deepEqual(t.elements, stable);
+  alignElements(t, ['rect', 'text', 'line'], 'right');
+  assert.deepEqual([
+    t.elements[0].x + t.elements[0].w,
+    t.elements[1].x + t.elements[1].w,
+    Math.max(t.elements[2].x1, t.elements[2].x2),
+  ], [14, 14, 14]);
+  alignElements(t, ['rect', 'text', 'line'], 'centerY');
+  const centerY = t.elements[0].y + t.elements[0].h / 2;
+  assert.equal(t.elements[1].y + t.elements[1].h / 2, centerY);
+  assert.equal((Math.min(t.elements[2].y1, t.elements[2].y2) + Math.max(t.elements[2].y1, t.elements[2].y2)) / 2, centerY);
+});
+
+test('alignment ignores locked elements and remains one undo step without changing selection', () => {
+  const store = createStore({ storage: memoryStorage() });
+  store.state.template.elements = [
+    { id: 'a', type: 'rect', x: 4, y: 5, w: 2, h: 2 },
+    { id: 'b', type: 'rect', x: 12, y: 9, w: 2, h: 2 },
+    { id: 'locked', type: 'rect', x: 20, y: 20, w: 2, h: 2, locked: true },
+  ];
+  store.select(['a', 'b', 'locked']);
+  store.update((t) => alignElements(t, ['a', 'b', 'locked'], 'top'));
+  assert.deepEqual(store.state.selectedIds, ['a', 'b', 'locked']);
+  assert.equal(store.state.template.elements[2].y, 20);
+  store.undo();
+  assert.deepEqual(store.state.template.elements.slice(0, 2).map((el) => el.y), [5, 9]);
+  assert.equal(store.canUndo(), false);
+});
+
+test('distribution spaces centers evenly, keeps endpoints and translates full lines', () => {
+  const t = createDefaultTemplate();
+  t.elements = [
+    { id: 'first', type: 'rect', x: 0, y: 0, w: 2, h: 2 },
+    { id: 'middle', type: 'line', x1: 8, y1: 2, x2: 10, y2: 4 },
+    { id: 'last', type: 'rect', x: 22, y: 6, w: 2, h: 2 },
+    { id: 'locked', type: 'rect', x: 100, y: 100, w: 2, h: 2, locked: true },
+  ];
+  assert.equal(distributeElements(t, ['first', 'middle', 'last', 'locked'], 'x'), 3);
+  assert.deepEqual([t.elements[0].x, t.elements[1].x1, t.elements[1].x2, t.elements[2].x], [0, 11, 13, 22]);
+  assert.equal((t.elements[1].x1 + t.elements[1].x2) / 2, 12);
+  assert.equal(distributeElements(t, ['first', 'middle', 'last', 'locked'], 'y'), 3);
+  assert.equal((t.elements[1].y1 + t.elements[1].y2) / 2, 4);
+  assert.deepEqual([t.elements[1].y1, t.elements[1].y2], [3, 5]);
+  assert.deepEqual([t.elements[0].y, t.elements[2].y], [0, 6]);
+  assert.deepEqual([t.elements[3].x, t.elements[3].y], [100, 100]);
+  assert.equal(distributeElements(t, ['first', 'middle'], 'x'), 0);
+});
+
+test('marquee bounds select intersecting boxes and lines, including locked elements', () => {
+  const t = createDefaultTemplate();
+  t.elements = [
+    { id: 'box', type: 'rect', x: 4, y: 4, w: 2, h: 2 },
+    { id: 'line', type: 'line', x1: 8, y1: 4, x2: 8, y2: 10 },
+    { id: 'locked', type: 'rect', x: 9, y: 9, w: 2, h: 2, locked: true },
+    { id: 'outside', type: 'rect', x: 12, y: 12, w: 2, h: 2 },
+  ];
+  assert.deepEqual(elementsIntersectingBounds(t, { x: 10, y: 10, w: -5, h: -5 }), ['box', 'line', 'locked']);
+});
+
+test('fit actions use label margins for boxes and lines and skip locked elements', () => {
+  const t = createDefaultTemplate();
+  t.label.widthMm = 50;
+  t.label.heightMm = 30;
+  t.label.marginsMm = { top: 2, right: 3, bottom: 4, left: 5 };
+  t.elements = [
+    { id: 'box', type: 'rect', x: 10, y: 8, w: 4, h: 3 },
+    { id: 'line', type: 'line', x1: 11, y1: 7, x2: 14, y2: 12 },
+    { id: 'locked', type: 'rect', x: 20, y: 20, w: 3, h: 3, locked: true },
+  ];
+  assert.equal(fitElementsToMargins(t, ['box', 'line', 'locked'], 'x'), 2);
+  assert.deepEqual([t.elements[0].x, t.elements[0].w], [5, 42]);
+  assert.deepEqual([t.elements[1].x1, t.elements[1].x2], [5, 47]);
+  assert.deepEqual([t.elements[2].x, t.elements[2].w], [20, 3]);
+  assert.equal(fitElementsToMargins(t, ['box', 'line'], 'y'), 2);
+  assert.deepEqual([t.elements[0].y, t.elements[0].h], [2, 24]);
+  assert.deepEqual([t.elements[1].y1, t.elements[1].y2], [2, 26]);
+  assert.throws(() => fitElementsToMargins(t, ['box'], 'z'), /Einpass-Achse/);
+});
+
+test('making a QR square preserves its center and does not change locked QR codes', () => {
+  const t = createDefaultTemplate();
+  t.label.marginsMm = { top: 2, right: 3, bottom: 4, left: 5 };
+  t.elements = [
+    { id: 'qr', type: 'qr', x: 10, y: 8, w: 8, h: 4 },
+    { id: 'locked', type: 'qr', x: 20, y: 12, w: 6, h: 4, locked: true },
+  ];
+  assert.equal(makeQrSquare(t, ['qr', 'locked']), 1);
+  assert.deepEqual([t.elements[0].x, t.elements[0].y, t.elements[0].w, t.elements[0].h], [10, 6, 8, 8]);
+  assert.deepEqual([t.elements[1].x, t.elements[1].y, t.elements[1].w, t.elements[1].h], [20, 12, 6, 4]);
 });
 
 test('calibration is stored per printer model and label size', () => {
@@ -157,4 +348,12 @@ test('snapping prefers guides over the grid and resize keeps a minimum size', ()
   assert.deepEqual(snapAxis([9.8], [20], -1, 0), { delta: 0, guide: null });
   const same = (v) => v;
   assert.deepEqual(resizeBox({ x: 10, y: 10, w: 5, h: 5 }, 'nw', 20, 20, same, same), { x: 14, y: 14, w: 1, h: 1 });
+});
+
+test('QR corner resizing preserves the original aspect ratio when Shift is held', () => {
+  const same = (v) => v;
+  assert.deepEqual(
+    resizeBox({ x: 10, y: 10, w: 8, h: 4 }, 'se', 4, 8, same, same, 2),
+    { x: 10, y: 10, w: 24, h: 12 },
+  );
 });

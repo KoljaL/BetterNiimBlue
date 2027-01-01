@@ -1,12 +1,12 @@
 /** SVG editor (select, drag, resize, smart guides, nudging) and 1-bit print simulation. */
 import { mmToPx, pxToMm, roundMm } from '../model/units.js';
-import { buildScene, getDefaultServices, WARNING_LABELS } from '../render/scene.js';
+import { buildScene, getDefaultServices, warningElementIds, WARNING_LABELS } from '../render/scene.js';
 import { renderScene, svgEl } from '../render/svgRenderer.js';
 import { renderPrintCanvas, renderCarrierCanvas, fitToPrinthead } from '../render/printCanvas.js';
 import { calculateLayout } from '../model/layout.js';
 import {
-  getBounds, unionBounds, translateElement, expandGroups, movableIds, nudge,
-  duplicateElements, deleteElements, groupElements, ungroupElements,
+  getBounds, unionBounds, translateElement, expandGroups, movableIds, nudge, elementsIntersectingBounds,
+  copyElements, duplicateElements, pasteElements, deleteElements, groupElements, ungroupElements,
 } from '../state.js';
 import { h, isTextInput } from './dom.js';
 
@@ -49,7 +49,7 @@ export function guideTargets(template, movingIds) {
 }
 
 /** New box after dragging `handle` by (dx, dy), with snapping of the moving edges. */
-export function resizeBox(box, handle, dx, dy, snapX, snapY) {
+export function resizeBox(box, handle, dx, dy, snapX, snapY, aspectRatio = null) {
   let left = box.x;
   let right = box.x + box.w;
   let top = box.y;
@@ -58,10 +58,26 @@ export function resizeBox(box, handle, dx, dy, snapX, snapY) {
   if (handle.includes('e')) right = Math.max(snapX(right + dx), left + MIN_SIZE_MM);
   if (handle.includes('n')) top = Math.min(snapY(top + dy), bottom - MIN_SIZE_MM);
   if (handle.includes('s')) bottom = Math.max(snapY(bottom + dy), top + MIN_SIZE_MM);
+  if (aspectRatio > 0 && handle.length === 2) {
+    const width = right - left;
+    const height = bottom - top;
+    const useWidth = Math.abs(width - box.w) / box.w >= Math.abs(height - box.h) / box.h;
+    const minWidth = Math.max(MIN_SIZE_MM, MIN_SIZE_MM * aspectRatio);
+    const nextWidth = useWidth
+      ? Math.max(width, minWidth)
+      : Math.max(height, minWidth / aspectRatio) * aspectRatio;
+    const nextHeight = nextWidth / aspectRatio;
+    if (handle.includes('w')) left = right - nextWidth;
+    else right = left + nextWidth;
+    if (handle.includes('n')) top = bottom - nextHeight;
+    else bottom = top + nextHeight;
+  }
   return { x: roundMm(left), y: roundMm(top), w: roundMm(right - left), h: roundMm(bottom - top) };
 }
 
-export function createEditorCanvas({ host, store, getPrintProfile, onEditValue, onStatus, onZoomChange }) {
+export function createEditorCanvas({
+  host, store, getPrintProfile, onEditValue, onStatus, onZoomChange, simulationToolbarHost,
+}) {
   const svg = svgEl('svg', { class: 'editor-svg' });
   const sim = h('div', { class: 'sim' });
   const editPane = h('div', { class: 'stage-pane stage-edit' }, svg);
@@ -81,11 +97,16 @@ export function createEditorCanvas({ host, store, getPrintProfile, onEditValue, 
   let lastClick = { id: null, time: 0 };
   let applyCalibrationInSim = true;
   let simStageEl = null;
+  let simControlsEl = null;
   let simCalibCheckbox = null;
   let simThresholdEl = null;
   let simThresholdValEl = null;
   let simNotesEl = null;
   let simThrottleTimer = null;
+  let clipboardElements = null;
+  let pasteCount = 0;
+  let warningFocusIds = new Set();
+  let warningFocusTimer = null;
 
   const isCoarse = () => globalThis.matchMedia?.('(pointer: coarse)').matches === true;
   const effectiveSplit = () => splitView && view !== 'batch' && (globalThis.matchMedia?.('(min-width: 1440px)').matches ?? true);
@@ -183,14 +204,15 @@ export function createEditorCanvas({ host, store, getPrintProfile, onEditValue, 
     if (!selected.length) return;
     for (const el of selected) {
       const b = getBounds(el);
+      const focusClass = warningFocusIds.has(el.id) ? ' warning-focus' : '';
       if (el.type === 'line') {
         svgEl('line', {
-          class: `selection${el.locked ? ' locked' : ''}`, x1: px(el.x1), y1: px(el.y1), x2: px(el.x2), y2: px(el.y2),
+          class: `selection${el.locked ? ' locked' : ''}${focusClass}`, x1: px(el.x1), y1: px(el.y1), x2: px(el.x2), y2: px(el.y2),
           'stroke-width': 1.5 / scale, 'stroke-dasharray': `${4 / scale} ${3 / scale}`,
         }, layer);
       } else {
         svgEl('rect', {
-          class: `selection${el.locked ? ' locked' : ''}`, x: px(b.x), y: px(b.y), width: px(b.w), height: px(b.h),
+          class: `selection${el.locked ? ' locked' : ''}${focusClass}`, x: px(b.x), y: px(b.y), width: px(b.w), height: px(b.h),
           'stroke-width': 1.5 / scale,
         }, layer);
       }
@@ -226,6 +248,23 @@ export function createEditorCanvas({ host, store, getPrintProfile, onEditValue, 
     }
   }
 
+  function updateMarquee(currentDrag, event) {
+    const point = toMm(event);
+    currentDrag.current = point;
+    if (!currentDrag.marqueeRect && Math.hypot(event.clientX - currentDrag.origin.x, event.clientY - currentDrag.origin.y) >= 4) {
+      currentDrag.marqueeRect = svgEl('rect', { class: 'marquee' }, svg);
+    }
+    if (!currentDrag.marqueeRect) return;
+    const x = Math.min(currentDrag.start.x, point.x);
+    const y = Math.min(currentDrag.start.y, point.y);
+    const w = Math.abs(point.x - currentDrag.start.x);
+    const h = Math.abs(point.y - currentDrag.start.y);
+    currentDrag.marqueeRect.setAttribute('x', px(x));
+    currentDrag.marqueeRect.setAttribute('y', px(y));
+    currentDrag.marqueeRect.setAttribute('width', px(w));
+    currentDrag.marqueeRect.setAttribute('height', px(h));
+  }
+
   function renderEditor() {
     const t = template();
     const data = store.activeData();
@@ -253,7 +292,11 @@ export function createEditorCanvas({ host, store, getPrintProfile, onEditValue, 
     const warnings = scene.warnings.map((key) => (key === 'missingFields'
       ? `${WARNING_LABELS[key]}: ${scene.missingFields.join(', ')}`
       : WARNING_LABELS[key]));
-    onStatus?.(`${scene.widthPx} × ${scene.heightPx} px @ ${t.label.dpi} dpi`, warnings);
+    onStatus?.(
+      `${scene.widthPx} × ${scene.heightPx} px @ ${t.label.dpi} dpi`,
+      warnings,
+      [...new Set(scene.warnings.flatMap((key) => warningElementIds(scene, key)))],
+    );
   }
 
   // ---- 1-bit simulation --------------------------------------------------------
@@ -413,16 +456,17 @@ export function createEditorCanvas({ host, store, getPrintProfile, onEditValue, 
           store.update((tpl) => { tpl.print.threshold = value; }, { coalesce: 'threshold' });
         },
       });
+      simControlsEl = h('div', { class: 'sim-controls' },
+        h('label', { class: 'check' }, simCalibCheckbox, 'Kalibrierung anwenden'),
+        h('label', { class: 'sim-threshold' }, 'Schwelle', simThresholdEl, simThresholdValEl),
+      );
       simNotesEl = h('ul', { class: 'sim-notes' });
       sim.replaceChildren(
         simStageEl,
-        h('div', { class: 'sim-controls' },
-          h('label', { class: 'check' }, simCalibCheckbox, 'Kalibrierung anwenden'),
-          h('label', { class: 'sim-threshold' }, 'Schwelle', simThresholdEl, simThresholdValEl),
-        ),
         legend,
         simNotesEl,
       );
+      simulationToolbarHost.replaceChildren(simControlsEl);
     }
 
     simStageEl.style.cssText = size;
@@ -497,7 +541,15 @@ export function createEditorCanvas({ host, store, getPrintProfile, onEditValue, 
       }
       drag = { kind: 'move', ids: movableIds(template(), store.state.selectedIds), start };
     } else {
-      store.select([]);
+      drag = {
+        kind: 'marquee',
+        start,
+        current: start,
+        additive: event.shiftKey || event.metaKey || event.ctrlKey,
+        initialIds: [...store.state.selectedIds],
+      };
+      drag.origin = { x: event.clientX, y: event.clientY };
+      svg.setPointerCapture(event.pointerId);
       return;
     }
     drag.origin = { x: event.clientX, y: event.clientY };
@@ -507,6 +559,10 @@ export function createEditorCanvas({ host, store, getPrintProfile, onEditValue, 
 
   svg.addEventListener('pointermove', (event) => {
     if (!drag) return;
+    if (drag.kind === 'marquee') {
+      updateMarquee(drag, event);
+      return;
+    }
     if (!store.inTransaction) {
       if (Math.hypot(event.clientX - drag.origin.x, event.clientY - drag.origin.y) < 3) return;
       if (drag.kind === 'move' && !drag.ids.length) return;
@@ -552,7 +608,8 @@ export function createEditorCanvas({ host, store, getPrintProfile, onEditValue, 
         }
         patch = { [`x${n}`]: x, [`y${n}`]: y };
       } else {
-        patch = resizeBox(el, drag.handle, dx, dy, snapX, snapY);
+        const aspectRatio = el.type === 'qr' && event.shiftKey ? el.w / el.h : null;
+        patch = resizeBox(el, drag.handle, dx, dy, snapX, snapY, aspectRatio);
       }
       apply = (t) => Object.assign(t.elements.find((e) => e.id === drag.id), patch);
     }
@@ -560,11 +617,35 @@ export function createEditorCanvas({ host, store, getPrintProfile, onEditValue, 
     store.preview(apply);
   });
 
-  const finishDrag = (cancel) => {
+  const finishDrag = (cancel, event) => {
     if (!drag) return;
-    const { editId } = drag;
+    const currentDrag = drag;
+    if (currentDrag.kind === 'marquee' && event && !cancel) updateMarquee(currentDrag, event);
     drag = null;
     guides = [];
+    if (currentDrag.kind === 'marquee') {
+      currentDrag.marqueeRect?.remove();
+      if (!cancel) {
+        const moved = Math.hypot(
+          currentDrag.origin.x - (event?.clientX ?? currentDrag.origin.x),
+          currentDrag.origin.y - (event?.clientY ?? currentDrag.origin.y),
+        ) >= 4;
+        if (moved) {
+          const ids = elementsIntersectingBounds(template(), {
+            x: currentDrag.start.x,
+            y: currentDrag.start.y,
+            w: currentDrag.current.x - currentDrag.start.x,
+            h: currentDrag.current.y - currentDrag.start.y,
+          });
+          store.select(currentDrag.additive ? [...new Set([...currentDrag.initialIds, ...ids])] : ids);
+        } else if (!currentDrag.additive) {
+          store.select([]);
+        }
+      }
+      render();
+      return;
+    }
+    const { editId } = currentDrag;
     if (store.inTransaction) {
       lastClick = { id: null, time: 0 };
       store.endTransaction({ cancel });
@@ -577,7 +658,7 @@ export function createEditorCanvas({ host, store, getPrintProfile, onEditValue, 
       onEditValue();
     }
   };
-  svg.addEventListener('pointerup', () => finishDrag(false));
+  svg.addEventListener('pointerup', (event) => finishDrag(false, event));
   svg.addEventListener('pointercancel', () => finishDrag(true));
 
   // ---- touch pinch-to-zoom, desktop wheel zoom & panning ----------------------
@@ -681,6 +762,20 @@ export function createEditorCanvas({ host, store, getPrintProfile, onEditValue, 
 
   const selection = () => store.state.selectedIds;
   const commands = {
+    copy() {
+      if (!selection().length) return false;
+      clipboardElements = copyElements(template(), selection());
+      pasteCount = 0;
+      return true;
+    },
+    paste() {
+      if (!clipboardElements?.length) return [];
+      pasteCount += 1;
+      let ids = [];
+      store.update((t) => { ids = pasteElements(t, clipboardElements, 2 * pasteCount); });
+      if (ids.length) store.select(ids);
+      return ids;
+    },
     duplicate() {
       if (!selection().length) return;
       let ids;
@@ -699,15 +794,24 @@ export function createEditorCanvas({ host, store, getPrintProfile, onEditValue, 
   };
 
   window.addEventListener('keydown', (event) => {
-    if (document.querySelector('dialog[open]')) return;
     const inField = isTextInput(event.target) || event.target.tagName === 'SELECT';
+    const mod = event.metaKey || event.ctrlKey;
+    const key = event.key.toLowerCase();
+    const editorAvailable = view === 'edit' || effectiveSplit();
+    if (mod && (key === 'c' || key === 'v') && !inField) {
+      event.preventDefault();
+      if (!document.querySelector('dialog[open]') && editorAvailable) {
+        if (key === 'c') commands.copy();
+        else commands.paste();
+      }
+      return;
+    }
+    if (document.querySelector('dialog[open]')) return;
     if (event.code === 'Space' && !inField && (view === 'edit' || effectiveSplit())) {
       spaceDown = true;
       return;
     }
     if ((view !== 'edit' && !effectiveSplit()) || inField) return;
-    const mod = event.metaKey || event.ctrlKey;
-    const key = event.key.toLowerCase();
     const arrows = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] };
     if (arrows[key] && !mod && selection().length) {
       event.preventDefault();
@@ -749,6 +853,21 @@ export function createEditorCanvas({ host, store, getPrintProfile, onEditValue, 
   return {
     render,
     commands,
+    focusElements(ids) {
+      const available = new Set(template().elements.map((el) => el.id));
+      const validIds = [...new Set(ids)].filter((id) => available.has(id));
+      if (!validIds.length) return false;
+      clearTimeout(warningFocusTimer);
+      warningFocusIds = new Set(validIds);
+      store.select(validIds);
+      render();
+      warningFocusTimer = setTimeout(() => {
+        warningFocusTimer = null;
+        warningFocusIds.clear();
+        render();
+      }, 1400);
+      return true;
+    },
     setView(next) {
       view = next;
       render();
