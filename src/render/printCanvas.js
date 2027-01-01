@@ -69,7 +69,7 @@ function drawText(ctx, text) {
   if ('textRendering' in ctx) ctx.textRendering = 'geometricPrecision';
   ctx.textAlign = text.align;
   ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = '#000000';
+  ctx.fillStyle = text.fill ?? '#000000';
   for (const line of text.lines) ctx.fillText(line.text, line.x, line.y);
   ctx.restore();
 }
@@ -122,10 +122,23 @@ function drawCode(ctx, item) {
 
 export function drawScene(ctx, scene) {
   for (const item of scene.items) {
-    if (item.type === 'text') drawText(ctx, item.text);
-    else if (item.type === 'rect') drawRect(ctx, item);
+    ctx.save();
+    if (item.rotationDeg) {
+      ctx.translate(item.rotationCenter.x, item.rotationCenter.y);
+      ctx.rotate((item.rotationDeg * Math.PI) / 180);
+      ctx.translate(-item.rotationCenter.x, -item.rotationCenter.y);
+    }
+    if (item.type === 'text') {
+      if (item.invertedBackground) {
+        const b = item.invertedBackground;
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(b.x, b.y, b.w, b.h);
+      }
+      drawText(ctx, item.text);
+    } else if (item.type === 'rect') drawRect(ctx, item);
     else if (item.type === 'line') drawLine(ctx, item.line);
     else drawCode(ctx, item);
+    ctx.restore();
   }
 }
 

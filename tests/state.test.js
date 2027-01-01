@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  createStore, nudge, movableIds, copyElements, duplicateElements, pasteElements, groupElements, expandGroups, reorderElements,
+  createStore, getBounds, nudge, movableIds, copyElements, duplicateElements, pasteElements, groupElements, expandGroups, reorderElements,
   alignElements, centerOnLabel, distributeElements, elementsIntersectingBounds, fitElementsToMargins, makeQrSquare,
   loadCalibration, saveCalibration, loadBluetoothDevice, saveBluetoothDevice, clearBluetoothDevice, HISTORY_LIMIT,
   normalizeSettings,
@@ -263,6 +263,15 @@ test('fit actions use label margins for boxes and lines and skip locked elements
   assert.deepEqual([t.elements[0].y, t.elements[0].h], [2, 24]);
   assert.deepEqual([t.elements[1].y1, t.elements[1].y2], [2, 26]);
   assert.throws(() => fitElementsToMargins(t, ['box'], 'z'), /Einpass-Achse/);
+});
+
+test('fit actions align the visible bounds of rotated boxes to label margins', () => {
+  const t = createDefaultTemplate();
+  t.elements = [{ id: 'rotated', type: 'rect', x: 10, y: 10, w: 8, h: 4, rotationDeg: 90 }];
+  assert.equal(fitElementsToMargins(t, ['rotated'], 'x'), 1);
+  assert.deepEqual(getBounds(t.elements[0]), { x: 1, y: 8, w: 48, h: 8 });
+  assert.equal(fitElementsToMargins(t, ['rotated'], 'y'), 1);
+  assert.deepEqual(getBounds(t.elements[0]), { x: 1, y: 1, w: 48, h: 28 });
 });
 
 test('making a QR square preserves its center and does not change locked QR codes', () => {

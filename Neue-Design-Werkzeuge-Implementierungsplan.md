@@ -55,7 +55,7 @@ Unterstützt wird stattdessen ausschließlich SVG-Import für Logos und Vektorgr
 | 4 | Gummiband-Auswahl, QR-Quadratheit und Einpassen | Erledigt | Gummiband mit Additiv-Auswahl ohne Undo, QR-Seitenverhältnis per Shift/Quadratisch-Aktion und randbezogene Einpassung für Boxen/Linien; State-/Resize-Tests, Browser-Smoke-Test und `npm test` (81 Tests) erfolgreich. |
 | 5 | Kopieren und Einfügen sowie Warnungs-Sprung | Erledigt | Interner Element-Zwischenspeicher mit frischen IDs/Gruppen und fortlaufendem 2-mm-Versatz; Undo, Tastaturfilter und Warnungs-Sprung aus Statusleiste/Serienbadges umgesetzt. `npm test` (84 Tests), Syntaxprüfung und Browser-Smoke-Test erfolgreich. |
 | 6 | Dynamische Seriendatenfelder | Erledigt | System-Platzhalter, getrennte Feld-/CSV-Auflösung sowie identischer Laufkontext für Kopien in Serienvorschau und Druck ergänzt; Hilfe und Daten-/Renderingtests aktualisiert. `npm test` (88 Tests) erfolgreich. |
-| 7 | Schema-Erweiterung mit Namen, Rotation und Invertierung | Offen | |
+| 7 | Schema-Erweiterung mit Namen, Rotation und Invertierung | Erledigt | Strikte Version 3, Elementrotation und gemeinsame Bounding-Box-/Renderlogik, invertierter Text mit Innenabstand sowie Elementnamen; eingebaute/Beispielvorlagen und JSON-Doku aktualisiert. `npm test` (94 Tests), `npm run build` und Browser-Smoke-Test inkl. Undo/Redo sowie Import/Export erfolgreich. |
 | 8 | Erweiterte Textformatierung | Offen | |
 | 9 | Linienarten und Ellipse | Offen | |
 | 10 | Piktogramm-Bibliothek | Offen | |

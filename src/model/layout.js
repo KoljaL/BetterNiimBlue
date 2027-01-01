@@ -1,4 +1,5 @@
 import { mmToPx, roundMm } from './units.js';
+import { getElementBounds } from './geometry.js';
 
 export const DEFAULT_LAYOUT = {
   mode: 'single',
@@ -225,12 +226,10 @@ export function scaleTemplate(template, factor, offset = { x: 0, y: 0 }, newLabe
   const scale = Number(factor);
   if (!Number.isFinite(scale) || scale <= 0) throw new Error('Skalierfaktor muss größer als 0 sein.');
 
-  const boxes = next.elements.map((element) => element.type === 'line'
-    ? {
-        x: Math.min(element.x1, element.x2), y: Math.min(element.y1, element.y2),
-        width: Math.abs(element.x2 - element.x1), height: Math.abs(element.y2 - element.y1),
-      }
-    : { x: element.x, y: element.y, width: element.w, height: element.h });
+  const boxes = next.elements.map((element) => {
+    const bounds = getElementBounds(element);
+    return { x: bounds.x, y: bounds.y, width: bounds.w, height: bounds.h };
+  });
   const oldMinX = boxes.length ? Math.min(...boxes.map((box) => box.x)) : 0;
   const oldMinY = boxes.length ? Math.min(...boxes.map((box) => box.y)) : 0;
   const oldMaxX = boxes.length ? Math.max(...boxes.map((box) => box.x + box.width)) : 0;

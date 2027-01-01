@@ -4,7 +4,8 @@ import { PATTERNS, encodeCode128, encodeCode128Symbols } from '../src/render/cod
 import { layoutCode, layoutCode128, layoutQr } from '../src/render/barcodeLayout.js';
 import { layoutText } from '../src/render/textLayout.js';
 import { rectGeometry, buildScene, warningElementIds } from '../src/render/scene.js';
-import { renderCarrierCanvas, renderPrintCanvas } from '../src/render/printCanvas.js';
+import { drawScene, renderCarrierCanvas, renderPrintCanvas } from '../src/render/printCanvas.js';
+import { renderScene } from '../src/render/svgRenderer.js';
 import { createDefaultTemplate } from '../src/model/schema.js';
 import { loadVendor, fakeMeasurer } from './helpers.js';
 
@@ -167,6 +168,70 @@ test('scene resolves numbered series placeholders with the shared print context'
   });
   assert.equal(scene.items[0].value, '2/0002/12/07.01.2025/01/2025/2025/');
   assert.deepEqual(scene.missingFields, ['missing']);
+});
+
+test('rotated inverted text shares its transform and background between SVG and print', () => {
+  const template = createDefaultTemplate('50x30');
+  template.elements = [{
+    ...template.elements[0],
+    x: 0, y: 2, w: 10, h: 5, value: 'Rotiert', rotationDeg: 90,
+    inverted: true, paddingMm: 1,
+  }];
+  template.elements.push({
+    ...template.elements[0],
+    id: 'multiline', x: 12, y: 2, w: 8, h: 6, value: 'Zwei\nZeilen',
+    rotationDeg: 270, inverted: false,
+  });
+  const scene = buildScene(template, {}, services);
+  const item = scene.items[0];
+  assert.deepEqual(item.rotationCenter, { x: 40, y: 36 });
+  assert.equal(item.text.fill, '#ffffff');
+  assert.deepEqual(item.text.clip, item.box);
+  assert.deepEqual(item.invertedBackground, { x: 0, y: 8, w: 88, h: 56 });
+
+  const originalDocument = globalThis.document;
+  const makeNode = (tag) => ({
+    tag, attributes: {}, children: [],
+    setAttribute(name, value) { this.attributes[name] = String(value); },
+    setAttributeNS(_namespace, name, value) { this.attributes[name] = String(value); },
+    appendChild(child) { this.children.push(child); return child; },
+  });
+  globalThis.document = { createElementNS: (_namespace, tag) => makeNode(tag) };
+  try {
+    const root = makeNode('svg');
+    renderScene(root, scene, template.label, 0);
+    const group = root.children[1];
+    assert.equal(group.attributes.transform, 'rotate(90 40 36)');
+    assert.equal(group.children[0].attributes.fill, '#000000');
+    const text = group.children.find((node) => node.tag === 'text');
+    assert.equal(text.attributes.fill, '#ffffff');
+    assert.equal(root.children[2].attributes.transform, 'rotate(270 128 40)');
+  } finally {
+    globalThis.document = originalDocument;
+  }
+
+  const calls = [];
+  const ctx = {
+    fillStyle: '#000000',
+    save() {},
+    restore() {},
+    translate: (...args) => calls.push(['translate', ...args]),
+    rotate: (angle) => calls.push(['rotate', angle]),
+    fillRect: (...args) => calls.push(['fillRect', ctx.fillStyle, ...args]),
+    beginPath() {},
+    rect() {},
+    clip() {},
+    fillText: (value) => calls.push(['fillText', ctx.fillStyle, value]),
+  };
+  drawScene(ctx, scene);
+  assert.deepEqual(calls.slice(0, 3), [
+    ['translate', 40, 36],
+    ['rotate', Math.PI / 2],
+    ['translate', -40, -36],
+  ]);
+  assert.equal(calls.find((call) => call[0] === 'fillRect')[1], '#000000');
+  assert.equal(calls.find((call) => call[0] === 'fillText')[1], '#ffffff');
+  assert.ok(calls.some((call) => call[0] === 'rotate' && call[1] === (270 * Math.PI) / 180));
 });
 
 test('single-label and carrier rendering pass each series item context into the shared scene', () => {

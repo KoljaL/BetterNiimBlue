@@ -15,11 +15,30 @@ const choice = (prop, label, options) => ({ prop, label, type: 'select', options
 const check = (prop, label) => ({ prop, label, type: 'checkbox' });
 
 const GEOMETRY = [num('x', 'X (mm)'), num('y', 'Y (mm)'), num('w', 'Breite (mm)', { above: 0 }), num('h', 'Höhe (mm)', { above: 0 })];
+const COMMON_FIELDS = [
+  {
+    prop: 'name', label: 'Name', type: 'text',
+    tooltip: 'Legt den lesbaren Namen für die Ebenenliste fest. Bei leerem Namen wird die technische ID angezeigt.',
+  },
+  {
+    ...choice('rotationDeg', 'Drehung', [[0, '0°'], [90, '90°'], [180, '180°'], [270, '270°']]),
+    tooltip: 'Dreht das Element im Uhrzeigersinn um den Mittelpunkt seiner Box. Vorschau und Druck verwenden dieselbe Drehung.',
+  },
+];
 
 const FIELDS = {
   text: [
+    ...COMMON_FIELDS,
     { prop: 'value', label: 'Inhalt', type: 'textarea', wide: true },
     ...GEOMETRY,
+    {
+      ...check('inverted', 'Invertiert (weiß auf schwarz)'),
+      tooltip: 'Rendert den Text weiß auf einer schwarzen Fläche; Position und Umbruch des Texts bleiben unverändert.',
+    },
+    {
+      ...num('paddingMm', 'Innenabstand (mm)', { min: 0 }),
+      tooltip: 'Erweitert bei invertiertem Text nur die schwarze Fläche, nicht die Textbox oder den Textumbruch.',
+    },
     num('fontSizePt', 'Schrift (pt)', { above: 0, step: 0.5 }),
     choice('fontWeight', 'Schnitt', [['normal', 'Normal'], ['bold', 'Fett']]),
     { ...choice('fontFamily', 'Schriftart', FONT_FAMILIES.map((f) => [f, f.split(',')[0]])), wide: true },
@@ -29,6 +48,7 @@ const FIELDS = {
     choice('overflow', 'Überlauf', [['shrink', 'Verkleinern'], ['wrap', 'Umbrechen'], ['clip', 'Abschneiden'], ['warn', 'Warnen']]),
   ],
   rect: [
+    ...COMMON_FIELDS,
     ...GEOMETRY,
     num('cornerRadiusMm', 'Eckenradius (mm)', { min: 0 }),
     num('strokeWidthMm', 'Linienbreite (mm)', { min: 0, step: 0.05 }),
@@ -36,16 +56,19 @@ const FIELDS = {
     choice('fill', 'Füllung', [['none', 'Keine'], ['black', 'Schwarz'], ['white', 'Weiß']]),
   ],
   line: [
+    ...COMMON_FIELDS,
     num('x1', 'X1 (mm)'), num('y1', 'Y1 (mm)'), num('x2', 'X2 (mm)'), num('y2', 'Y2 (mm)'),
     num('strokeWidthMm', 'Linienbreite (mm)', { above: 0, step: 0.05 }),
   ],
   qr: [
+    ...COMMON_FIELDS,
     { prop: 'value', label: 'Inhalt', type: 'textarea', wide: true },
     ...GEOMETRY,
     choice('errorCorrection', 'Fehlerkorrektur', [['L', 'L (7 %)'], ['M', 'M (15 %)'], ['Q', 'Q (25 %)'], ['H', 'H (30 %)']]),
     num('quietZoneModules', 'Ruhezone (Module)', { min: 0, step: 1, int: true }),
   ],
   barcode: [
+    ...COMMON_FIELDS,
     { prop: 'value', label: 'Inhalt', type: 'textarea', wide: true },
     ...GEOMETRY,
     num('quietZoneModules', 'Ruhezone (Module)', { min: 0, step: 1, int: true }),
@@ -72,6 +95,9 @@ const LABEL_FIELDS = [
 
 function parseInput(field, input) {
   if (field.type === 'checkbox') return { ok: true, value: input.checked };
+  if (field.type === 'select' && field.prop === 'rotationDeg') {
+    return { ok: true, value: Number(input.value) };
+  }
   if (field.type !== 'number') return { ok: true, value: input.value };
   const v = input.valueAsNumber;
   const ok = Number.isFinite(v)
@@ -106,13 +132,14 @@ export function createInspector({ elementHost, labelHost, layoutHost, store, com
       });
     }
     input.name = field.prop;
+    if (field.tooltip) input.dataset.tooltip = field.tooltip;
 
     const sync = () => {
       const value = read();
       if (field.type === 'checkbox') input.checked = Boolean(value);
       else if (document.activeElement !== input) {
         // Keep a font from an imported template selectable.
-        if (field.type === 'select' && ![...input.options].some((o) => o.value === value)) {
+        if (field.type === 'select' && ![...input.options].some((o) => o.value === String(value))) {
           input.append(h('option', { value }, value));
         }
         input.value = field.type === 'number' ? String(roundMm(value, 3)) : value;

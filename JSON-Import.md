@@ -26,7 +26,7 @@ passt zu den Beispieldatensätzen weiter unten:
 
 ```json
 {
-  "version": 1,
+  "version": 3,
   "label": {
     "widthMm": 50,
     "heightMm": 30,
@@ -39,6 +39,8 @@ passt zu den Beispieldatensätzen weiter unten:
     {
       "id": "rahmen",
       "type": "rect",
+      "rotationDeg": 0,
+      "name": "",
       "x": 1, "y": 1, "w": 48, "h": 28,
       "cornerRadiusMm": 1.5,
       "strokeWidthMm": 0.35,
@@ -49,6 +51,8 @@ passt zu den Beispieldatensätzen weiter unten:
     {
       "id": "titel",
       "type": "text",
+      "rotationDeg": 0,
+      "name": "",
       "groupId": "inhalt",
       "x": 3, "y": 3, "w": 44, "h": 8,
       "value": "{{titel}}",
@@ -58,17 +62,23 @@ passt zu den Beispieldatensätzen weiter unten:
       "align": "left",
       "verticalAlign": "middle",
       "lineHeight": 1.2,
-      "overflow": "shrink"
+      "overflow": "shrink",
+      "inverted": false,
+      "paddingMm": 0.5
     },
     {
       "id": "trennlinie",
       "type": "line",
+      "rotationDeg": 0,
+      "name": "",
       "x1": 3, "y1": 12, "x2": 47, "y2": 12,
       "strokeWidthMm": 0.25
     },
     {
       "id": "barcode",
       "type": "barcode",
+      "rotationDeg": 0,
+      "name": "",
       "groupId": "inhalt",
       "x": 3, "y": 15, "w": 28, "h": 11,
       "value": "{{nr}}",
@@ -79,6 +89,8 @@ passt zu den Beispieldatensätzen weiter unten:
     {
       "id": "qr",
       "type": "qr",
+      "rotationDeg": 0,
+      "name": "",
       "groupId": "inhalt",
       "x": 34, "y": 15, "w": 12, "h": 12,
       "value": "{{nr}}",
@@ -108,7 +120,7 @@ passt zu den Beispieldatensätzen weiter unten:
 
 | Feld | Pflicht / Standard | Typ und Bedeutung |
 | --- | --- | --- |
-| `version` | Pflicht | Ganzzahl `1` oder `2`; andere Versionen werden derzeit abgelehnt. |
+| `version` | Pflicht | Ausschließlich Ganzzahl `3`; fehlende und andere Versionen werden abgelehnt. |
 | `label` | Pflicht | Objekt mit Etikettenmaßen und Rändern. |
 | `print` | optional, siehe unten | Objekt mit Druckeinstellungen. |
 | `elements` | Pflicht | Array von Elementobjekten; `[]` ist erlaubt. Die Reihenfolge ist die Zeichenreihenfolge: spätere Elemente liegen über früheren. |
@@ -179,6 +191,8 @@ Jeder Eintrag in `elements` muss ein Objekt sein:
 | `type` | Pflicht | Exakt `text`, `rect`, `line`, `qr` oder `barcode`. |
 | `groupId` | `null` | String oder `null`; Elemente mit derselben nichtleeren Gruppen-ID bilden im Editor eine Gruppe. Kein separates Gruppenobjekt nötig. |
 | `locked` | `false` | Boolean; sperrt das Verschieben und Skalieren im Editor. |
+| `rotationDeg` | `0` | Ganzzahl `0`, `90`, `180` oder `270`; dreht das Element im Uhrzeigersinn um die Mitte seiner ursprünglichen Box. |
+| `name` | `""` | String für die Ebenenliste; bei leerem Namen wird die technische `id` angezeigt. |
 
 Für `text`, `rect`, `qr` und `barcode` sind zusätzlich diese Boxfelder Pflicht:
 
@@ -205,6 +219,8 @@ Neben den gemeinsamen Feldern und Boxfeldern:
 | `verticalAlign` | `"top"` | `top`, `middle` oder `bottom`; vertikale Ausrichtung. |
 | `lineHeight` | `1.2` | Zahl ≥ 0.8; Faktor relativ zur Schriftgröße. |
 | `overflow` | Pflicht | `clip`, `wrap`, `shrink` oder `warn`; siehe unten. |
+| `inverted` | `false` | Boolean; rendert den Text weiß auf einer schwarzen Fläche. |
+| `paddingMm` | `0.5` | Zahl ≥ 0; erweitert bei invertiertem Text nur die schwarze Fläche, nicht die Textbox. |
 
 - `clip`: kein automatischer Zeilenumbruch; Inhalt wird an der Box beschnitten.
 - `wrap`: automatischer Umbruch, zu lange Wörter werden aufgeteilt; überzählige

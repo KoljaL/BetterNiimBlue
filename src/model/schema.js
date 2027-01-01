@@ -1,6 +1,6 @@
 import { calculateLayout, normalizeLayout } from './layout.js';
 
-export const CURRENT_VERSION = 2;
+export const CURRENT_VERSION = 3;
 
 export const PRESETS = [
   { id: '50x30', name: '50 × 30 mm', widthMm: 50, heightMm: 30 },
@@ -41,13 +41,14 @@ export function createElement(type, label, taken = new Set()) {
   const W = label.widthMm;
   const H = label.heightMm;
   const fit = (v, max) => Math.min(v, Math.max(1, max));
-  const base = { id: createId(type, taken), type, groupId: null, locked: false };
+  const base = { id: createId(type, taken), type, groupId: null, locked: false, rotationDeg: 0, name: '' };
   switch (type) {
     case 'text':
       return {
         ...base, x: 2, y: 2, w: fit(25, W - 4), h: fit(6, H - 4), value: 'Text',
         fontSizePt: 10, fontFamily: FONT_FAMILIES[0], fontWeight: 'normal',
         align: 'left', verticalAlign: 'top', lineHeight: 1.2, overflow: 'shrink',
+        inverted: false, paddingMm: 0.5,
       };
     case 'rect':
       return {
@@ -93,25 +94,25 @@ export function createDefaultTemplate(presetId = '50x30') {
     layout: normalizeLayout({ mode: 'single' }),
     elements: [
       {
-        id: 'title', type: 'text', groupId: null, x: inset, y: small ? 2 : 3, w: W - 2 * inset,
+        id: 'title', type: 'text', groupId: null, rotationDeg: 0, name: '', x: inset, y: small ? 2 : 3, w: W - 2 * inset,
         h: small ? 6 : 10, value: '{{titel}}', fontSizePt: small ? 8 : 11,
         fontFamily: FONT_FAMILIES[0], fontWeight: 'bold', align: 'left', verticalAlign: 'top',
-        lineHeight: 1.2, overflow: 'shrink', locked: false,
+        lineHeight: 1.2, overflow: 'shrink', inverted: false, paddingMm: 0.5, locked: false,
       },
       {
-        id: 'border', type: 'rect', groupId: null, x: 1, y: 1, w: W - 2, h: H - 2,
+        id: 'border', type: 'rect', groupId: null, rotationDeg: 0, name: '', x: 1, y: 1, w: W - 2, h: H - 2,
         cornerRadiusMm: 1.5, strokeWidthMm: 0.35, strokeAlign: 'inside', fill: 'none', locked: true,
       },
       {
-        id: 'divider', type: 'line', groupId: null, x1: inset, y1: small ? 9 : 14,
+        id: 'divider', type: 'line', groupId: null, rotationDeg: 0, name: '', x1: inset, y1: small ? 9 : 14,
         x2: W - inset, y2: small ? 9 : 14, strokeWidthMm: 0.25, locked: false,
       },
       {
-        id: 'code', type: 'qr', groupId: null, x: W - (small ? 1.5 : 4) - qrSide, y: codeY,
+        id: 'code', type: 'qr', groupId: null, rotationDeg: 0, name: '', x: W - (small ? 1.5 : 4) - qrSide, y: codeY,
         w: qrSide, h: qrSide, value: '{{nr}}', errorCorrection: 'M', quietZoneModules: 2, locked: false,
       },
       {
-        id: 'ean', type: 'barcode', groupId: null, x: inset, y: codeY,
+        id: 'ean', type: 'barcode', groupId: null, rotationDeg: 0, name: '', x: inset, y: codeY,
         w: W - inset - qrSide - (small ? 2.5 : 5.5), h: codeH, value: '{{nr}}',
         symbology: 'code128', quietZoneModules: 10, showText: true, locked: false,
       },
@@ -202,6 +203,8 @@ function validateElement(raw, index, ids, errors) {
   }
   r.out.groupId = groupId;
   r.bool('locked', false);
+  r.oneOf('rotationDeg', [0, 90, 180, 270], 0);
+  r.str('name', '');
 
   const box = () => {
     r.num('x');
@@ -221,6 +224,8 @@ function validateElement(raw, index, ids, errors) {
       r.oneOf('verticalAlign', ['top', 'middle', 'bottom'], 'top');
       r.atLeast('lineHeight', 0.8, 1.2);
       r.oneOf('overflow', ['clip', 'wrap', 'shrink', 'warn']);
+      r.bool('inverted', false);
+      r.nonNegative('paddingMm', 0.5);
       break;
     case 'rect':
       box();
@@ -290,10 +295,8 @@ export function validateTemplate(raw) {
   const errors = [];
   if (!isObject(raw)) throw new ValidationError(['Wurzel: erwartet ein JSON-Objekt']);
 
-  if (!Number.isInteger(raw.version) || raw.version < 1) {
-    errors.push(`version: erwartet eine Ganzzahl >= 1, ${describe(raw.version)}`);
-  } else if (raw.version > CURRENT_VERSION) {
-    errors.push(`version: ${raw.version} wird nicht unterstützt (aktuell: ${CURRENT_VERSION})`);
+  if (raw.version !== CURRENT_VERSION) {
+    errors.push(`version: erwartet ausschließlich ${CURRENT_VERSION}, ${describe(raw.version)}`);
   }
 
   const label = validateLabel(raw.label, errors);
@@ -325,7 +328,7 @@ export function validateTemplate(raw) {
     for (const error of layoutCheck.errors) errors.push(`layout: ${error}`);
   }
   if (errors.length) throw new ValidationError(errors);
-  return { version: raw.version, label, print, layout, elements };
+  return { version: CURRENT_VERSION, label, print, layout, elements };
 }
 
 export function parseTemplateJson(text) {

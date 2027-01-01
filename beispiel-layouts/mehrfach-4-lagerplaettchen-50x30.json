@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "label": {
     "widthMm": 23, "heightMm": 13, "cornerRadiusMm": 0.8, "dpi": 203,
     "marginsMm": { "top": 0.5, "right": 0.5, "bottom": 0.5, "left": 0.5 }
@@ -12,10 +12,10 @@
     "fillOrder": "column-major", "showGuides": false
   },
   "elements": [
-    { "id": "rahmen", "type": "rect", "x": 0.6, "y": 0.6, "w": 21.8, "h": 11.8, "cornerRadiusMm": 0.8, "strokeWidthMm": 0.3, "strokeAlign": "inside", "fill": "none", "locked": true },
-    { "id": "hersteller", "type": "text", "x": 1.5, "y": 1.2, "w": 20, "h": 3.2, "value": "HARTLEY & SONS", "fontSizePt": 6.5, "fontFamily": "Times New Roman, serif", "fontWeight": "bold", "align": "center", "verticalAlign": "middle", "overflow": "shrink" },
-    { "id": "linie", "type": "line", "x1": 1.5, "y1": 4.9, "x2": 21.5, "y2": 4.9, "strokeWidthMm": 0.2 },
-    { "id": "teil", "type": "text", "x": 1.5, "y": 5.4, "w": 20, "h": 3, "value": "{{teil}}", "fontSizePt": 6, "fontFamily": "Times New Roman, serif", "fontWeight": "bold", "align": "center", "verticalAlign": "middle", "overflow": "shrink" },
-    { "id": "nummer", "type": "text", "x": 1.5, "y": 8.7, "w": 20, "h": 3, "value": "No. {{nummer}}", "fontSizePt": 6, "fontFamily": "Times New Roman, serif", "align": "center", "verticalAlign": "middle", "overflow": "shrink" }
+    { "id": "rahmen", "type": "rect", "rotationDeg": 0, "name": "", "x": 0.6, "y": 0.6, "w": 21.8, "h": 11.8, "cornerRadiusMm": 0.8, "strokeWidthMm": 0.3, "strokeAlign": "inside", "fill": "none", "locked": true },
+    { "id": "hersteller", "type": "text", "rotationDeg": 0, "name": "", "inverted": false, "paddingMm": 0.5, "x": 1.5, "y": 1.2, "w": 20, "h": 3.2, "value": "HARTLEY & SONS", "fontSizePt": 6.5, "fontFamily": "Times New Roman, serif", "fontWeight": "bold", "align": "center", "verticalAlign": "middle", "overflow": "shrink" },
+    { "id": "linie", "type": "line", "rotationDeg": 0, "name": "", "x1": 1.5, "y1": 4.9, "x2": 21.5, "y2": 4.9, "strokeWidthMm": 0.2 },
+    { "id": "teil", "type": "text", "rotationDeg": 0, "name": "", "inverted": false, "paddingMm": 0.5, "x": 1.5, "y": 5.4, "w": 20, "h": 3, "value": "{{teil}}", "fontSizePt": 6, "fontFamily": "Times New Roman, serif", "fontWeight": "bold", "align": "center", "verticalAlign": "middle", "overflow": "shrink" },
+    { "id": "nummer", "type": "text", "rotationDeg": 0, "name": "", "inverted": false, "paddingMm": 0.5, "x": 1.5, "y": 8.7, "w": 20, "h": 3, "value": "No. {{nummer}}", "fontSizePt": 6, "fontFamily": "Times New Roman, serif", "align": "center", "verticalAlign": "middle", "overflow": "shrink" }
   ]
 }

@@ -31,7 +31,7 @@ function appendText(parent, text) {
     'font-weight': text.fontWeight,
     'text-anchor': text.align === 'center' ? 'middle' : text.align === 'right' ? 'end' : 'start',
     'text-rendering': 'geometricPrecision',
-    fill: '#000000',
+    fill: text.fill ?? '#000000',
     style: 'white-space: pre',
   }, parent);
   node.setAttributeNS('http://www.w3.org/XML/1998/namespace', 'xml:space', 'preserve');
@@ -69,7 +69,13 @@ function appendCode(parent, item) {
 }
 
 export function appendItem(parent, item) {
-  if (item.type === 'text') appendText(parent, item.text);
+  if (item.type === 'text') {
+    if (item.invertedBackground) {
+      const b = item.invertedBackground;
+      svgEl('rect', { x: b.x, y: b.y, width: b.w, height: b.h, fill: '#000000' }, parent);
+    }
+    appendText(parent, item.text);
+  }
   else if (item.type === 'rect') appendRect(parent, item);
   else if (item.type === 'line') appendLine(parent, item.line);
   else appendCode(parent, item);
@@ -81,7 +87,10 @@ export function renderScene(parent, scene, label, cornerRadiusPx) {
     class: 'label-bg', x: 0, y: 0, width: scene.widthPx, height: scene.heightPx, rx: cornerRadiusPx, fill: '#ffffff',
   }, parent);
   for (const item of scene.items) {
-    const group = svgEl('g', { 'data-el-id': item.id, class: `el el-${item.type}` }, parent);
+    const transform = item.rotationDeg
+      ? `rotate(${item.rotationDeg} ${item.rotationCenter.x} ${item.rotationCenter.y})`
+      : undefined;
+    const group = svgEl('g', { 'data-el-id': item.id, class: `el el-${item.type}`, transform }, parent);
     appendItem(group, item);
   }
 }

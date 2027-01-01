@@ -1,5 +1,6 @@
 /** Central state, element operations, undo/redo history and LocalStorage persistence. */
 import { createDefaultTemplate, createId, validateTemplate } from './model/schema.js';
+import { elementBoxFromBounds, getElementBounds } from './model/geometry.js';
 import { roundMm } from './model/units.js';
 import { DEFAULT_CALIBRATION } from './render/printCanvas.js';
 
@@ -36,10 +37,7 @@ export function normalizeSettings(stored) {
 // ---- element geometry ------------------------------------------------------
 
 export function getBounds(el) {
-  if (el.type === 'line') {
-    return { x: Math.min(el.x1, el.x2), y: Math.min(el.y1, el.y2), w: Math.abs(el.x2 - el.x1), h: Math.abs(el.y2 - el.y1) };
-  }
-  return { x: el.x, y: el.y, w: el.w, h: el.h };
+  return getElementBounds(el);
 }
 
 export function unionBounds(elements) {
@@ -99,12 +97,16 @@ export function fitElementsToMargins(template, ids, axis) {
         el.y1 = top;
         el.y2 = bottom;
       }
-    } else if (axis === 'x') {
-      el.x = left;
-      el.w = right - left;
     } else {
-      el.y = top;
-      el.h = bottom - top;
+      const bounds = getBounds(el);
+      if (axis === 'x') {
+        bounds.x = left;
+        bounds.w = right - left;
+      } else {
+        bounds.y = top;
+        bounds.h = bottom - top;
+      }
+      Object.assign(el, elementBoxFromBounds(el, bounds));
     }
   }
   return elements.length;

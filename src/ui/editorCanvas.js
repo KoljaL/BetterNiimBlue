@@ -1,5 +1,6 @@
 /** SVG editor (select, drag, resize, smart guides, nudging) and 1-bit print simulation. */
 import { mmToPx, pxToMm, roundMm } from '../model/units.js';
+import { elementBoxFromBounds, elementCenter, elementEndpoints, rotatePoint } from '../model/geometry.js';
 import { buildScene, getDefaultServices, warningElementIds, WARNING_LABELS } from '../render/scene.js';
 import { renderScene, svgEl } from '../render/svgRenderer.js';
 import { renderPrintCanvas, renderCarrierCanvas, fitToPrinthead } from '../render/printCanvas.js';
@@ -127,7 +128,7 @@ export function createEditorCanvas({
   function drawHints(layer, scene) {
     for (const item of scene.items) {
       if (item.type === 'line' || item.type === 'rect') continue;
-      const { x, y, w, h: hh } = item.box;
+      const { x, y, w, h: hh } = item.bounds;
       let message = null;
       let cls = 'hint';
       if (item.code?.isUnreadable) {
@@ -169,13 +170,15 @@ export function createEditorCanvas({
     for (const el of template().elements) {
       const attrs = { 'data-hit': el.id, class: `hit${el.locked ? ' locked' : ''}` };
       if (el.type === 'line') {
+        const [first, second] = elementEndpoints(el);
         svgEl('line', {
-          ...attrs, x1: px(el.x1), y1: px(el.y1), x2: px(el.x2), y2: px(el.y2),
+          ...attrs, x1: px(first.x), y1: px(first.y), x2: px(second.x), y2: px(second.y),
           'stroke-width': Math.max(px(el.strokeWidthMm), minStroke),
         }, layer);
         continue;
       }
-      const box = { x: px(el.x), y: px(el.y), width: px(el.w), height: px(el.h) };
+      const bounds = getBounds(el);
+      const box = { x: px(bounds.x), y: px(bounds.y), width: px(bounds.w), height: px(bounds.h) };
       // Frames only react on their border so that elements inside stay clickable.
       if (el.type === 'rect' && el.fill === 'none') {
         svgEl('rect', { ...attrs, ...box, class: `${attrs.class} frame`, 'stroke-width': Math.max(px(el.strokeWidthMm), minStroke) }, layer);
@@ -206,8 +209,9 @@ export function createEditorCanvas({
       const b = getBounds(el);
       const focusClass = warningFocusIds.has(el.id) ? ' warning-focus' : '';
       if (el.type === 'line') {
+        const [first, second] = elementEndpoints(el);
         svgEl('line', {
-          class: `selection${el.locked ? ' locked' : ''}${focusClass}`, x1: px(el.x1), y1: px(el.y1), x2: px(el.x2), y2: px(el.y2),
+          class: `selection${el.locked ? ' locked' : ''}${focusClass}`, x1: px(first.x), y1: px(first.y), x2: px(second.x), y2: px(second.y),
           'stroke-width': 1.5 / scale, 'stroke-dasharray': `${4 / scale} ${3 / scale}`,
         }, layer);
       } else {
@@ -228,14 +232,16 @@ export function createEditorCanvas({
     const [el] = selected;
     if (el.locked) return;
     if (el.type === 'line') {
-      drawHandle(layer, px(el.x1), px(el.y1), 'p1', 'move');
-      drawHandle(layer, px(el.x2), px(el.y2), 'p2', 'move');
+      const [first, second] = elementEndpoints(el);
+      drawHandle(layer, px(first.x), px(first.y), 'p1', 'move');
+      drawHandle(layer, px(second.x), px(second.y), 'p2', 'move');
       return;
     }
-    const small = px(el.w) * scale < 36 || px(el.h) * scale < 36;
+    const bounds = getBounds(el);
+    const small = px(bounds.w) * scale < 36 || px(bounds.h) * scale < 36;
     for (const [name, [fx, fy]] of Object.entries(HANDLES)) {
       if (small && name.length === 1) continue;
-      drawHandle(layer, px(el.x) + fx * px(el.w), px(el.y) + fy * px(el.h), name, `${name}-resize`);
+      drawHandle(layer, px(bounds.x) + fx * px(bounds.w), px(bounds.y) + fy * px(bounds.h), name, `${name}-resize`);
     }
   }
 
@@ -599,17 +605,23 @@ export function createEditorCanvas({
       let patch;
       if (drag.handle === 'p1' || drag.handle === 'p2') {
         const n = drag.handle === 'p1' ? '1' : '2';
-        const o = n === '1' ? '2' : '1';
-        let x = snapX(el[`x${n}`] + dx);
-        let y = snapY(el[`y${n}`] + dy);
+        const points = elementEndpoints(el);
+        const point = points[n === '1' ? 0 : 1];
+        const other = points[n === '1' ? 1 : 0];
+        let x = snapX(point.x + dx);
+        let y = snapY(point.y + dy);
         if (event.shiftKey) {
-          if (Math.abs(x - el[`x${o}`]) > Math.abs(y - el[`y${o}`])) y = el[`y${o}`];
-          else x = el[`x${o}`];
+          if (Math.abs(x - other.x) > Math.abs(y - other.y)) y = other.y;
+          else x = other.x;
         }
-        patch = { [`x${n}`]: x, [`y${n}`]: y };
+        const center = elementCenter(el);
+        const rawPoint = rotatePoint(x, y, center.x, center.y, -(el.rotationDeg ?? 0));
+        patch = { [`x${n}`]: roundMm(rawPoint.x), [`y${n}`]: roundMm(rawPoint.y) };
       } else {
-        const aspectRatio = el.type === 'qr' && event.shiftKey ? el.w / el.h : null;
-        patch = resizeBox(el, drag.handle, dx, dy, snapX, snapY, aspectRatio);
+        const bounds = getBounds(el);
+        const aspectRatio = el.type === 'qr' && event.shiftKey ? bounds.w / bounds.h : null;
+        const resized = resizeBox(bounds, drag.handle, dx, dy, snapX, snapY, aspectRatio);
+        patch = elementBoxFromBounds(el, resized);
       }
       apply = (t) => Object.assign(t.elements.find((e) => e.id === drag.id), patch);
     }

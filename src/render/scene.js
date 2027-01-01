@@ -3,6 +3,7 @@
  * draw exactly this, so geometry, line breaks and module sizes cannot diverge.
  */
 import { mmToPx } from '../model/units.js';
+import { elementCenter, getElementBounds } from '../model/geometry.js';
 import { resolveValue, findPlaceholders } from '../data/merge.js';
 import { createCanvasMeasurer, layoutText } from './textLayout.js';
 import { layoutCode } from './barcodeLayout.js';
@@ -66,8 +67,16 @@ export function lineGeometry(el, dpi) {
 
 const boxPx = (el, dpi) => ({ x: mmToPx(el.x, dpi), y: mmToPx(el.y, dpi), w: mmToPx(el.w, dpi), h: mmToPx(el.h, dpi) });
 
-export function buildElement(el, record, dpi, services, context) {
+export function buildElement(el, record, dpi, services, context, labelBounds) {
   const item = { id: el.id, type: el.type, el, warnings: [], missing: [], placeholders: [] };
+  const center = elementCenter(el);
+  const bounds = getElementBounds(el);
+  item.rotationDeg = el.rotationDeg ?? 0;
+  item.rotationCenter = { x: mmToPx(center.x, dpi), y: mmToPx(center.y, dpi) };
+  item.bounds = {
+    x: mmToPx(bounds.x, dpi), y: mmToPx(bounds.y, dpi),
+    w: mmToPx(bounds.w, dpi), h: mmToPx(bounds.h, dpi),
+  };
   let value = '';
   if (typeof el.value === 'string') {
     const resolved = resolveValue(el.value, record, context);
@@ -82,6 +91,15 @@ export function buildElement(el, record, dpi, services, context) {
     case 'text': {
       item.box = boxPx(el, dpi);
       item.text = layoutText({ ...el, value, box: item.box, dpi }, services.measurer);
+      item.text.fill = el.inverted ? '#ffffff' : '#000000';
+      if (el.inverted) {
+        const padding = mmToPx(el.paddingMm ?? 0.5, dpi);
+        const x = Math.max(0, item.box.x - padding);
+        const y = Math.max(0, item.box.y - padding);
+        const right = Math.min(labelBounds.widthPx, item.box.x + item.box.w + padding);
+        const bottom = Math.min(labelBounds.heightPx, item.box.y + item.box.h + padding);
+        item.invertedBackground = { x, y, w: Math.max(0, right - x), h: Math.max(0, bottom - y) };
+      }
       if (item.text.hasOverflow) item.warnings.push('overflow');
       break;
     }
@@ -118,10 +136,15 @@ export function buildElement(el, record, dpi, services, context) {
 
 export function buildScene(template, record, services = getDefaultServices(), context) {
   const { dpi } = template.label;
-  const items = template.elements.map((el) => buildElement(el, record ?? {}, dpi, services, context));
-  return {
+  const labelBounds = {
     widthPx: mmToPx(template.label.widthMm, dpi),
     heightPx: mmToPx(template.label.heightMm, dpi),
+  };
+  const items = template.elements.map((el) => buildElement(el, record ?? {}, dpi, services, context, labelBounds));
+  return {
+    ...labelBounds,
+    widthPx: labelBounds.widthPx,
+    heightPx: labelBounds.heightPx,
     items,
     warnings: [...new Set(items.flatMap((i) => i.warnings))],
     missingFields: [...new Set(items.flatMap((i) => i.missing))],

@@ -37,3 +37,10 @@ test('locked elements, resize handles and preview settings describe the actual o
   assert.match(tooltipText(control({ name: 'threshold' })), /Höhere Werte machen mehr Pixel schwarz/);
   assert.match(tooltipText(control({ label: 'Kalibrierung anwenden', type: 'checkbox' })), /Profil selbst wird nicht geändert/);
 });
+
+test('control-specific tooltips override reused field names', () => {
+  assert.equal(
+    tooltipText(control({ name: 'rotationDeg', dataset: { tooltip: 'Elementrotation.' } })),
+    'Elementrotation.',
+  );
+});

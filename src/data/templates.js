@@ -7,21 +7,27 @@ const sans = 'Arial, Helvetica, sans-serif';
 const mono = 'Courier New, monospace';
 
 const text = (id, x, y, w, h, value, fontSizePt, options = {}) => ({
-  id, type: 'text', x, y, w, h, value, fontSizePt, fontFamily: sans,
-  fontWeight: 'normal', align: 'left', verticalAlign: 'middle', overflow: 'shrink', ...options,
+  id, type: 'text', rotationDeg: 0, name: '', groupId: null, locked: false,
+  x, y, w, h, value, fontSizePt, fontFamily: sans,
+  fontWeight: 'normal', align: 'left', verticalAlign: 'middle', overflow: 'shrink',
+  inverted: false, paddingMm: 0.5, ...options,
 });
 const frame = (id, x, y, w, h, options = {}) => ({
-  id, type: 'rect', x, y, w, h, cornerRadiusMm: 0, strokeWidthMm: 0.3,
+  id, type: 'rect', rotationDeg: 0, name: '', groupId: null, locked: false,
+  x, y, w, h, cornerRadiusMm: 0, strokeWidthMm: 0.3,
   strokeAlign: 'inside', fill: 'none', ...options,
 });
 const line = (id, x1, y1, x2, y2, strokeWidthMm = 0.25) => ({
-  id, type: 'line', x1, y1, x2, y2, strokeWidthMm,
+  id, type: 'line', rotationDeg: 0, name: '', groupId: null, locked: false,
+  x1, y1, x2, y2, strokeWidthMm,
 });
 const qr = (id, x, y, size, value) => ({
-  id, type: 'qr', x, y, w: size, h: size, value, errorCorrection: 'M', quietZoneModules: 4,
+  id, type: 'qr', rotationDeg: 0, name: '', groupId: null, locked: false,
+  x, y, w: size, h: size, value, errorCorrection: 'M', quietZoneModules: 4,
 });
 const barcode = (id, x, y, w, h, value) => ({
-  id, type: 'barcode', x, y, w, h, value, symbology: 'code128', quietZoneModules: 10, showText: true,
+  id, type: 'barcode', rotationDeg: 0, name: '', groupId: null, locked: false,
+  x, y, w, h, value, symbology: 'code128', quietZoneModules: 10, showText: true,
 });
 
 export const BUILT_IN_TEMPLATES = [
@@ -168,7 +174,7 @@ export const BUILT_IN_TEMPLATES = [
 export function builtInTemplate(entry) {
   const double = entry.format === 'double';
   return {
-    version: 2,
+    version: 3,
     label: {
       widthMm: double ? 25 : 50, heightMm: 30, cornerRadiusMm: 1, dpi: 203,
       marginsMm: { top: 1, right: 1, bottom: 1, left: 1 },

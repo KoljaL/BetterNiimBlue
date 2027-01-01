@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "label": {
     "widthMm": 10, "heightMm": 50, "cornerRadiusMm": 0, "dpi": 203,
     "marginsMm": { "top": 0.5, "right": 0.5, "bottom": 0.5, "left": 0.5 }
@@ -12,11 +12,11 @@
     "fillOrder": "row-major", "showGuides": false
   },
   "elements": [
-    { "id": "rahmen", "type": "rect", "x": 0.7, "y": 0.7, "w": 8.6, "h": 48.6, "cornerRadiusMm": 1, "strokeWidthMm": 0.3, "strokeAlign": "inside", "fill": "none", "locked": true },
-    { "id": "hersteller", "type": "text", "x": 1.4, "y": 2, "w": 7.2, "h": 12, "value": "H & S", "fontSizePt": 7, "fontFamily": "Times New Roman, serif", "fontWeight": "bold", "align": "center", "verticalAlign": "middle", "overflow": "shrink" },
-    { "id": "linie-1", "type": "line", "x1": 1.6, "y1": 14.5, "x2": 8.4, "y2": 14.5, "strokeWidthMm": 0.2 },
-    { "id": "marke", "type": "text", "x": 1.5, "y": 15.3, "w": 7, "h": 20, "value": "WORKS\nNo.\n{{nummer}}", "fontSizePt": 6.5, "fontFamily": "Times New Roman, serif", "fontWeight": "bold", "align": "center", "verticalAlign": "middle", "lineHeight": 1.1, "overflow": "shrink" },
-    { "id": "linie-2", "type": "line", "x1": 1.6, "y1": 36.2, "x2": 8.4, "y2": 36.2, "strokeWidthMm": 0.2 },
-    { "id": "ort", "type": "text", "x": 1.5, "y": 37, "w": 7, "h": 10.5, "value": "ENG.\n1902", "fontSizePt": 6, "fontFamily": "Times New Roman, serif", "align": "center", "verticalAlign": "middle", "overflow": "shrink" }
+    { "id": "rahmen", "type": "rect", "rotationDeg": 0, "name": "", "x": 0.7, "y": 0.7, "w": 8.6, "h": 48.6, "cornerRadiusMm": 1, "strokeWidthMm": 0.3, "strokeAlign": "inside", "fill": "none", "locked": true },
+    { "id": "hersteller", "type": "text", "rotationDeg": 0, "name": "", "inverted": false, "paddingMm": 0.5, "x": 1.4, "y": 2, "w": 7.2, "h": 12, "value": "H & S", "fontSizePt": 7, "fontFamily": "Times New Roman, serif", "fontWeight": "bold", "align": "center", "verticalAlign": "middle", "overflow": "shrink" },
+    { "id": "linie-1", "type": "line", "rotationDeg": 0, "name": "", "x1": 1.6, "y1": 14.5, "x2": 8.4, "y2": 14.5, "strokeWidthMm": 0.2 },
+    { "id": "marke", "type": "text", "rotationDeg": 0, "name": "", "inverted": false, "paddingMm": 0.5, "x": 1.5, "y": 15.3, "w": 7, "h": 20, "value": "WORKS\nNo.\n{{nummer}}", "fontSizePt": 6.5, "fontFamily": "Times New Roman, serif", "fontWeight": "bold", "align": "center", "verticalAlign": "middle", "lineHeight": 1.1, "overflow": "shrink" },
+    { "id": "linie-2", "type": "line", "rotationDeg": 0, "name": "", "x1": 1.6, "y1": 36.2, "x2": 8.4, "y2": 36.2, "strokeWidthMm": 0.2 },
+    { "id": "ort", "type": "text", "rotationDeg": 0, "name": "", "inverted": false, "paddingMm": 0.5, "x": 1.5, "y": 37, "w": 7, "h": 10.5, "value": "ENG.\n1902", "fontSizePt": 6, "fontFamily": "Times New Roman, serif", "align": "center", "verticalAlign": "middle", "overflow": "shrink" }
   ]
 }

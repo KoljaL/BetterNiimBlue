@@ -127,6 +127,7 @@ export const tooltipSelector = 'button, a[href], input:not([type="hidden"]):not(
 export function tooltipText(node) {
   const { dataset = {} } = node;
   if (dataset.action) return actions[dataset.action];
+  if (dataset.tooltip) return dataset.tooltip;
   if (dataset.add) {
     const type = { text: 'ein Textelement', rect: 'ein Rechteck', line: 'eine Linie', qr: 'einen QR-Code', barcode: 'einen Code-128-Barcode' }[dataset.add];
     return `Fügt ${type} zur Vorlage hinzu und wählt es aus. Rechts kannst du Inhalt, Position und Darstellung bearbeiten.`;

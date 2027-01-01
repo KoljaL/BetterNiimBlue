@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 import { mmToPx, ptToPx, alignTo8, getPrintSize } from '../src/model/units.js';
 import {
   createDefaultTemplate, createElement, validateTemplate, parseTemplateJson, ValidationError, PRESETS,
@@ -61,6 +62,28 @@ test('built-in templates are valid, fit their labels and support both carrier fo
   }
 });
 
+test('example templates use version 3 and contain the new element defaults', () => {
+  const directory = new URL('../beispiel-layouts/', import.meta.url);
+  const files = readdirSync(directory).filter((name) => name.endsWith('.json'));
+  let count = 0;
+  for (const name of files) {
+    const raw = JSON.parse(readFileSync(new URL(name, directory), 'utf8'));
+    if (!Array.isArray(raw.elements)) continue;
+    count += 1;
+    const template = validateTemplate(raw);
+    assert.equal(template.version, 3, name);
+    for (const element of template.elements) {
+      assert.equal(typeof element.name, 'string', `${name}:${element.id}`);
+      assert.ok([0, 90, 180, 270].includes(element.rotationDeg), `${name}:${element.id}`);
+      if (element.type === 'text') {
+        assert.equal(typeof element.inverted, 'boolean', `${name}:${element.id}`);
+        assert.equal(typeof element.paddingMm, 'number', `${name}:${element.id}`);
+      }
+    }
+  }
+  assert.equal(count, 8);
+});
+
 test('loading a built-in template is undoable and edits do not change the catalog', () => {
   const entry = BUILT_IN_TEMPLATES[0];
   const original = JSON.stringify(entry);
@@ -76,17 +99,27 @@ test('loading a built-in template is undoable and edits do not change the catalo
 
 test('defaults are applied to optional fields', () => {
   const result = validateTemplate({
-    version: 1,
+    version: 3,
     label: { widthMm: 40, heightMm: 30, marginsMm: { top: 0, right: 0, bottom: 0, left: 0 } },
-    elements: [{ id: 'q', type: 'qr', x: 0, y: 0, w: 10, h: 10, value: 'a' }],
+    elements: [
+      { id: 'q', type: 'qr', x: 0, y: 0, w: 10, h: 10, value: 'a' },
+      {
+        id: 't', type: 'text', x: 0, y: 0, w: 10, h: 5, value: 'a',
+        fontSizePt: 10, fontFamily: 'Arial', align: 'left', overflow: 'clip',
+      },
+    ],
   });
   assert.equal(result.label.dpi, 203);
   assert.equal(result.label.cornerRadiusMm, 0);
   assert.deepEqual(result.print, { density: 3, threshold: 128 });
   assert.deepEqual(result.elements[0], {
-    id: 'q', type: 'qr', groupId: null, locked: false, x: 0, y: 0, w: 10, h: 10, value: 'a',
+    id: 'q', type: 'qr', groupId: null, locked: false, rotationDeg: 0, name: '', x: 0, y: 0, w: 10, h: 10, value: 'a',
     errorCorrection: 'M', quietZoneModules: 2,
   });
+  assert.equal(result.elements[1].rotationDeg, 0);
+  assert.equal(result.elements[1].name, '');
+  assert.equal(result.elements[1].inverted, false);
+  assert.equal(result.elements[1].paddingMm, 0.5);
 });
 
 const broken = (mutate) => {
@@ -97,8 +130,11 @@ const broken = (mutate) => {
 
 test('invalid imports are rejected with the path of the offending field', () => {
   const cases = [
-    [(t) => { t.version = 3; }, /version: 3 wird nicht unterstützt/],
-    [(t) => { t.version = '1'; }, /version/],
+    [(t) => { t.version = 1; }, /version: erwartet ausschließlich 3/],
+    [(t) => { t.version = 2; }, /version: erwartet ausschließlich 3/],
+    [(t) => { t.version = 4; }, /version: erwartet ausschließlich 3/],
+    [(t) => { t.version = '3'; }, /version/],
+    [(t) => { delete t.version; }, /version/],
     [(t) => { t.label.widthMm = 0; }, /label\.widthMm/],
     [(t) => { t.label.widthMm = 1e9; }, /maximal/],
     [(t) => { t.label.dpi = 203.5; }, /label\.dpi/],
@@ -116,6 +152,10 @@ test('invalid imports are rejected with the path of the offending field', () => 
     [(t) => { t.elements[0].overflow = 'scroll'; }, /overflow/],
     [(t) => { t.elements[0].groupId = 7; }, /groupId/],
     [(t) => { t.elements[0].locked = 'yes'; }, /locked/],
+    [(t) => { t.elements[0].rotationDeg = 45; }, /rotationDeg/],
+    [(t) => { t.elements[0].name = 7; }, /name/],
+    [(t) => { t.elements[0].inverted = 'yes'; }, /inverted/],
+    [(t) => { t.elements[0].paddingMm = -1; }, /paddingMm/],
     [(t) => { t.elements[1].strokeAlign = 'middle'; }, /strokeAlign/],
     [(t) => { t.elements[1].fill = 'red'; }, /fill/],
     [(t) => { t.elements[2].strokeWidthMm = 0; }, /strokeWidthMm/],
@@ -147,15 +187,31 @@ test('a UTF-8 BOM does not break template import', () => {
   assert.deepEqual(parseTemplateJson(`\uFEFF${JSON.stringify(t)}`), t);
 });
 
-test('old templates default to single-label layout and new templates persist layout', () => {
-  const old = {
-    version: 1,
+test('version 3 templates default to single-label layout and persist layout', () => {
+  const current = {
+    version: 3,
     label: { widthMm: 10, heightMm: 50, marginsMm: { top: 0, right: 0, bottom: 0, left: 0 } },
     elements: [],
   };
-  const validated = validateTemplate(old);
+  const validated = validateTemplate(current);
   assert.equal(validated.layout.mode, 'single');
   assert.equal(createDefaultTemplate('50x30').layout.mode, 'single');
+  assert.throws(() => validateTemplate({ ...current, version: 2 }), /version: erwartet ausschließlich 3/);
+});
+
+test('rotated bounds and line endpoints use the shared clockwise geometry', () => {
+  assert.deepEqual(getBounds({ type: 'rect', x: 10, y: 5, w: 8, h: 4, rotationDeg: 90 }), {
+    x: 12, y: 3, w: 4, h: 8,
+  });
+  assert.deepEqual(getBounds({ type: 'rect', x: 10, y: 5, w: 8, h: 4, rotationDeg: 270 }), {
+    x: 12, y: 3, w: 4, h: 8,
+  });
+  assert.deepEqual(getBounds({ type: 'rect', x: 10, y: 5, w: 8, h: 4, rotationDeg: 180 }), {
+    x: 10, y: 5, w: 8, h: 4,
+  });
+  assert.deepEqual(getBounds({
+    type: 'line', x1: 1, y1: 2, x2: 5, y2: 2, rotationDeg: 90,
+  }), { x: 3, y: 0, w: 0, h: 4 });
 });
 
 test('carrier layout calculates the 50 x 30 examples and rejects overflow', () => {
@@ -246,4 +302,11 @@ test('template scaling scales all element geometry and supports upscale', () => 
   assert.equal(up.label.widthMm, 50);
   assert.equal(up.label.heightMm, 30);
   assert.equal(up.elements.find((element) => element.id === 'title').fontSizePt, 11);
+});
+
+test('template scaling uses rotated element bounds when centering', () => {
+  const template = createDefaultTemplate('50x30');
+  template.elements = [{ id: 'rotated', type: 'rect', x: 10, y: 10, w: 8, h: 4, rotationDeg: 90 }];
+  const scaled = scaleTemplate(template, 2, { x: 0, y: 0 }, { widthMm: 50, heightMm: 30 });
+  assert.deepEqual(getBounds(scaled.elements[0]), { x: 21, y: 7, w: 8, h: 16 });
 });
