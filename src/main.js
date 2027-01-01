@@ -1,4 +1,4 @@
-/** App initialisation and wiring of state, editor, inspector, batch and printer panels. */
+/** App initialisation and wiring of header, 4-tab sidebar, editor, batch and printer panels. */
 import { createStore } from './state.js';
 import { createElement, createDefaultTemplate, parseTemplateJson, validateTemplate, PRESETS } from './model/schema.js';
 import { BUILT_IN_TEMPLATES, builtInTemplate } from './data/templates.js';
@@ -19,12 +19,26 @@ const store = createStore();
 const adapter = new NiimbotAdapter();
 let view = 'edit';
 
+const printerPill = $('#printer-pill');
+const printerPillText = $('#printer-pill-text');
+const headerPrintBtn = $('#header-print');
+
+function updateHeaderPrinter({ state, text, canPrint, printing }) {
+  printerPill.classList.toggle('is-connected', state === 'connected');
+  printerPill.classList.toggle('is-connecting', state === 'connecting');
+  printerPillText.textContent = text;
+  headerPrintBtn.disabled = !canPrint || printing;
+}
+
 const printer = createPrinterPanel({
   host: $('#panel-printer'),
+  overridesMount: $('#printer-overrides-host'),
+  diagnosticsMount: $('#diagnostics-host'),
   store,
   adapter,
   getBatchItems: () => batch.selectedItems(),
   onProfileChange: () => editor?.render(),
+  onStatusChange: updateHeaderPrinter,
 });
 
 const editor = createEditorCanvas({
@@ -32,16 +46,24 @@ const editor = createEditorCanvas({
   store,
   getPrintProfile: () => printer.getPrintProfile(),
   onEditValue: () => {
-    showSidebar('inspector');
+    showSidebar('element');
     inspector.focusValue();
   },
   onStatus: (info, warnings) => {
     $('#status-info').textContent = info;
-    $('#status-warnings').textContent = warnings.length ? `⚠ ${warnings.join(' · ')}` : '';
+    const warnEl = $('#status-warnings');
+    warnEl.textContent = warnings.length ? `⚠ ${warnings.join(' · ')}` : '';
+    warnEl.title = warnings.length ? 'Klicken, um die Drucksimulation zu öffnen' : '';
   },
 });
 
-const inspector = createInspector({ host: $('#panel-inspector'), store, commands: editor.commands });
+const inspector = createInspector({
+  elementHost: $('#panel-element'),
+  labelHost: $('#panel-label'),
+  layoutHost: printer.layoutHost,
+  store,
+  commands: editor.commands,
+});
 
 const batch = createBatchPanel({
   host: $('#batch'),
@@ -56,11 +78,16 @@ const batch = createBatchPanel({
   },
 });
 
-// ---- views -------------------------------------------------------------------
+// ---- views & tabs (instant switch avoids dual flex:1 height jump) ------------
 
 function showView(next) {
   view = next;
-  document.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.view === next)));
+  document.querySelectorAll('[data-view]').forEach((b) => {
+    const active = b.dataset.view === next;
+    b.setAttribute('aria-selected', String(active));
+    b.tabIndex = active ? 0 : -1;
+  });
+  $('#canvas-toolbar').hidden = next !== 'edit';
   $('#batch').hidden = next !== 'batch';
   $('#stage').hidden = next === 'batch';
   $('#statusbar').hidden = next === 'batch';
@@ -69,27 +96,48 @@ function showView(next) {
 }
 
 function showSidebar(panel) {
-  document.querySelectorAll('[data-panel]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.panel === panel)));
-  for (const name of ['inspector', 'printer', 'settings']) {
+  document.querySelectorAll('[data-panel]').forEach((b) => {
+    const active = b.dataset.panel === panel;
+    b.setAttribute('aria-selected', String(active));
+    b.tabIndex = active ? 0 : -1;
+  });
+  for (const name of ['element', 'label', 'printer', 'settings']) {
     const element = $(`#panel-${name}`);
-    if (name === panel) {
-      if (element.hidden) {
-        element.hidden = false;
-        element.inert = false;
-        element.removeAttribute('aria-hidden');
-        requestAnimationFrame(() => element.classList.add('is-visible'));
-      }
-    } else if (!element.hidden) {
-      element.inert = true;
-      element.setAttribute('aria-hidden', 'true');
-      element.classList.remove('is-visible');
-      setTimeout(() => { if (element.getAttribute('aria-hidden') === 'true') element.hidden = true; }, 150);
-    }
+    const isTarget = name === panel;
+    element.hidden = !isTarget;
+    element.classList.toggle('is-visible', isTarget);
+    if (isTarget) element.removeAttribute('aria-hidden');
+    else element.setAttribute('aria-hidden', 'true');
   }
 }
 
 document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => showView(b.dataset.view)));
 document.querySelectorAll('[data-panel]').forEach((b) => b.addEventListener('click', () => showSidebar(b.dataset.panel)));
+
+// WAI-ARIA Left/Right arrow navigation for tablists.
+document.querySelectorAll('[role="tablist"]').forEach((tablist) => {
+  tablist.addEventListener('keydown', (event) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    const tabs = [...tablist.querySelectorAll('[role="tab"]')];
+    const current = tabs.indexOf(document.activeElement);
+    if (current < 0) return;
+    event.preventDefault();
+    const next = (current + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+    tabs[next].focus();
+    tabs[next].click();
+  });
+});
+
+// Clicking statusbar warnings jumps straight to print simulation.
+$('#status-warnings').addEventListener('click', () => {
+  if ($('#status-warnings').textContent) showView('sim');
+});
+$('#status-warnings').addEventListener('keydown', (event) => {
+  if ((event.key === 'Enter' || event.key === ' ') && $('#status-warnings').textContent) {
+    event.preventDefault();
+    showView('sim');
+  }
+});
 
 // ---- template files ------------------------------------------------------------
 
@@ -143,36 +191,77 @@ window.addEventListener('drop', (event) => {
   if (file) openFile(file);
 });
 
-// ---- toolbar -----------------------------------------------------------------
+// ---- header Neu / Vorlagen menu ----------------------------------------------
 
-const presetSelect = $('#preset');
-presetSelect.append(...PRESETS.map((p) => h('option', { value: p.id }, p.name)));
-presetSelect.value = store.state.settings.preset;
-presetSelect.addEventListener('change', () => store.setSettings({ preset: presetSelect.value }));
+const newMenu = $('#new-menu');
+const newMenuList = $('#new-menu-list');
+const undoToastAction = () => ({ label: 'Rückgängig', onClick: () => store.undo() });
 
-const templateSelect = $('#built-in-template');
-for (const [format, label] of [['single', '50 × 30 mm'], ['double', '2 × 25 × 30 mm']]) {
-  templateSelect.append(h('optgroup', { label },
-    BUILT_IN_TEMPLATES.filter((entry) => entry.format === format)
-      .map((entry) => h('option', { value: entry.id }, entry.name))));
+function closeNewMenu() {
+  newMenu.open = false;
 }
-templateSelect.addEventListener('change', () => {
-  const id = templateSelect.value;
-  if (!id) return;
-  const entry = BUILT_IN_TEMPLATES.find((item) => item.id === id);
-  if (!entry) {
-    showError('Vorlage nicht gefunden', 'Bitte wähle eine vorhandene Vorlage aus.');
-    return;
-  }
+
+newMenuList.append(
+  h('div', { class: 'menu-heading' }, 'Leere Vorlage (Format)'),
+  ...PRESETS.map((preset) => h('button', {
+    type: 'button',
+    class: 'menu-item',
+    role: 'menuitem',
+    onclick: () => {
+      closeNewMenu();
+      store.setSettings({ preset: preset.id });
+      store.replaceTemplate(createDefaultTemplate(preset.id));
+      showView('edit');
+      showSidebar('label');
+      toast(`Neue Vorlage (${preset.name}) angelegt`, 'info', undoToastAction());
+    },
+  }, `Neu: ${preset.name}`)),
+  h('div', { class: 'menu-sep' }),
+  h('div', { class: 'menu-heading' }, 'Vorlagen – 50 × 30 mm'),
+  ...BUILT_IN_TEMPLATES.filter((entry) => entry.format === 'single').map((entry) => h('button', {
+    type: 'button',
+    class: 'menu-item',
+    role: 'menuitem',
+    onclick: () => loadBuiltIn(entry),
+  }, entry.name)),
+  h('div', { class: 'menu-sep' }),
+  h('div', { class: 'menu-heading' }, 'Vorlagen – 2 × 25 × 30 mm'),
+  ...BUILT_IN_TEMPLATES.filter((entry) => entry.format === 'double').map((entry) => h('button', {
+    type: 'button',
+    class: 'menu-item',
+    role: 'menuitem',
+    onclick: () => loadBuiltIn(entry),
+  }, entry.name)),
+);
+
+function loadBuiltIn(entry) {
+  closeNewMenu();
   try {
     store.replaceTemplate(validateTemplate(builtInTemplate(entry)));
     showView('edit');
-    showSidebar('inspector');
-    toast(`Vorlage „${entry.name}“ geladen (Rückgängig mit Strg/Cmd+Z)`);
+    showSidebar('label');
+    toast(`Vorlage „${entry.name}“ geladen`, 'info', undoToastAction());
   } catch (e) {
     showError(`Vorlage „${entry.name}“ ist ungültig`, e.message);
   }
+}
+
+document.addEventListener('click', (event) => {
+  if (newMenu.open && !newMenu.contains(event.target)) closeNewMenu();
 });
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && newMenu.open) closeNewMenu();
+});
+
+// ---- toolbar actions ---------------------------------------------------------
+
+function updateLabelBadge() {
+  const { widthMm, heightMm, dpi } = store.state.template.label;
+  const mode = store.state.template.layout?.mode === 'multiple'
+    ? ` · ${store.state.template.layout.rows}×${store.state.template.layout.columns}`
+    : '';
+  $('#label-summary-badge').textContent = `${widthMm}×${heightMm} mm · ${dpi} dpi${mode}`;
+}
 
 function addElement(type) {
   const { template } = store.state;
@@ -183,7 +272,7 @@ function addElement(type) {
   }
   store.update((t) => { t.elements.push(element); });
   showView('edit');
-  showSidebar('inspector');
+  showSidebar('element');
   store.select([element.id]);
 }
 
@@ -195,25 +284,22 @@ fileInput.addEventListener('change', async () => {
 });
 
 const actions = {
-  new: () => {
-    store.replaceTemplate(createDefaultTemplate(presetSelect.value));
-    toast('Neue Vorlage angelegt (Rückgängig mit Strg/Cmd+Z)');
-  },
   import: () => fileInput.click(),
   export: exportTemplate,
+  'open-printer': () => showSidebar('printer'),
+  'quick-print': () => {
+    showSidebar('printer');
+    printer.printCurrent();
+  },
   undo: () => store.undo(),
   redo: () => store.redo(),
-  duplicate: () => editor.commands.duplicate(),
-  delete: () => editor.commands.remove(),
-  group: () => editor.commands.group(),
-  ungroup: () => editor.commands.ungroup(),
   'zoom-in': () => editor.zoomBy(1.25),
   'zoom-out': () => editor.zoomBy(0.8),
   'zoom-fit': () => editor.zoomFit(),
   'record-prev': () => store.setActiveRecord(store.state.activeRecord - 1),
   'record-next': () => store.setActiveRecord(store.state.activeRecord + 1),
 };
-document.querySelectorAll('[data-action]').forEach((b) => b.addEventListener('click', () => actions[b.dataset.action]()));
+document.querySelectorAll('[data-action]').forEach((b) => b.addEventListener('click', () => actions[b.dataset.action]?.()));
 document.querySelectorAll('[data-add]').forEach((b) => b.addEventListener('click', () => addElement(b.dataset.add)));
 
 const gridSelect = $('#grid');
@@ -271,15 +357,8 @@ tooltipDelayInput.addEventListener('blur', () => {
 renderTooltipSettings();
 
 function updateToolbar() {
-  const count = store.state.selectedIds.length;
   $('[data-action="undo"]').disabled = !store.canUndo();
   $('[data-action="redo"]').disabled = !store.canRedo();
-  $('[data-action="duplicate"]').disabled = !count;
-  $('[data-action="delete"]').disabled = !count;
-  $('[data-action="group"]').disabled = count < 2;
-  $('[data-action="ungroup"]').disabled = !store.state.template.elements.some(
-    (e) => e.groupId && store.state.selectedIds.includes(e.id),
-  );
 }
 
 function updateRecordNav() {
@@ -310,7 +389,10 @@ store.subscribe((reason) => {
   if (reason === 'settings') renderTooltipSettings();
   if (reason !== 'recordOptions') editor.render();
   if (reason === 'preview' || reason === 'template' || reason === 'selection') inspector.render();
-  if (reason === 'template') printer.refresh();
+  if (reason === 'template') {
+    printer.refresh();
+    updateLabelBadge();
+  }
   if (reason === 'template' || reason === 'records') batch.invalidate();
   if (reason === 'records' || reason === 'activeRecord') updateRecordNav();
   updateToolbar();
@@ -320,8 +402,9 @@ store.subscribe((reason) => {
   }
 });
 
-showSidebar('inspector');
+showSidebar('label');
 inspector.render();
+updateLabelBadge();
 updateToolbar();
 updateRecordNav();
 showView(view);

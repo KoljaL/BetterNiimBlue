@@ -20,6 +20,26 @@
       button.setAttribute('aria-label', label);
       button.title = label;
     }
+    const meta = document.querySelector?.('meta[name="theme-color"]');
+    if (meta?.setAttribute) {
+      meta.setAttribute('content', theme === 'dark' ? '#17121f' : '#4A2270');
+    }
+    const themeSelect = document.getElementById('theme-setting');
+    if (themeSelect && themeSelect.tagName === 'SELECT') {
+      themeSelect.value = savedTheme ?? 'system';
+    }
+  }
+
+  function setChoice(choice) {
+    if (choice === 'light' || choice === 'dark') savedTheme = choice;
+    else savedTheme = null;
+    applyTheme();
+    try {
+      if (savedTheme) localStorage.setItem(key, savedTheme);
+      else localStorage.removeItem(key);
+    } catch (error) {
+      console.warn('Darstellungseinstellung konnte nicht gespeichert werden:', error);
+    }
   }
 
   applyTheme();
@@ -34,14 +54,12 @@
   document.addEventListener('DOMContentLoaded', () => {
     const button = document.getElementById('theme-toggle');
     applyTheme();
-    button.addEventListener('click', () => {
-      savedTheme = root.dataset.theme === 'dark' ? 'light' : 'dark';
-      applyTheme();
-      try {
-        localStorage.setItem(key, savedTheme);
-      } catch (error) {
-        console.warn('Darstellungseinstellung konnte nicht gespeichert werden:', error);
-      }
+    button?.addEventListener('click', () => {
+      setChoice(root.dataset.theme === 'dark' ? 'light' : 'dark');
     });
+    const themeSelect = document.getElementById('theme-setting');
+    if (themeSelect && themeSelect.tagName === 'SELECT') {
+      themeSelect.addEventListener('change', () => setChoice(themeSelect.value));
+    }
   });
 })();

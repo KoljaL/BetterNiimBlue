@@ -82,7 +82,28 @@ export function createBatchPanel({ host, store, onOpenRecord, onPrint }) {
       h('div', { class: 'buttons' },
         h('button', { type: 'button', onclick: () => fileInput.click() }, 'Daten importieren (CSV/TSV/JSON) …'),
         h('button', { type: 'button', onclick: () => { if (pasteArea.value.trim()) importText(pasteArea.value, 'Zwischenablage'); } }, 'Eingefügtes übernehmen'),
-        h('button', { type: 'button', onclick: () => { csv = null; renderMapping(); store.setRecords([]); } }, 'Datensätze leeren'),
+        h('button', {
+          type: 'button',
+          onclick: () => {
+            const previous = structuredClone(store.state.records);
+            csv = null;
+            renderMapping();
+            store.setRecords([]);
+            if (previous.length) {
+              toast(
+                `${previous.length} Datensätze entfernt`,
+                'info',
+                {
+                  label: 'Rückgängig',
+                  onClick: () => {
+                    store.setRecords(previous);
+                    toast(`${previous.length} Datensätze wiederhergestellt`);
+                  },
+                },
+              );
+            }
+          },
+        }, 'Datensätze leeren'),
         fileInput,
       ),
       pasteArea,

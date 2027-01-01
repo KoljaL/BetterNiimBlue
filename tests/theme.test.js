@@ -40,10 +40,12 @@ test('new LabelPrint palette is defined for light and dark themes', () => {
     assert.match(css, new RegExp(token));
   }
   assert.match(css, /:root\[data-theme='dark'\]/);
-  assert.match(css, /--lp-bg:\s*hsl\(270 40% 2\.5%\)/);
-  assert.match(css, /--lp-surface:\s*hsl\(270 40% 3\.7%\)/);
-  assert.match(css, /--lp-surface-muted:\s*hsl\(270 38% 9\.6%\)/);
-  assert.match(css, /--lp-toast-bg:\s*hsl\(270 38% 9\.6%\)/);
+  assert.match(css, /--lp-bg:\s*#100c16/);
+  assert.match(css, /--lp-surface:\s*#17121f/);
+  assert.match(css, /--lp-surface-muted:\s*#221b2e/);
+  assert.match(css, /--lp-toast-bg:\s*#221b2e/);
+  assert.match(css, /--lp-accent:\s*#7c3fbd/);
+  assert.match(css, /--lp-label-hint-text:/);
   assert.doesNotMatch(css, /@media \(prefers-color-scheme:\s*dark\)/);
 });
 

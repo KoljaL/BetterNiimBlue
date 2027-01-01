@@ -1,9 +1,9 @@
-/** Property sidebar for the selection, or label/print settings when nothing is selected. */
-import { FONT_FAMILIES } from '../model/schema.js';
+/** Property sidebars: Element tab for the selection, Etikett tab for label size and carrier layout. */
+import { FONT_FAMILIES, PRESETS } from '../model/schema.js';
 import { extractFields } from '../data/merge.js';
 import { roundMm } from '../model/units.js';
 import { reorderElements } from '../state.js';
-import { h, select } from './dom.js';
+import { h } from './dom.js';
 
 const TYPE_NAMES = { text: 'Text', rect: 'Rechteck', line: 'Linie', qr: 'QR-Code', barcode: 'Code 128' };
 
@@ -67,11 +67,6 @@ const LABEL_FIELDS = [
   })),
 ];
 
-const PRINT_FIELDS = [
-  { ...num('density', 'Dichte (1–5)', { min: 1, max: 5, step: 1, int: true }), ...path(['print', 'density']) },
-  { ...num('threshold', 'Schwelle (1–254)', { min: 1, max: 254, step: 1, int: true }), ...path(['print', 'threshold']) },
-];
-
 function parseInput(field, input) {
   if (field.type === 'checkbox') return { ok: true, value: input.checked };
   if (field.type !== 'number') return { ok: true, value: input.value };
@@ -84,18 +79,24 @@ function parseInput(field, input) {
   return { ok, value: v };
 }
 
-export function createInspector({ host, store, commands }) {
-  let key = null;
-  let bindings = [];
+export function createInspector({ elementHost, labelHost, layoutHost, store, commands }) {
+  let elementKey = null;
+  let elementBindings = [];
+  let labelBindings = [];
 
-  function control(field, read, write, undoKey) {
+  function control(field, read, write, undoKey, registry) {
     let input;
     if (field.type === 'select') {
       input = h('select', {}, field.options.map(([v, l]) => h('option', { value: v }, l)));
     } else if (field.type === 'textarea') {
       input = h('textarea', { rows: 2, spellcheck: false });
     } else {
-      input = h('input', { type: field.type, step: field.type === 'number' ? 'any' : undefined });
+      input = h('input', {
+        type: field.type,
+        step: field.type === 'number' ? String(field.step ?? 0.1) : undefined,
+        min: field.type === 'number' && field.min !== undefined ? String(field.min) : undefined,
+        max: field.type === 'number' && field.max !== undefined ? String(field.max) : undefined,
+      });
     }
     input.name = field.prop;
 
@@ -122,7 +123,7 @@ export function createInspector({ host, store, commands }) {
       input.classList.remove('invalid');
       sync();
     });
-    bindings.push(sync);
+    registry.push(sync);
     sync();
 
     if (field.type === 'checkbox') return h('label', { class: 'check wide' }, input, field.label);
@@ -135,10 +136,10 @@ export function createInspector({ host, store, commands }) {
   function arrangeButtons(ids) {
     const move = (dir, end) => () => update((t) => reorderElements(t, ids, dir, end));
     return h('div', { class: 'buttons' },
-      h('button', { type: 'button', onclick: move(1, true), title: 'Ganz nach vorn' }, '⤒ Vorn'),
-      h('button', { type: 'button', onclick: move(1) }, '↑'),
-      h('button', { type: 'button', onclick: move(-1) }, '↓'),
-      h('button', { type: 'button', onclick: move(-1, true), title: 'Ganz nach hinten' }, '⤓ Hinten'),
+      h('button', { type: 'button', onclick: move(1, true), 'aria-label': 'Ganz nach vorn', title: 'Ganz nach vorn' }, '⤒ Vorn'),
+      h('button', { type: 'button', onclick: move(1), 'aria-label': 'Eine Ebene nach vorn', title: 'Eine Ebene nach vorn' }, '↑'),
+      h('button', { type: 'button', onclick: move(-1), 'aria-label': 'Eine Ebene nach hinten', title: 'Eine Ebene nach hinten' }, '↓'),
+      h('button', { type: 'button', onclick: move(-1, true), 'aria-label': 'Ganz nach hinten', title: 'Ganz nach hinten' }, '⤓ Hinten'),
     );
   }
 
@@ -151,11 +152,14 @@ export function createInspector({ host, store, commands }) {
         t.elements.find((e) => e.id === id)[field.prop] = value;
       }, { coalesce }),
       `${id}:${field.prop}`,
+      elementBindings,
     ));
     const lock = control(
       check('locked', 'Gesperrt (kein Verschieben/Skalieren)'),
       () => findElement(id)?.locked,
       (value) => update((t) => { t.elements.find((e) => e.id === id).locked = value; }),
+      `${id}:locked`,
+      elementBindings,
     );
     return [
       h('h2', {}, TYPE_NAMES[el.type], h('small', {}, ` ${id}`)),
@@ -178,6 +182,8 @@ export function createInspector({ host, store, commands }) {
       check('locked', 'Alle sperren'),
       () => all().every((e) => e.locked),
       (value) => update((t) => t.elements.filter((e) => ids.includes(e.id)).forEach((e) => { e.locked = value; })),
+      'multi:locked',
+      elementBindings,
     );
     return [
       h('h2', {}, `${ids.length} Elemente`),
@@ -195,49 +201,72 @@ export function createInspector({ host, store, commands }) {
     ];
   }
 
-  function buildSettings() {
-    const settingsControl = (field) => control(
+  function buildEmptyElement() {
+    return [
+      h('h2', {}, 'Element'),
+      h('div', { class: 'empty-hint' }, 'Kein Element ausgewählt. Klicke ein Element auf dem Etikett an (Shift+Klick wählt mehrere).'),
+    ];
+  }
+
+  function buildLabelPanel() {
+    const labelControl = (field) => control(
       field,
       () => field.get(store.state.template),
       (value, coalesce) => update((t) => field.set(t, value), { coalesce }),
       field.prop,
+      labelBindings,
+    );
+    const presetRow = h('div', { class: 'preset-row' },
+      PRESETS.map((preset) => h('button', {
+        type: 'button',
+        title: `Etikettengröße auf ${preset.name} setzen`,
+        onclick: () => update((t) => {
+          t.label.widthMm = preset.widthMm;
+          t.label.heightMm = preset.heightMm;
+        }),
+      }, preset.name)),
     );
     const placeholders = h('p', { class: 'help' });
-    bindings.push(() => {
+    labelBindings.push(() => {
       const fields = extractFields(store.state.template);
       placeholders.textContent = fields.length ? `Platzhalter: ${fields.map((f) => `{{${f}}}`).join(', ')}` : 'Keine Platzhalter in der Vorlage.';
     });
-    bindings.at(-1)();
-    return [
-      h('h2', {}, 'Etikett'),
-      h('div', { class: 'form' }, LABEL_FIELDS.map(settingsControl)),
-      h('h2', {}, 'Druck'),
-      h('div', { class: 'form' }, PRINT_FIELDS.map(settingsControl)),
-      placeholders,
-      h('p', { class: 'help' }, 'Element anklicken, um seine Eigenschaften zu bearbeiten. Shift+Klick wählt mehrere.'),
-    ];
+    labelBindings.at(-1)();
+
+    labelHost.replaceChildren(
+      ...[
+        h('h2', {}, 'Etikettenformat'),
+        presetRow,
+        h('div', { class: 'form' }, LABEL_FIELDS.map(labelControl)),
+        placeholders,
+        layoutHost && h('div', { class: 'panel-section-plain' }, layoutHost),
+      ].filter(Boolean),
+    );
   }
+
+  buildLabelPanel();
 
   function render() {
     const ids = store.state.selectedIds;
     const elements = ids.map(findElement).filter(Boolean);
     const nextKey = elements.map((e) => `${e.id}:${e.type}:${e.groupId}`).join('|');
-    if (nextKey === key) {
-      bindings.forEach((sync) => sync());
-      return;
+    if (nextKey !== elementKey) {
+      elementKey = nextKey;
+      elementBindings = [];
+      const content = elements.length === 0 ? buildEmptyElement()
+        : elements.length === 1 ? buildSingle(elements[0])
+          : buildMulti(elements.map((e) => e.id));
+      elementHost.replaceChildren(...content.filter(Boolean));
+    } else {
+      elementBindings.forEach((sync) => sync());
     }
-    key = nextKey;
-    bindings = [];
-    const content = elements.length === 0 ? buildSettings()
-      : elements.length === 1 ? buildSingle(elements[0])
-        : buildMulti(elements.map((e) => e.id));
-    host.replaceChildren(...content.filter(Boolean));
+    labelBindings.forEach((sync) => sync());
   }
 
   return {
     render,
     focusValue() {
-      const input = host.querySelector('textarea[name="value"]');
+      const input = elementHost.querySelector('textarea[name="value"]');
       input?.focus();
       input?.select();
     },

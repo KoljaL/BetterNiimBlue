@@ -20,12 +20,25 @@ export const select = (options, value, onchange, props = {}) => {
   return node;
 };
 
-export function toast(message, type = 'info') {
+export function toast(message, type = 'info', action = null) {
   const host = document.getElementById('toasts');
-  const node = h('div', { class: `toast toast-${type}` }, message);
+  const node = h('div', { class: `toast toast-${type}` }, h('span', {}, message));
+  if (action?.label && typeof action.onClick === 'function') {
+    const btn = h('button', {
+      type: 'button',
+      class: 'toast-action',
+      onclick: (e) => {
+        e.stopPropagation();
+        node.remove();
+        action.onClick();
+      },
+    }, action.label);
+    node.append(btn);
+  }
   node.addEventListener('click', () => node.remove());
   host.append(node);
-  setTimeout(() => node.remove(), type === 'error' ? 10_000 : 4000);
+  const timeout = type === 'error' ? 10_000 : (action ? 7000 : 4000);
+  setTimeout(() => node.remove(), timeout);
 }
 
 export function downloadBlob(blob, filename) {

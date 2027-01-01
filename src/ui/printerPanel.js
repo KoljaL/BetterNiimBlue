@@ -1,14 +1,18 @@
-/** Printer connection, calibration and job protocol (pause, abort, retry, resume). */
+/** Printer connection, print actions, print tuning, calibration and job protocol. */
 import { createJob, createJobControl, pendingEntries, failedEntries } from '../printer/niimbotAdapter.js';
 import { renderPrintCanvas, renderCalibrationCanvas, fitToPrinthead, DEFAULT_CALIBRATION } from '../render/printCanvas.js';
 import { renderCarrierCanvas } from '../render/printCanvas.js';
-import { calculateLayout, packSeries, suggestLayouts, planCarrierLayouts, scaleTemplate } from '../model/layout.js';
+import { calculateLayout, packSeries, planCarrierLayouts, scaleTemplate } from '../model/layout.js';
 import { loadCalibration, saveCalibration } from '../state.js';
 import { h, select, toast } from './dom.js';
 
 const STATUS_LABELS = {
-  pending: 'wartet', printing: 'druckt …', sent: 'gesendet (unbestätigt)', printed: 'gedruckt',
-  failed: 'fehlgeschlagen', aborted: 'abgebrochen',
+  pending: '⏳ wartet',
+  printing: '◌ druckt …',
+  sent: '• gesendet (unbestätigt)',
+  printed: '✓ gedruckt',
+  failed: '✕ fehlgeschlagen',
+  aborted: '⊘ abgebrochen',
 };
 const JOB_LABELS = {
   idle: 'bereit', running: 'läuft', paused: 'pausiert', aborted: 'abgebrochen', error: 'Fehler', done: 'fertig',
@@ -18,7 +22,18 @@ const CALIBRATION_FIELDS = [
   ['scaleX', 'Skalierung X', 0.001], ['scaleY', 'Skalierung Y', 0.001],
 ];
 
-export function createPrinterPanel({ host, store, adapter, getBatchItems, onProfileChange, storage = globalThis.localStorage }) {
+export function createPrinterPanel({
+  host,
+  layoutMount,
+  overridesMount,
+  diagnosticsMount,
+  store,
+  adapter,
+  getBatchItems,
+  onProfileChange,
+  onStatusChange,
+  storage = globalThis.localStorage,
+}) {
   let job = null;
   let control = null;
   let statusSignature = null;
@@ -80,7 +95,7 @@ export function createPrinterPanel({ host, store, adapter, getBatchItems, onProf
     h('label', { class: 'check' }, autoConnectInput, 'Bluetooth automatisch verbinden & halten'),
   );
   const diagnosticsOutput = h('textarea', {
-    readOnly: true, rows: 12, name: 'btDiagnostics', 'aria-label': 'Bluetooth-Diagnoseausgabe',
+    readOnly: true, rows: 10, name: 'btDiagnostics', 'aria-label': 'Bluetooth-Diagnoseausgabe',
     value: 'Noch keine Diagnose erstellt.',
   });
   const diagnosticsButton = h('button', {
@@ -97,7 +112,7 @@ export function createPrinterPanel({ host, store, adapter, getBatchItems, onProf
       }
     },
   }, 'Diagnose aktualisieren');
-  const diagnostics = h('details', { class: 'bluetooth-diagnostics' },
+  const diagnostics = h('details', { class: 'bluetooth-diagnostics panel-section' },
     h('summary', {}, 'Bluetooth-Diagnose'),
     h('p', { class: 'help' }, 'Nach dem Neuladen aktualisieren. Die Ausgabe enthält Geräte-IDs, Gerätenamen und Browserdaten; vor dem Weitergeben prüfen.'),
     diagnosticsButton,
@@ -142,7 +157,7 @@ export function createPrinterPanel({ host, store, adapter, getBatchItems, onProf
     if (signature === statusSignature) return;
     statusSignature = signature;
     const notes = [];
-    if (!available.secure) notes.push('Kein Secure Context: Bitte über http://localhost:8080 oder https öffnen.');
+    if (!available.secure) notes.push('Kein Secure Context: Bitte über http://localhost:3000 oder https öffnen.');
     if (available.secure && !available.bluetooth && !available.serial) {
       notes.push('Dieser Browser unterstützt weder Web Bluetooth noch Web Serial (Chrome oder Edge verwenden).');
     }
@@ -178,13 +193,21 @@ export function createPrinterPanel({ host, store, adapter, getBatchItems, onProf
     ].filter(Boolean) : [];
 
     let stateText = '○ Nicht verbunden';
+    let pillState = 'off';
+    let pillText = 'Nicht verbunden';
     if (info) {
       stateText = '● Verbunden';
+      pillState = 'connected';
+      pillText = info.deviceName || info.model || 'Verbunden';
     } else if (auto.enabled && auto.connecting) {
       stateText = `◌ Verbinde automatisch${auto.savedDevice?.name ? ` mit ${auto.savedDevice.name}` : ''} …`;
+      pillState = 'connecting';
+      pillText = 'Verbinde …';
     } else if (auto.state === 'waiting') {
       const secs = Math.max(1, Math.round(auto.delayMs / 1000));
       stateText = `◌ Warte auf ${auto.savedDevice?.name || 'Bluetooth-Drucker'} (Versuch ${auto.attempt}, erneut in ${secs} s) …`;
+      pillState = 'connecting';
+      pillText = 'Wartet …';
     } else if (auto.enabled && auto.paused) {
       stateText = '○ Nicht verbunden (Auto-Verbindung pausiert)';
     }
@@ -207,50 +230,128 @@ export function createPrinterPanel({ host, store, adapter, getBatchItems, onProf
         h('button', { type: 'button', onclick: () => store.update((t) => { t.label.dpi = info.dpi; }) }, `Auf ${info.dpi} dpi umstellen`)),
       ...notes.map((n) => h('div', { class: 'warning' }, n)),
     ].filter(Boolean));
+
+    onStatusChange?.({
+      state: pillState,
+      text: pillText,
+      canPrint: adapter.connected || adapter.canReconnectNow(),
+      printing: adapter.printing,
+    });
   }
 
-  // ---- overrides ---------------------------------------------------------------
+  // ---- print tuning (Dichte & Schwelle sliders) ------------------------------
+
+  const densityRange = h('input', {
+    type: 'range', min: 1, max: 5, step: 1, name: 'density-range', 'aria-label': 'Druckdichte Regler',
+    oninput: (e) => {
+      const value = Number(e.target.value);
+      densityInput.value = String(value);
+      store.update((t) => { t.print.density = value; }, { coalesce: 'density' });
+    },
+  });
+  const densityInput = h('input', {
+    type: 'number', min: 1, max: 5, step: 1, name: 'density',
+    oninput: (e) => {
+      const v = e.target.valueAsNumber;
+      const ok = Number.isInteger(v) && v >= 1 && v <= 5;
+      densityInput.classList.toggle('invalid', !ok);
+      if (!ok) return;
+      densityRange.value = String(v);
+      store.update((t) => { t.print.density = v; }, { coalesce: 'density' });
+    },
+    onblur: () => { densityInput.classList.remove('invalid'); renderPrintTuning(); },
+  });
+
+  const thresholdRange = h('input', {
+    type: 'range', min: 1, max: 254, step: 1, name: 'threshold-range', 'aria-label': 'Schwellwert Regler',
+    oninput: (e) => {
+      const value = Number(e.target.value);
+      thresholdInput.value = String(value);
+      store.update((t) => { t.print.threshold = value; }, { coalesce: 'threshold' });
+    },
+  });
+  const thresholdInput = h('input', {
+    type: 'number', min: 1, max: 254, step: 1, name: 'threshold',
+    oninput: (e) => {
+      const v = e.target.valueAsNumber;
+      const ok = Number.isInteger(v) && v >= 1 && v <= 254;
+      thresholdInput.classList.toggle('invalid', !ok);
+      if (!ok) return;
+      thresholdRange.value = String(v);
+      store.update((t) => { t.print.threshold = v; }, { coalesce: 'threshold' });
+    },
+    onblur: () => { thresholdInput.classList.remove('invalid'); renderPrintTuning(); },
+  });
+
+  const printTuning = h('div', { class: 'panel-section-plain' },
+    h('h3', {}, 'Druckbild'),
+    h('div', { class: 'setting' },
+      h('label', { for: 'density-input' }, 'Dichte (1–5)'),
+      h('div', { class: 'slider-row' }, densityRange, densityInput),
+    ),
+    h('div', { class: 'setting' },
+      h('label', { for: 'threshold-input' }, 'Schwelle (1–254)'),
+      h('div', { class: 'slider-row' }, thresholdRange, thresholdInput),
+    ),
+  );
+  densityInput.id = 'density-input';
+  thresholdInput.id = 'threshold-input';
+
+  function renderPrintTuning() {
+    const { density, threshold } = store.state.template.print;
+    if (document.activeElement !== densityInput) {
+      densityInput.value = String(density);
+      densityRange.value = String(density);
+      densityInput.classList.remove('invalid');
+    }
+    if (document.activeElement !== thresholdInput) {
+      thresholdInput.value = String(threshold);
+      thresholdRange.value = String(threshold);
+      thresholdInput.classList.remove('invalid');
+    }
+  }
+
+  // ---- overrides (mounted inside Einstellungen tab) --------------------------
 
   const setOverride = (patch) => {
     store.setSettings(patch);
     onProfileChange();
   };
   const taskNames = globalThis.niimbluelib?.printTaskNames ?? [];
-  const overrides = h('div', { class: 'form' },
-    h('label', { class: 'field' }, h('span', {}, 'Druckaufgabe'), select(
-      [['', 'Automatisch'], ...taskNames.map((n) => [n, n])],
-      settings().taskType ?? '',
-      (v) => setOverride({ taskType: v }),
-      { name: 'taskType' },
-    )),
-    h('label', { class: 'field' }, h('span', {}, 'Druckrichtung'), select(
-      [['', 'Automatisch'], ['top', 'top (B1, B21)'], ['left', 'left (D11, D110)']],
-      settings().printDirection ?? '',
-      (v) => setOverride({ printDirection: v }),
-      { name: 'printDirection' },
-    )),
-    h('label', { class: 'field wide' }, h('span', {}, 'Druckkopfbreite (px, leer = automatisch)'), h('input', {
-      type: 'number', name: 'printheadPx', min: 8, step: 8, value: settings().printheadPx ?? '',
-      onchange: (e) => setOverride({ printheadPx: e.target.valueAsNumber > 0 ? e.target.valueAsNumber : null }),
-    })),
+  const overridesSection = h('div', { class: 'panel-section' },
+    h('h3', {}, 'Drucker-Vorgaben (Hardware)'),
+    h('div', { class: 'form' },
+      h('label', { class: 'field' }, h('span', {}, 'Druckaufgabe'), select(
+        [['', 'Automatisch'], ...taskNames.map((n) => [n, n])],
+        settings().taskType ?? '',
+        (v) => setOverride({ taskType: v }),
+        { name: 'taskType' },
+      )),
+      h('label', { class: 'field' }, h('span', {}, 'Druckrichtung'), select(
+        [['', 'Automatisch'], ['top', 'top (B1, B21)'], ['left', 'left (D11, D110)']],
+        settings().printDirection ?? '',
+        (v) => setOverride({ printDirection: v }),
+        { name: 'printDirection' },
+      )),
+      h('label', { class: 'field wide' }, h('span', {}, 'Druckkopfbreite (px, leer = automatisch)'), h('input', {
+        type: 'number', name: 'printheadPx', min: 8, step: 8, value: settings().printheadPx ?? '',
+        onchange: (e) => setOverride({ printheadPx: e.target.valueAsNumber > 0 ? e.target.valueAsNumber : null }),
+      })),
+    ),
   );
 
-  // ---- carrier layout --------------------------------------------------------
+  // ---- carrier layout (mounted inside Etikett tab) ---------------------------
 
-  const layoutHost = h('div');
+  const layoutHost = layoutMount || h('div');
   function updateLayout(patch) {
     store.update((template) => { template.layout = { ...template.layout, ...patch }; });
   }
   function renderLayout() {
     const template = store.state.template;
     const layout = template.layout ?? { mode: 'single' };
-    const carrierOptions = [
-      ['50x30', '50 × 30 mm'], ['40x30', '40 × 30 mm'],
-      ['30x20', '30 × 20 mm'], ['custom', 'Benutzerdefiniert'],
-    ];
 
-    const numberInput = (label, key, value, min = 0, step = 0.1) => h('label', { class: 'field' },
-      h('span', {}, label),
+    const numberInput = (labelText, key, value, min = 0, step = 0.1) => h('label', { class: 'field' },
+      h('span', {}, labelText),
       h('input', {
         type: 'number', value, min, step,
         name: `layout-${key}`,
@@ -334,7 +435,7 @@ export function createPrinterPanel({ host, store, adapter, getBatchItems, onProf
     layoutHost.replaceChildren(...[
       h('h3', {}, 'Druckanordnung'),
       h('div', { class: 'form' },
-        h('label', { class: 'field' }, h('span', {}, 'Modus'), select(
+        h('label', { class: 'field wide' }, h('span', {}, 'Modus'), select(
           [['single', 'Ein Etikett pro Druckseite'], ['multiple', 'Mehrere pro Trägerfläche']],
           layout.mode,
           (mode) => updateLayout({ mode }),
@@ -384,7 +485,7 @@ export function createPrinterPanel({ host, store, adapter, getBatchItems, onProf
             onchange: (e) => updateLayout({ showGuides: e.target.checked }),
           }), 'Trennlinien nur als Vorschau'),
         )),
-      h('div', { class: 'carrier-preview' }, preview),
+      layout.mode === 'multiple' && h('div', { class: 'carrier-preview' }, preview),
       layout.mode === 'multiple' && h('div', { class: 'warning' },
         'Nur für eine durchgehend bedruckbare Rolle/Fläche. Vorgestanzte Einzel-Etiketten werden nicht geteilt.'),
       layout.mode === 'multiple' && calculated.errors.map((error) => h('div', { class: 'warning' }, error)),
@@ -396,7 +497,7 @@ export function createPrinterPanel({ host, store, adapter, getBatchItems, onProf
   const calibrationTitle = h('p', { class: 'help' });
   const calibrationInputs = CALIBRATION_FIELDS.map(([key, text, step]) => {
     const input = h('input', {
-      type: 'number', step: 'any', name: key, dataset: { step },
+      type: 'number', step: String(step), name: key, dataset: { step },
       onchange: () => {
         const value = input.valueAsNumber;
         if (!Number.isFinite(value) || (key.startsWith('scale') && value <= 0)) {
@@ -532,6 +633,10 @@ export function createPrinterPanel({ host, store, adapter, getBatchItems, onProf
     run(job.entries);
   }
 
+  function printCurrentLabel() {
+    printItems([{ data: store.activeData() ?? {}, copies: copiesInput.valueAsNumber || 1, label: 'Aktuelles Etikett' }]);
+  }
+
   function printTestPage() {
     const template = structuredClone(store.state.template);
     job = createJob([{ data: {}, copies: 1, label: 'Kalibrierungs-Testdruck' }], {
@@ -550,7 +655,7 @@ export function createPrinterPanel({ host, store, adapter, getBatchItems, onProf
   });
   const printCurrent = h('button', {
     type: 'button', class: 'primary',
-    onclick: () => printItems([{ data: store.activeData() ?? {}, copies: copiesInput.valueAsNumber || 1, label: 'Aktuelles Etikett' }]),
+    onclick: printCurrentLabel,
   }, 'Aktuelles Etikett drucken');
   const printSelected = h('button', { type: 'button', onclick: () => printItems(getBatchItems()) }, 'Ausgewählte drucken');
   const testPrint = h('button', { type: 'button', onclick: printTestPage }, 'Testdruck');
@@ -579,7 +684,7 @@ export function createPrinterPanel({ host, store, adapter, getBatchItems, onProf
     }
   }
 
-  // ---- job protocol -----------------------------------------------------------
+  // ---- job protocol (compact cards, no horizontal scrolling) -----------------
 
   const jobHost = h('div', { class: 'job' });
 
@@ -610,40 +715,63 @@ export function createPrinterPanel({ host, store, adapter, getBatchItems, onProf
       job.error && h('div', { class: 'warning' }, job.error),
       h('progress', { max: job.entries.length, value: finished }),
       actions.length && h('div', { class: 'buttons' }, actions),
-      h('div', { class: 'table-wrap' }, h('table', {},
-        h('thead', {}, h('tr', {}, ['Seite', 'Etikett', 'Gesendet', 'Status', ''].map((t) => h('th', {}, t)))),
-        h('tbody', {}, job.entries.map((entry) => h('tr', { class: `entry-${entry.status}`, title: entry.error ?? '' },
-          h('td', {}, String(entry.pageIndex)),
-          h('td', {}, entry.item.label),
-          h('td', {}, `${entry.sentQuantity}/${entry.item.copies}`),
-          h('td', {}, STATUS_LABELS[entry.status]),
-          h('td', {}, !running && entry.status !== 'pending' && h('button', {
-            type: 'button', title: 'Dieses Etikett erneut drucken', onclick: () => run([entry]),
-          }, '↻')),
-        ))),
-      )),
+      h('ul', { class: 'job-list' }, job.entries.map((entry) => h('li', {
+        class: `job-entry entry-${entry.status}`,
+        title: entry.error ?? '',
+      },
+        h('div', { class: 'job-entry-top' },
+          h('span', { class: 'job-entry-title' }, `#${entry.pageIndex} · ${entry.item.label}`),
+          !running && entry.status !== 'pending' && h('button', {
+            type: 'button',
+            class: 'job-entry-retry',
+            'aria-label': `Seite ${entry.pageIndex} erneut drucken`,
+            title: 'Dieses Etikett erneut drucken',
+            onclick: () => run([entry]),
+          }, '↻'),
+        ),
+        h('div', { class: 'job-entry-meta' },
+          h('span', {}, `${entry.sentQuantity}/${entry.item.copies} gesendet`),
+          h('span', {}, STATUS_LABELS[entry.status]),
+        ),
+      ))),
     ].filter(Boolean));
   }
 
-  host.append(
-    h('h2', {}, 'Drucker'),
+  const stickyHeader = h('div', { class: 'printer-sticky' },
+    h('h2', {}, 'Drucken'),
     connectButtons,
+    printButtons,
+  );
+
+  const connectionDetails = h('div', { class: 'panel-section-plain' },
     autoConnectToggle,
     statusHost,
-    diagnostics,
-    h('h3', {}, 'Einstellungen'),
-    overrides,
-    layoutHost,
-    h('h2', {}, 'Drucken'),
-    printButtons,
-    h('h3', {}, 'Job-Protokoll'),
+  );
+
+  const jobSection = h('details', { class: 'panel-section', open: true },
+    h('summary', {}, 'Job-Protokoll'),
     jobHost,
-    h('h2', {}, 'Kalibrierung'),
+  );
+
+  const calibrationSection = h('details', { class: 'panel-section' },
+    h('summary', {}, 'Kalibrierung'),
     calibrationTitle,
     h('div', { class: 'form' }, calibrationInputs.map((c) => c.node)),
     testButtons,
     calibrationPreview,
   );
+
+  host.append(
+    stickyHeader,
+    connectionDetails,
+    printTuning,
+    jobSection,
+    calibrationSection,
+  );
+
+  if (overridesMount) overridesMount.append(overridesSection);
+  if (diagnosticsMount) diagnosticsMount.append(diagnostics);
+  else host.append(diagnostics);
 
   adapter.subscribe((type) => {
     if (type === 'progress') return;
@@ -660,6 +788,7 @@ export function createPrinterPanel({ host, store, adapter, getBatchItems, onProf
   });
 
   renderStatus();
+  renderPrintTuning();
   renderCalibration();
   renderLayout();
   renderJob();
@@ -670,8 +799,11 @@ export function createPrinterPanel({ host, store, adapter, getBatchItems, onProf
   return {
     getPrintProfile,
     printItems,
+    printCurrent: printCurrentLabel,
+    layoutHost,
     refresh() {
       renderStatus();
+      renderPrintTuning();
       renderCalibration();
       renderLayout();
     },

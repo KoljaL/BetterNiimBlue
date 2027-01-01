@@ -14,72 +14,79 @@
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
-    <header class="toolbar">
-      <div class="brand-lockup">
-        <img class="brand-logo" src="img/BNB-Logo.svg" alt="" width="34" height="34" />
-        <strong class="brand">BetterNiimBlue</strong>
+    <header class="app-header">
+      <div class="app-bar">
+        <div class="brand-lockup">
+          <img class="brand-logo" src="img/BNB-Logo.svg" alt="" width="30" height="30" />
+          <strong class="brand">BetterNiimBlue</strong>
+          <span id="label-summary-badge" class="label-badge"></span>
+        </div>
+        <div class="toolbar-divider" aria-hidden="true"></div>
+        <div class="app-actions">
+          <details id="new-menu" class="menu-dropdown">
+            <summary class="menu-trigger" aria-haspopup="menu">Neu ▾</summary>
+            <div id="new-menu-list" class="menu-popover" role="menu"></div>
+          </details>
+          <button type="button" data-action="import" title="JSON-Vorlage öffnen">Öffnen</button>
+          <button type="button" data-action="export" title="Vorlage als JSON speichern (Strg/Cmd+S)">Speichern</button>
+          <input type="file" id="template-file" accept=".json,application/json" hidden />
+        </div>
+        <div class="app-utilities">
+          <button type="button" id="printer-pill" class="printer-pill" data-action="open-printer">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span id="printer-pill-text">Drucker</span>
+          </button>
+          <button type="button" id="header-print" class="primary" data-action="quick-print">Drucken</button>
+          <button type="button" id="pwa-install" class="pwa-install" hidden>Installieren</button>
+          <button type="button" id="help-toggle" class="help-toggle" aria-haspopup="dialog" aria-controls="help-dialog" aria-expanded="false">Hilfe</button>
+          <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Dunkelmodus aktivieren" title="Dunkelmodus aktivieren">
+            <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13Z" />
+            </svg>
+            <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" />
+            </svg>
+          </button>
+        </div>
       </div>
-      <div class="group">
-        <select id="preset" aria-label="Etikettengröße"></select>
-        <button type="button" data-action="new" title="Neue Vorlage in gewählter Größe">Neu</button>
-        <button type="button" data-action="import">Import</button>
-        <button type="button" data-action="export" title="Strg/Cmd+S">Export</button>
-        <input type="file" id="template-file" accept=".json,application/json" hidden />
+
+      <div id="canvas-toolbar" class="canvas-toolbar" role="toolbar" aria-label="Entwurfswerkzeuge">
+        <div class="group">
+          <button type="button" data-action="undo" aria-label="Rückgängig" title="Rückgängig (Strg/Cmd+Z)">↶</button>
+          <button type="button" data-action="redo" aria-label="Wiederholen" title="Wiederholen (Strg/Cmd+Y)">↷</button>
+        </div>
+        <div class="toolbar-divider" aria-hidden="true"></div>
+        <div class="group">
+          <button type="button" data-add="text">+ Text</button>
+          <button type="button" data-add="rect">+ Rechteck</button>
+          <button type="button" data-add="line">+ Linie</button>
+          <button type="button" data-add="qr">+ QR</button>
+          <button type="button" data-add="barcode">+ Barcode</button>
+        </div>
+        <div class="toolbar-divider" aria-hidden="true"></div>
+        <div class="group">
+          <label
+            >Raster
+            <select id="grid">
+              <option value="0">aus</option>
+              <option value="0.25">0,25 mm</option>
+              <option value="0.5">0,5 mm</option>
+              <option value="1">1 mm</option>
+              <option value="2">2 mm</option>
+            </select>
+          </label>
+          <label class="check"><input type="checkbox" id="guides" /> Hilfslinien</label>
+        </div>
       </div>
-      <div class="group">
-        <select id="built-in-template" aria-label="Vorlage auswählen">
-          <option value="">Vorlage auswählen …</option>
-        </select>
-      </div>
-      <div class="group">
-        <button type="button" data-action="undo" title="Rückgängig (Strg/Cmd+Z)">↶</button>
-        <button type="button" data-action="redo" title="Wiederholen (Strg/Cmd+Y)">↷</button>
-      </div>
-      <div class="group">
-        <button type="button" data-add="text">+ Text</button>
-        <button type="button" data-add="rect">+ Rechteck</button>
-        <button type="button" data-add="line">+ Linie</button>
-        <button type="button" data-add="qr">+ QR</button>
-        <button type="button" data-add="barcode">+ Barcode</button>
-      </div>
-      <div class="group">
-        <button type="button" data-action="duplicate" title="Strg/Cmd+D">Duplizieren</button>
-        <button type="button" data-action="delete" title="Entf">Löschen</button>
-        <button type="button" data-action="group" title="Strg/Cmd+G">Gruppieren</button>
-        <button type="button" data-action="ungroup" title="Strg/Cmd+Shift+G">Lösen</button>
-      </div>
-      <div class="group">
-        <label
-          >Raster
-          <select id="grid">
-            <option value="0">aus</option>
-            <option value="0.25">0,25 mm</option>
-            <option value="0.5">0,5 mm</option>
-            <option value="1">1 mm</option>
-            <option value="2">2 mm</option>
-          </select>
-        </label>
-        <label class="check"><input type="checkbox" id="guides" /> Hilfslinien</label>
-      </div>
-      <button type="button" id="pwa-install" class="pwa-install" hidden>Installieren</button>
-      <button type="button" id="help-toggle" class="help-toggle" aria-haspopup="dialog" aria-controls="help-dialog" aria-expanded="false">Hilfe</button>
-      <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Dunkelmodus aktivieren" title="Dunkelmodus aktivieren">
-        <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13Z" />
-        </svg>
-        <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="4" />
-          <path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" />
-        </svg>
-      </button>
     </header>
 
     <main>
       <section class="workspace">
-        <nav class="tabs" role="tablist">
-          <button type="button" role="tab" data-view="edit">Entwurf</button>
-          <button type="button" role="tab" data-view="sim">Drucksimulation</button>
-          <button type="button" role="tab" data-view="batch">Serie &amp; Kontaktbogen</button>
+        <nav class="tabs" role="tablist" aria-label="Arbeitsbereich">
+          <button type="button" role="tab" id="tab-view-edit" data-view="edit" aria-controls="stage" aria-selected="true">Entwurf</button>
+          <button type="button" role="tab" id="tab-view-sim" data-view="sim" aria-controls="stage" aria-selected="false">Drucksimulation</button>
+          <button type="button" role="tab" id="tab-view-batch" data-view="batch" aria-controls="batch" aria-selected="false">Serie</button>
         </nav>
         <div id="stage" class="stage"></div>
         <div id="batch" class="batch" hidden></div>
@@ -90,7 +97,7 @@
             <button type="button" data-action="record-next" aria-label="Nächster Datensatz">▶</button>
           </div>
           <span id="status-info"></span>
-          <span id="status-warnings" class="status-warnings"></span>
+          <span id="status-warnings" class="status-warnings" role="button" tabindex="0"></span>
           <div class="zoom">
             <button type="button" data-action="zoom-out" aria-label="Verkleinern">−</button>
             <button type="button" data-action="zoom-fit">Einpassen</button>
@@ -100,15 +107,28 @@
       </section>
 
       <aside class="sidebar">
-        <nav class="tabs" role="tablist">
-          <button type="button" role="tab" data-panel="inspector" aria-controls="panel-inspector">Etiketten</button>
-          <button type="button" role="tab" data-panel="printer" aria-controls="panel-printer">Drucker</button>
-          <button type="button" role="tab" data-panel="settings" aria-controls="panel-settings">Einstellungen</button>
+        <nav class="tabs" role="tablist" aria-label="Seitenleiste">
+          <button type="button" role="tab" id="tab-panel-element" data-panel="element" aria-controls="panel-element" aria-selected="false">Element</button>
+          <button type="button" role="tab" id="tab-panel-label" data-panel="label" aria-controls="panel-label" aria-selected="true">Etikett</button>
+          <button type="button" role="tab" id="tab-panel-printer" data-panel="printer" aria-controls="panel-printer" aria-selected="false">Drucken</button>
+          <button type="button" role="tab" id="tab-panel-settings" data-panel="settings" aria-controls="panel-settings" aria-selected="false">Einstellungen</button>
         </nav>
-        <div id="panel-inspector" class="panel"></div>
-        <div id="panel-printer" class="panel" hidden></div>
-        <div id="panel-settings" class="panel" hidden>
+        <div id="panel-element" class="panel" role="tabpanel" aria-labelledby="tab-panel-element" hidden></div>
+        <div id="panel-label" class="panel" role="tabpanel" aria-labelledby="tab-panel-label"></div>
+        <div id="panel-printer" class="panel panel-printer-wrap" role="tabpanel" aria-labelledby="tab-panel-printer" hidden></div>
+        <div id="panel-settings" class="panel" role="tabpanel" aria-labelledby="tab-panel-settings" hidden>
           <h2>Einstellungen</h2>
+          <div class="setting">
+            <label class="field">
+              <span>Darstellung</span>
+              <select id="theme-setting">
+                <option value="system">Systemstandard</option>
+                <option value="light">Hellmodus</option>
+                <option value="dark">Dunkelmodus</option>
+              </select>
+            </label>
+          </div>
+          <h3>Tooltips</h3>
           <label class="check">
             <input type="checkbox" id="tooltips-enabled" />
             Tooltips anzeigen
@@ -123,12 +143,14 @@
             <small id="tooltip-delay-help">0 ms bedeutet ohne Wartezeit.</small>
             <span id="tooltip-delay-error" class="field-error" aria-live="polite"></span>
           </div>
+          <div id="printer-overrides-host" class="panel-section-plain"></div>
+          <div id="diagnostics-host" class="panel-section-plain"></div>
         </div>
         <footer class="statusbar sidebar-footer">
           <span id="commit-stand" class="commit-stand"></span>
           <a class="repo-link" target="_blank" href="https://github.com/KoljaL/BetterNiimBlue">
             <span>auf GitHub</span>
-            <img src="img/LK-Logo.svg" alt="" width="28" height="28" />
+            <img src="img/LK-Logo.svg" alt="" width="24" height="24" />
           </a>
         </footer>
       </aside>
@@ -166,7 +188,7 @@
           const date = new Date(year, month - 1, day, hour, minute);
           valid = date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day && date.getHours() === hour && date.getMinutes() === minute;
         }
-        label.textContent = valid ? `${stand}` : 'Stand unbekannt';
+        label.textContent = valid ? `Stand: ${stand}` : 'Stand unbekannt';
       })();
     </script>
     <script type="module" src="src/main.js"></script>

@@ -13,6 +13,8 @@ const actions = {
   'zoom-fit': 'Passt die Ansicht des gesamten Etiketts an den verfügbaren Arbeitsbereich an, ohne die Vorlage zu verändern.',
   'record-prev': 'Zeigt den vorherigen Datensatz in der Etikettenvorschau. Die Vorlage und die Serienauswahl bleiben unverändert.',
   'record-next': 'Zeigt den nächsten Datensatz in der Etikettenvorschau. Die Vorlage und die Serienauswahl bleiben unverändert.',
+  'open-printer': 'Öffnet den Tab „Drucken“ mit Druckerverbindung, Druckbild-Reglern, Protokoll und Kalibrierung.',
+  'quick-print': 'Öffnet den Tab „Drucken“ und druckt das aktuelle Etikett mit dem aktiven Datensatz.',
 };
 const buttons = {
   Duplizieren: actions.duplicate, Löschen: actions.delete, Gruppieren: actions.group,
@@ -76,7 +78,10 @@ const fields = {
   locked: 'Sperrt oder entsperrt die Auswahl für Verschieben und Skalieren. Eigenschaften lassen sich weiterhin bearbeiten.',
   dpi: 'Legt die Druckauflösung für die Umrechnung von Millimetern in Pixel fest. Verwende die Auflösung deines Druckers.',
   density: 'Stellt die Druckintensität am Gerät zwischen 1 und 5 ein. Ein höherer Wert druckt kräftiger, ändert aber nicht die Vorschaufarbe.',
+  'density-range': 'Regler für die Druckintensität am Gerät (1–5). Ein höherer Wert druckt kräftiger.',
   threshold: 'Legt die Helligkeitsschwelle für die Schwarz-Weiß-Umrechnung fest (1–254). Höhere Werte machen mehr Pixel schwarz.',
+  'threshold-range': 'Regler für die Helligkeitsschwelle (1–254). Höhere Werte machen mehr Pixel schwarz.',
+  'sim-threshold': 'Passt die Schwarz-Weiß-Schwelle (1–254) live direkt in der Drucksimulation an.',
   btAutoConnect: 'Aktiviert oder deaktiviert automatische Verbindung und Wiederverbindung des gespeicherten Bluetooth-Druckers. Zuerst einmal manuell koppeln; nach Neuladen können experimentelle Browserfunktionen nötig sein.',
   btDiagnostics: 'Zeigt die zuletzt erstellte Bluetooth-Diagnose zum Kopieren. Geräte-IDs, Gerätenamen und Browserdaten vor dem Weitergeben prüfen.',
   taskType: 'Überschreibt die Druckaufgabe des Geräts. „Automatisch“ nutzt die Erkennung; eine falsche manuelle Aufgabe kann den Druck verhindern.',
@@ -126,9 +131,11 @@ export function tooltipText(node) {
     batch: 'Öffnet Datenimport, Spalten-Zuordnung und Serienvorschauen für Auswahl, PNG-Kontaktbogen und Seriendruck.',
   }[dataset.view];
   if (dataset.panel) return {
+    element: 'Zeigt die Eigenschaften des ausgewählten Elements sowie Ebenen-Aktionen.',
+    label: 'Öffnet Etikettengröße, Ränder, Auflösung, Presets und die Trägeranordnung für Mehrfachetiketten.',
+    printer: 'Öffnet Druckerverbindung, Druckaktionen, Dichte/Schwelle, Job-Protokoll und Kalibrierung.',
+    settings: 'Öffnet Darstellung, Tooltips sowie Hardware-Vorgaben und Bluetooth-Diagnose.',
     inspector: 'Zeigt Eigenschaften der Auswahl. Ohne Auswahl kannst du Etikettengröße, Ränder, Auflösung und Druckwerte bearbeiten.',
-    printer: 'Öffnet Druckerverbindung, Kalibrierung, Druckaktionen und das Job-Protokoll.',
-    settings: 'Öffnet Anzeigeeinstellungen für Tooltips, einschließlich Ein-/Ausschalten und Verzögerung von 0 bis 2000 Millisekunden.',
   }[dataset.panel];
   if (dataset.handle) return 'Ziehe diesen Griff, um die Größe des Elements oder einen Linienendpunkt zu ändern. Alt deaktiviert dabei das Einrasten.';
   if (dataset.hit) return node.classList.contains('locked')
@@ -141,10 +148,19 @@ export function tooltipText(node) {
   if (node.id === 'pwa-install') return 'Versucht, BetterNiimBlue als installierbare App zu öffnen. Wenn der Browser keinen nativen Dialog anbietet, zeigt die App browsergerechte Installationshinweise.';
   if (node.id === 'preset') return 'Wählt die Größe für die nächste neue Vorlage. Erst „Neu“ wendet sie an; die aktuelle Vorlage bleibt bis dahin unverändert.';
   if (node.id === 'built-in-template') return 'Wählt eine eingebaute Vorlage für einen einzelnen oder einen doppelten Etikettenträger. Die Auswahl lädt sie sofort und ersetzt den Entwurf; Rückgängig stellt ihn wieder her.';
+  if (node.id === 'theme-setting') return 'Wählt das Farbschema: Systemstandard, Hellmodus oder Dunkelmodus.';
   if (node.id === 'tooltips-enabled') return 'Aktiviert oder deaktiviert sämtliche Tooltips. Die gewählte Verzögerung bleibt erhalten.';
   if (node.id === 'tooltip-delay-range') return 'Stellt die Tooltip-Verzögerung auf 0 bis 2000 Millisekunden ein. 0 ms bedeutet ohne Wartezeit.';
   if (node.id === 'grid') return 'Wählt die Rasterweite für das Einrasten beim Verschieben und Skalieren. „aus“ deaktiviert das Raster.';
   if (node.id === 'guides') return 'Aktiviert oder deaktiviert Hilfslinien und das Einrasten an Kanten, Mittelpunkten und Etikettenrändern.';
+  if (node.matches('.toast-action')) return 'Macht die letzte Änderung sofort rückgängig.';
+  if (node.matches('.preset-row button')) return `Setzt die Etikettengröße sofort auf ${node.textContent.trim()}.`;
+  if (node.matches('.menu-item')) {
+    const labelText = node.textContent.trim();
+    return labelText.startsWith('Neu:')
+      ? `Erstellt eine neue Vorlage im Format ${labelText.slice(4).trim()}. Mit Rückgängig holst du die vorherige zurück.`
+      : `Lädt die eingebaute Vorlage „${labelText}“ und ersetzt den aktuellen Entwurf.`;
+  }
   if (node.matches('a.repo-link')) return 'Öffnet das GitHub-Repository in einem neuen Tab. Dort findest du README, JSON-Format, Quellcode und die Möglichkeit, Probleme zu melden.';
   if (node.name?.startsWith('margin-')) return 'Ändert diesen Etikettenrand in Millimetern. Er dient als Orientierung und Ausrichtungsziel, verschiebt aber keine Elemente automatisch.';
   if (fields[node.name]) return fields[node.name];
@@ -223,6 +239,15 @@ export function initTooltips(store) {
       if (!text) {
         console.warn('Hilfetext fehlt für Bedienelement:', node);
         continue;
+      }
+      const existingTitle = node.getAttribute('title');
+      if (
+        existingTitle
+        && !node.getAttribute('aria-label')
+        && !node.getAttribute('aria-labelledby')
+        && !/[A-Za-zÄÖÜäöüß0-9]/.test(node.textContent || '')
+      ) {
+        node.setAttribute('aria-label', existingTitle);
       }
       node.setAttribute('data-tooltip', text);
       node.removeAttribute('title');

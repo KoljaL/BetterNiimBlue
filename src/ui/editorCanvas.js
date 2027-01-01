@@ -73,6 +73,11 @@ export function createEditorCanvas({ host, store, getPrintProfile, onEditValue, 
   let guides = [];
   let lastClick = { id: null, time: 0 };
   let applyCalibrationInSim = true;
+  let simStageEl = null;
+  let simCalibCheckbox = null;
+  let simThresholdEl = null;
+  let simThresholdValEl = null;
+  let simNotesEl = null;
 
   const template = () => store.state.template;
   const dpi = () => template().label.dpi;
@@ -277,8 +282,12 @@ export function createEditorCanvas({ host, store, getPrintProfile, onEditValue, 
 
     const overlay = h('canvas', { width: full.width, height: full.height, class: 'sim-overlay' });
     const octx = overlay.getContext('2d');
-    const guideColor = getComputedStyle(document.documentElement).getPropertyValue('--lp-guide').trim() || '#e0007a';
-    octx.fillStyle = 'rgba(255, 170, 0, 0.18)';
+    const rootStyle = getComputedStyle(document.documentElement);
+    const guideColor = rootStyle.getPropertyValue('--lp-label-guide').trim() || '#c8006c';
+    const marginFill = rootStyle.getPropertyValue('--lp-sim-margin-fill').trim() || 'rgba(255, 170, 0, 0.22)';
+    const errorFill = rootStyle.getPropertyValue('--lp-sim-error-fill').trim() || 'rgba(180, 35, 24, 0.88)';
+    const cropFill = rootStyle.getPropertyValue('--lp-sim-crop-fill').trim() || 'rgba(80, 80, 80, 0.55)';
+    octx.fillStyle = marginFill;
     if (carrierResult && !carrierResult.errors.length) {
       for (const slot of carrierResult.slots) {
         const sx = mmToPx(slot.x, label.dpi);
@@ -298,7 +307,7 @@ export function createEditorCanvas({ host, store, getPrintProfile, onEditValue, 
 
     const pixels = full.getContext('2d').getImageData(0, 0, contentW, contentH).data;
     let inMargin = 0;
-    octx.fillStyle = 'rgba(220, 0, 0, 0.85)';
+    octx.fillStyle = errorFill;
     for (let y = 0; y < contentH; y += 1) {
       for (let x = 0; x < contentW; x += 1) {
         const inLabelMargin = x < inner.left || x >= inner.right || y < inner.top || y >= inner.bottom;
@@ -332,7 +341,7 @@ export function createEditorCanvas({ host, store, getPrintProfile, onEditValue, 
       octx.stroke();
     }
     if (cropX || cropY) {
-      octx.fillStyle = 'rgba(80, 80, 80, 0.55)';
+      octx.fillStyle = cropFill;
       if (cropX) {
         octx.fillRect(0, 0, cropX, full.height);
         octx.fillRect(cropX + canvas.width, 0, full.width - cropX - canvas.width, full.height);
@@ -342,7 +351,7 @@ export function createEditorCanvas({ host, store, getPrintProfile, onEditValue, 
       }
     }
 
-    scale = computeScale(full.width, full.height + 80);
+    scale = computeScale(full.width, full.height + 130);
     full.className = 'sim-canvas';
     const size = `width:${full.width * scale}px;height:${full.height * scale}px`;
     full.style.cssText = size;
@@ -358,16 +367,54 @@ export function createEditorCanvas({ host, store, getPrintProfile, onEditValue, 
       ...scene.warnings.map((key) => `⚠ ${WARNING_LABELS[key]}${key === 'missingFields' ? `: ${scene.missingFields.join(', ')}` : ''}`),
     ].filter(Boolean);
 
-    sim.replaceChildren(
-      h('div', { class: 'sim-stage', style: size }, full, overlay),
-      h('label', { class: 'check' },
-        h('input', {
-          type: 'checkbox', checked: applyCalibrationInSim,
-          onchange: (e) => { applyCalibrationInSim = e.target.checked; renderSimulation(); },
-        }),
-        'Kalibrierung anwenden'),
-      h('ul', { class: 'sim-notes' }, notes.map((n) => h('li', {}, n))),
+    const legend = h('div', { class: 'sim-legend', 'aria-label': 'Farblegende' },
+      h('span', { class: 'legend-item' }, h('span', { class: 'legend-swatch legend-margin' }), 'Randzone'),
+      h('span', { class: 'legend-item' }, h('span', { class: 'legend-swatch legend-error' }), 'Pixel im Rand'),
+      h('span', { class: 'legend-item' }, h('span', { class: 'legend-swatch legend-crop' }), 'Beschnitt'),
     );
+
+    if (!simStageEl) {
+      simStageEl = h('div', { class: 'sim-stage' });
+      simCalibCheckbox = h('input', {
+        type: 'checkbox',
+        checked: applyCalibrationInSim,
+        onchange: (e) => { applyCalibrationInSim = e.target.checked; renderSimulation(); },
+      });
+      simThresholdValEl = h('span', {}, String(t.print.threshold));
+      simThresholdEl = h('input', {
+        type: 'range',
+        min: 1,
+        max: 254,
+        step: 1,
+        value: String(t.print.threshold),
+        name: 'sim-threshold',
+        'aria-label': 'Schwelle in der Drucksimulation',
+        oninput: (e) => {
+          const value = Number(e.target.value);
+          simThresholdValEl.textContent = String(value);
+          store.update((tpl) => { tpl.print.threshold = value; }, { coalesce: 'threshold' });
+        },
+      });
+      simNotesEl = h('ul', { class: 'sim-notes' });
+      sim.replaceChildren(
+        simStageEl,
+        h('div', { class: 'sim-controls' },
+          h('label', { class: 'check' }, simCalibCheckbox, 'Kalibrierung anwenden'),
+          h('label', { class: 'sim-threshold' }, 'Schwelle', simThresholdEl, simThresholdValEl),
+        ),
+        legend,
+        simNotesEl,
+      );
+    }
+
+    simStageEl.style.cssText = size;
+    simStageEl.replaceChildren(full, overlay);
+    simCalibCheckbox.checked = applyCalibrationInSim;
+    simThresholdValEl.textContent = String(t.print.threshold);
+    if (document.activeElement !== simThresholdEl) {
+      simThresholdEl.value = String(t.print.threshold);
+    }
+    simNotesEl.replaceChildren(...notes.map((n) => h('li', {}, n)));
     onStatus?.('1-Bit-Drucksimulation', []);
   }
 
