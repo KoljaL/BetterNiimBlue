@@ -42,6 +42,29 @@ function placeholders(str) {
   return [...String(str).matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1]).sort();
 }
 
+test('social metadata has usable descriptions and a correctly sized local preview', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const meta = (key) => html.match(new RegExp(`<meta (?:name|property)="${key}" content="([^"]+)"`))?.[1];
+  assert.equal(meta('description'), enMessages.meta.description);
+  assert.equal(meta('og:title'), enMessages.meta.title);
+  assert.equal(meta('twitter:title'), enMessages.meta.title);
+  assert.equal(meta('og:description'), meta('description'));
+  assert.equal(meta('twitter:description'), meta('description'));
+  assert.equal(meta('og:site_name'), 'BetterNiimBlue');
+  assert.equal(meta('twitter:card'), 'summary_large_image');
+  assert.equal(meta('twitter:image'), meta('og:image'));
+  assert.ok(meta('og:image:alt'));
+  assert.ok(meta('twitter:image:alt'));
+  assert.ok(meta('description').length >= 120 && meta('description').length <= 125);
+  assert.ok(deMessages.meta.description.length >= 120 && deMessages.meta.description.length <= 160);
+  const image = new URL(meta('og:image'));
+  assert.equal(image.protocol, 'https:');
+  assert.equal(image.pathname, '/BetterNiimBlue/img/social-preview.png');
+  const png = readFileSync(new URL('../img/social-preview.png', import.meta.url));
+  assert.equal(png.subarray(1, 4).toString('ascii'), 'PNG');
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 630]);
+});
+
 test('locale detection and resolution follow binding rules', () => {
   assert.equal(DEFAULT_LOCALE, 'en');
   assert.deepEqual(SUPPORTED_LOCALES, ['en', 'de']);

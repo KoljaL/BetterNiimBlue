@@ -2,7 +2,7 @@
 export const enMessages = {
   meta: {
     title: 'BetterNiimBlue – NIIMBOT Label Editor',
-    description: 'Label editor for NIIMBOT printers',
+    description: 'Design and print custom labels for NIIMBOT printers in your browser, with templates, QR codes, barcodes, and batch printing.',
     commitStand: 'Updated: {{stand}}',
     commitStandUnknown: 'Unknown revision',
   },

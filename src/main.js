@@ -735,8 +735,12 @@ function updateRecordNav() {
 function applyStaticI18n(locale) {
   document.documentElement.lang = locale;
   document.title = t('meta.title', {}, locale);
-  const metaDesc = document.querySelector('meta[name="description"]');
-  if (metaDesc) metaDesc.setAttribute('content', t('meta.description', {}, locale));
+  document.querySelectorAll('meta[property="og:title"], meta[name="twitter:title"]').forEach((el) => {
+    el.setAttribute('content', t('meta.title', {}, locale));
+  });
+  document.querySelectorAll('meta[name="description"], meta[property="og:description"], meta[name="twitter:description"]').forEach((el) => {
+    el.setAttribute('content', t('meta.description', {}, locale));
+  });
   document.querySelectorAll('[data-i18n]').forEach((el) => {
     el.textContent = t(el.dataset.i18n, {}, locale);
   });

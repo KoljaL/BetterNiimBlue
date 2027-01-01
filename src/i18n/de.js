@@ -2,7 +2,7 @@
 export const deMessages = {
   meta: {
     title: 'BetterNiimBlue – NIIMBOT Etiketten-Editor',
-    description: 'Etiketten-Editor für NIIMBOT-Drucker',
+    description: 'Eigene Etiketten für NIIMBOT-Drucker direkt im Browser gestalten und drucken – mit Vorlagen, QR-Codes, Barcodes und Seriendruck.',
     commitStand: 'Stand: {{stand}}',
     commitStandUnknown: 'Stand unbekannt',
   },
