@@ -276,6 +276,18 @@ test('fit actions align the visible bounds of rotated boxes to label margins', (
   assert.deepEqual(getBounds(t.elements[0]), { x: 1, y: 1, w: 48, h: 28 });
 });
 
+test('fit actions align the visible rotated endpoints of lines to label margins', () => {
+  const t = createDefaultTemplate();
+  t.label.widthMm = 50;
+  t.label.heightMm = 30;
+  t.label.marginsMm = { top: 2, right: 3, bottom: 4, left: 5 };
+  t.elements = [{ id: 'rotline', type: 'line', x1: 10, y1: 10, x2: 18, y2: 10, rotationDeg: 90 }];
+  assert.equal(fitElementsToMargins(t, ['rotline'], 'y'), 1);
+  assert.deepEqual(getBounds(t.elements[0]), { x: 14, y: 2, w: 0, h: 24 });
+  assert.equal(fitElementsToMargins(t, ['rotline'], 'x'), 1);
+  assert.deepEqual(getBounds(t.elements[0]), { x: 5, y: 2, w: 42, h: 24 });
+});
+
 test('making a QR square preserves its center and does not change locked QR codes', () => {
   const t = createDefaultTemplate();
   t.label.marginsMm = { top: 2, right: 3, bottom: 4, left: 5 };
@@ -315,23 +327,26 @@ test('calibration is stored per printer model and label size', () => {
 });
 
 test('tooltip settings default, normalize and persist', () => {
-  assert.deepEqual(normalizeSettings({ tooltipDelayMs: -1, tooltipsEnabled: 'yes' }), {
+  assert.deepEqual(normalizeSettings({ tooltipDelayMs: -1, tooltipsEnabled: 'yes', showRulers: 'no' }), {
     gridMm: 0.5,
     smartGuides: true,
+    showRulers: true,
     preset: '50x30',
     btAutoConnect: false,
     tooltipsEnabled: true,
     tooltipDelayMs: 500,
   });
+  assert.equal(normalizeSettings({ showRulers: false }).showRulers, false);
   assert.equal(normalizeSettings({ tooltipDelayMs: 2000 }).tooltipDelayMs, 2000);
   assert.equal(normalizeSettings({ tooltipDelayMs: 2001 }).tooltipDelayMs, 500);
 
   const storage = memoryStorage();
   const store = createStore({ storage });
-  store.setSettings({ tooltipsEnabled: false, tooltipDelayMs: 0 });
+  store.setSettings({ tooltipsEnabled: false, tooltipDelayMs: 0, showRulers: false });
   assert.deepEqual(createStore({ storage }).state.settings, {
     gridMm: 0.5,
     smartGuides: true,
+    showRulers: false,
     preset: '50x30',
     btAutoConnect: false,
     tooltipsEnabled: false,

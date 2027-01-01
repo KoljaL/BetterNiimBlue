@@ -3,7 +3,7 @@
  * draw exactly this, so geometry, line breaks and module sizes cannot diverge.
  */
 import { mmToPx } from '../model/units.js';
-import { elementCenter, getElementBounds } from '../model/geometry.js';
+import { elementCenter, getElementBounds, rotatePoint } from '../model/geometry.js';
 import { resolveValue, findPlaceholders } from '../data/merge.js';
 import { createCanvasMeasurer, layoutText } from './textLayout.js';
 import { layoutCode } from './barcodeLayout.js';
@@ -97,10 +97,20 @@ export function buildElement(el, record, dpi, services, context, labelBounds) {
       item.text.fill = el.inverted ? '#ffffff' : '#000000';
       if (el.inverted) {
         const padding = mmToPx(el.paddingMm ?? 0.5, dpi);
-        const x = Math.max(0, item.box.x - padding);
-        const y = Math.max(0, item.box.y - padding);
-        const right = Math.min(labelBounds.widthPx, item.box.x + item.box.w + padding);
-        const bottom = Math.min(labelBounds.heightPx, item.box.y + item.box.h + padding);
+        const corners = [
+          [0, 0],
+          [labelBounds.widthPx, 0],
+          [0, labelBounds.heightPx],
+          [labelBounds.widthPx, labelBounds.heightPx],
+        ].map(([cx, cy]) => rotatePoint(cx, cy, item.rotationCenter.x, item.rotationCenter.y, -item.rotationDeg));
+        const minX = Math.min(...corners.map((p) => p.x));
+        const maxX = Math.max(...corners.map((p) => p.x));
+        const minY = Math.min(...corners.map((p) => p.y));
+        const maxY = Math.max(...corners.map((p) => p.y));
+        const x = Math.max(minX, item.box.x - padding);
+        const y = Math.max(minY, item.box.y - padding);
+        const right = Math.min(maxX, item.box.x + item.box.w + padding);
+        const bottom = Math.min(maxY, item.box.y + item.box.h + padding);
         item.invertedBackground = { x, y, w: Math.max(0, right - x), h: Math.max(0, bottom - y) };
       }
       if (item.text.hasOverflow) item.warnings.push('overflow');
@@ -129,6 +139,7 @@ export function buildElement(el, record, dpi, services, context, labelBounds) {
         sw: stroke.sw,
       };
       item.fill = el.fill;
+      item.lineStyle = el.lineStyle ?? 'solid';
       break;
     }
     case 'line':

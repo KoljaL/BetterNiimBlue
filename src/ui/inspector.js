@@ -79,6 +79,7 @@ const FIELDS = {
     num('strokeWidthMm', 'Linienbreite (mm)', { min: 0, step: 0.05 }),
     choice('strokeAlign', 'Linienlage', [['inside', 'Innen'], ['center', 'Mittig'], ['outside', 'Außen']]),
     choice('fill', 'Füllung', [['none', 'Keine'], ['black', 'Schwarz'], ['white', 'Weiß']]),
+    choice('lineStyle', 'Linienart', [['solid', 'Durchgezogen'], ['dashed', 'Gestrichelt'], ['dotted', 'Gepunktet']]),
   ],
   line: [
     ...COMMON_FIELDS,
@@ -365,7 +366,7 @@ export function createInspector({ elementHost, labelHost, layoutHost, store, com
   }
 
   function layerPreview(el) {
-    if (el.type === 'svg') return el.name ? 'SVG-Grafik' : 'SVG-Grafik';
+    if (el.type === 'svg') return TYPE_NAMES.svg;
     if (el.value === undefined) return TYPE_NAMES[el.type] ?? el.type;
     const value = String(el.value).replace(/\s+/g, ' ').trim();
     return value.length > 32 ? `${value.slice(0, 32)}…` : value;

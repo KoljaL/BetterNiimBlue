@@ -1,6 +1,6 @@
 /** Central state, element operations, undo/redo history and LocalStorage persistence. */
 import { createDefaultTemplate, createId, validateTemplate } from './model/schema.js';
-import { elementBoxFromBounds, getElementBounds } from './model/geometry.js';
+import { elementBoxFromBounds, elementEndpoints, getElementBounds, rotatePoint } from './model/geometry.js';
 import { roundMm } from './model/units.js';
 import { DEFAULT_CALIBRATION } from './render/printCanvas.js';
 
@@ -13,6 +13,7 @@ const BT_DEVICE_KEY = 'bnb.btDevice';
 export const DEFAULT_SETTINGS = {
   gridMm: 0.5,
   smartGuides: true,
+  showRulers: true,
   preset: '50x30',
   btAutoConnect: false,
   tooltipsEnabled: true,
@@ -28,6 +29,7 @@ export function normalizeSettings(stored) {
     result.tooltipDelayMs = stored.tooltipDelayMs;
   }
   if (typeof stored.smartGuides === 'boolean') result.smartGuides = stored.smartGuides;
+  if (typeof stored.showRulers === 'boolean') result.showRulers = stored.showRulers;
   if (typeof stored.preset === 'string') result.preset = stored.preset;
   if (typeof stored.btAutoConnect === 'boolean') result.btAutoConnect = stored.btAutoConnect;
   if (typeof stored.gridMm === 'number' && Number.isFinite(stored.gridMm)) result.gridMm = stored.gridMm;
@@ -90,13 +92,32 @@ export function fitElementsToMargins(template, ids, axis) {
   const elements = template.elements.filter((el) => movable.has(el.id));
   for (const el of elements) {
     if (el.type === 'line') {
+      const [p1, p2] = elementEndpoints(el);
+      const next1 = { ...p1 };
+      const next2 = { ...p2 };
       if (axis === 'x') {
-        el.x1 = left;
-        el.x2 = right;
+        if (p1.x <= p2.x) {
+          next1.x = left;
+          next2.x = right;
+        } else {
+          next1.x = right;
+          next2.x = left;
+        }
+      } else if (p1.y <= p2.y) {
+        next1.y = top;
+        next2.y = bottom;
       } else {
-        el.y1 = top;
-        el.y2 = bottom;
+        next1.y = bottom;
+        next2.y = top;
       }
+      const cx = (next1.x + next2.x) / 2;
+      const cy = (next1.y + next2.y) / 2;
+      const raw1 = rotatePoint(next1.x, next1.y, cx, cy, -(el.rotationDeg ?? 0));
+      const raw2 = rotatePoint(next2.x, next2.y, cx, cy, -(el.rotationDeg ?? 0));
+      el.x1 = roundMm(raw1.x);
+      el.y1 = roundMm(raw1.y);
+      el.x2 = roundMm(raw2.x);
+      el.y2 = roundMm(raw2.y);
     } else {
       const bounds = getBounds(el);
       if (axis === 'x') {

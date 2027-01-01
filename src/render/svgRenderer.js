@@ -91,8 +91,11 @@ function appendEllipse(parent, item) {
   }
   if (item.ellipse.sw > 0) {
     const { cx, cy, rx, ry, sw } = item.ellipse;
+    const pattern = strokePattern(item.lineStyle);
     svgEl('ellipse', {
       cx, cy, rx, ry, fill: 'none', stroke: '#000000', 'stroke-width': sw,
+      'stroke-dasharray': pattern.dashArray.length ? pattern.dashArray.join(' ') : undefined,
+      'stroke-linecap': pattern.lineCap,
     }, parent);
   }
 }

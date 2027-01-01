@@ -478,6 +478,7 @@ body.is-resizing-sidebar {
 .sidebar {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   min-height: 0;
 }
 .sidebar {
@@ -827,6 +828,89 @@ body.is-resizing-sidebar {
 .stage.is-split .stage-sim {
   border-left: 1px solid var(--border);
   background: color-mix(in srgb, var(--lp-surface-muted) 40%, var(--bg));
+}
+.stage-edit {
+  --ruler-size: 22px;
+}
+.stage-edit.has-rulers {
+  display: grid;
+  grid-template-columns: var(--ruler-size) minmax(max-content, 1fr);
+  grid-template-rows: var(--ruler-size) minmax(max-content, 1fr);
+  align-items: stretch;
+  justify-items: stretch;
+}
+.editor-canvas-wrap {
+  display: flex;
+  flex: 1;
+  min-width: 100%;
+  min-height: 100%;
+}
+.stage-edit.has-rulers .editor-canvas-wrap {
+  grid-area: 2 / 2;
+}
+.ruler-corner,
+.ruler {
+  pointer-events: none;
+  user-select: none;
+  background: var(--lp-surface-muted);
+  color: var(--muted);
+  box-sizing: border-box;
+}
+.ruler-corner {
+  grid-area: 1 / 1;
+  position: sticky;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 8px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+.ruler-top {
+  grid-area: 1 / 2;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: var(--ruler-size);
+  overflow: hidden;
+  border-bottom: 1px solid var(--border);
+}
+.ruler-left {
+  grid-area: 2 / 1;
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  width: var(--ruler-size);
+  overflow: hidden;
+  border-right: 1px solid var(--border);
+}
+.ruler-svg {
+  display: block;
+}
+.ruler-span {
+  fill: color-mix(in srgb, var(--panel) 55%, var(--lp-surface-muted));
+}
+.ruler-edge {
+  stroke: var(--lp-label-outline);
+  stroke-width: 1;
+  opacity: 0.65;
+}
+.ruler-tick {
+  stroke: var(--muted);
+  stroke-width: 1;
+  opacity: 0.65;
+}
+.ruler-tick.major {
+  opacity: 1;
+}
+.ruler-label {
+  fill: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 .editor-svg {
   margin: auto;
@@ -1808,7 +1892,7 @@ dialog pre {
 
   /* Single full-height active pane on mobile via bottom nav */
   main {
-    grid-template-columns: 1fr !important;
+    grid-template-columns: minmax(0, 1fr) !important;
     grid-template-rows: minmax(0, 1fr);
     overflow: hidden;
   }
@@ -1838,6 +1922,9 @@ dialog pre {
   body[data-mobile-view='canvas'] .sidebar-footer,
   .sidebar-footer {
     padding: 6px 10px;
+  }
+  .stage-edit {
+    --ruler-size: 16px;
   }
   .stage.is-split {
     display: flex;

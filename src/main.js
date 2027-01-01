@@ -642,6 +642,9 @@ gridSelect.addEventListener('change', () => store.setSettings({ gridMm: Number(g
 const guidesBox = $('#guides');
 guidesBox.checked = store.state.settings.smartGuides;
 guidesBox.addEventListener('change', () => store.setSettings({ smartGuides: guidesBox.checked }));
+const rulersBox = $('#rulers');
+rulersBox.checked = store.state.settings.showRulers !== false;
+rulersBox.addEventListener('change', () => store.setSettings({ showRulers: rulersBox.checked }));
 
 const tooltipsEnabled = $('#tooltips-enabled');
 const tooltipDelayRange = $('#tooltip-delay-range');
@@ -720,7 +723,12 @@ window.addEventListener('keydown', (event) => {
 
 let warnedStorage = false;
 store.subscribe((reason) => {
-  if (reason === 'settings') renderTooltipSettings();
+  if (reason === 'settings') {
+    gridSelect.value = String(store.state.settings.gridMm);
+    guidesBox.checked = store.state.settings.smartGuides;
+    rulersBox.checked = store.state.settings.showRulers !== false;
+    renderTooltipSettings();
+  }
   if (reason !== 'recordOptions') editor.render();
   if (reason === 'preview' || reason === 'template' || reason === 'selection') inspector.render();
   if (reason === 'template') {

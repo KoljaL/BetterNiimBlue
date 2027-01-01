@@ -5,8 +5,8 @@ LLMs importierbare Dateien erstellen können. Es gibt **zwei getrennte Formate**
 
 | Datei | Wurzel | Zweck | Import |
 | --- | --- | --- | --- |
-| Vorlage | Objekt `{ ... }` | Etikettengröße, Druckeinstellungen und Elemente | Oben **Import**, oder `.json` per Drag-and-Drop |
-| Datensätze | Array `[ ... ]` | Werte für die Platzhalter einer Vorlage | **Serie & Kontaktbogen** → **Daten importieren**, Einfügefeld oder Drag-and-Drop |
+| Vorlage | Objekt `{ ... }` | Etikettengröße, Druckeinstellungen und Elemente | Oben **Öffnen**, oder `.json` per Drag-and-Drop |
+| Datensätze | Array `[ ... ]` | Werte für die Platzhalter einer Vorlage | **Serie** → **Daten importieren**, Einfügefeld oder Drag-and-Drop |
 
 Beim Drag-and-Drop wird eine `.json`-Datei, deren Inhalt mit `[` beginnt, als
 Datensatzdatei behandelt; andere `.json`-Dateien als Vorlage. Der Importknopf
@@ -275,6 +275,7 @@ angelegt werden:
 | `strokeWidthMm` | `0.35` | Zahl ≥ 0; Breite der schwarzen Kontur. `0` blendet die Kontur aus. |
 | `strokeAlign` | `"inside"` | `center`, `inside` oder `outside`; Lage der Kontur zur Boxkante. |
 | `fill` | `"none"` | `none` für transparent, `black` für Schwarz, `white` für Weiß. |
+| `lineStyle` | `"solid"` | `solid`, `dashed` oder `dotted`; Muster der Ellipsenkontur. |
 
 ### `qr`
 
@@ -331,7 +332,7 @@ Sicherheits- und Formatgrenzen für `svgData`:
 
 ### Beispiel
 
-Als `daten.json` speichern und in **Serie & Kontaktbogen** importieren:
+Als `daten.json` speichern und in **Serie** importieren:
 
 ```json
 [

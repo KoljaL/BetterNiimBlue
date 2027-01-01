@@ -67,6 +67,8 @@ const buttons = {
   Laden: 'Lädt diese Vorlage in den Editor und ersetzt den aktuellen Entwurf. Mit Rückgängig kannst du ihn zurückholen.',
   Überschreiben: 'Ersetzt die bereits gespeicherte eigene Vorlage gleichen Namens durch die aktuelle Vorlage.',
   'Wirklich löschen?': 'Entfernt diese eigene Vorlage dauerhaft aus dem lokalen Browserspeicher.',
+  'Breite füllen': 'Passt die Breite (bzw. bei Linien die Endpunkte) der Auswahl an den linken und rechten Etikettenrand an. Gesperrte Elemente bleiben unverändert.',
+  'Höhe füllen': 'Passt die Höhe (bzw. bei Linien die Endpunkte) der Auswahl an den oberen und unteren Etikettenrand an. Gesperrte Elemente bleiben unverändert.',
 };
 const fields = {
   x: 'Legt die horizontale Position ab dem linken Etikettenrand in Millimetern fest.',
@@ -91,7 +93,7 @@ const fields = {
   strokeWidthMm: 'Ändert die Dicke der Linie beziehungsweise des Rechteckrahmens in Millimetern.',
   strokeAlign: 'Legt die Kontur innerhalb, mittig auf oder außerhalb der Begrenzung des Elements an.',
   fill: 'Wählt keine, schwarze oder weiße Füllung. Weiß kann darunterliegende Elemente verdecken; keine Füllung lässt sie sichtbar.',
-  lineStyle: 'Wählt durchgezogene, gestrichelte oder gepunktete Konturen für Linien und Rechtecke. Vorschau und Druck verwenden dieselben Muster.',
+  lineStyle: 'Wählt durchgezogene, gestrichelte oder gepunktete Konturen für Linien, Rechtecke und Ellipsen. Vorschau und Druck verwenden dieselben Muster.',
   errorCorrection: 'Wählt die QR-Fehlerkorrektur. Höhere Stufen vertragen mehr Beschädigung, brauchen aber bei gleichem Inhalt mehr Platz.',
   quietZoneModules: 'Legt den freien Rand des Codes in Modulbreiten fest. Eine zu kleine Ruhezone kann das Scannen verhindern.',
   showText: 'Blendet den Barcode-Inhalt zusätzlich als lesbaren Text ein oder aus.',
@@ -178,6 +180,7 @@ export function tooltipText(node) {
   if (node.id === 'tooltip-delay-range') return 'Stellt die Tooltip-Verzögerung auf 0 bis 2000 Millisekunden ein. 0 ms bedeutet ohne Wartezeit.';
   if (node.id === 'grid') return 'Wählt die Rasterweite für das Einrasten beim Verschieben und Skalieren. „aus“ deaktiviert das Raster.';
   if (node.id === 'guides') return 'Aktiviert oder deaktiviert Hilfslinien und das Einrasten an Kanten, Mittelpunkten und Etikettenrändern.';
+  if (node.id === 'rulers') return 'Blendet Millimeter-Lineale am oberen und linken Rand der Entwurfsansicht ein oder aus. Sie werden weder exportiert noch gedruckt.';
   if (node.id === 'split-toggle') return 'Zeigt Entwurf und 1-Bit-Drucksimulation gleichzeitig nebeneinander an.';
   if (node.id === 'sidebar-collapse') return 'Klappt die rechte Seitenleiste ein, um mehr Platz für das Etikett zu gewinnen.';
   if (node.id === 'sidebar-expand') return 'Blendet die rechte Seitenleiste wieder ein.';

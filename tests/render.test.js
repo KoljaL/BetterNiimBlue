@@ -7,6 +7,8 @@ import { layoutText } from '../src/render/textLayout.js';
 import { rectGeometry, buildScene, warningElementIds } from '../src/render/scene.js';
 import { drawScene, renderCarrierCanvas, renderPrintCanvas } from '../src/render/printCanvas.js';
 import { renderScene } from '../src/render/svgRenderer.js';
+import { chooseRulerSteps, buildRulerTicks } from '../src/render/ruler.js';
+import { firstContextByIndex } from '../src/ui/batchPanel.js';
 import { createDefaultTemplate } from '../src/model/schema.js';
 import {
   sanitizeSvg, isSvgFile, SvgImportError, MAX_SVG_CHARS, MAX_SVG_VIEWBOX, SVG_RASTER_MAX_PX,
@@ -342,7 +344,7 @@ test('rotated inverted text shares its transform and background between SVG and 
   assert.deepEqual(item.rotationCenter, { x: 40, y: 36 });
   assert.equal(item.text.fill, '#ffffff');
   assert.deepEqual(item.text.clip, item.box);
-  assert.deepEqual(item.invertedBackground, { x: 0, y: 8, w: 88, h: 56 });
+  assert.deepEqual(item.invertedBackground, { x: 4, y: 8, w: 84, h: 56 });
 
   const originalDocument = globalThis.document;
   const makeNode = (tag) => ({
@@ -531,4 +533,110 @@ test('symbol library contains 20-40 unique symbols that all pass sanitizeSvg', (
   assert.ok(searchSymbols('warn').length >= 1);
   assert.equal(searchSymbols('').length, SYMBOL_LIBRARY.length);
   assert.equal(searchSymbols('nichtvorhandenxyz').length, 0);
+});
+
+test('rotated inverted text clamps against rotated label edges', () => {
+  const template = createDefaultTemplate('50x30');
+  template.elements = [{
+    ...template.elements[0],
+    x: 2, y: 12, w: 30, h: 6, rotationDeg: 90,
+    inverted: true, paddingMm: 2,
+  }];
+  const scene = buildScene(template, {}, services);
+  assert.deepEqual(scene.items[0].invertedBackground, { x: 16, y: 80, w: 240, h: 80 });
+});
+
+test('ellipse lineStyle renders consistently in SVG and print canvas', () => {
+  const template = createDefaultTemplate('50x30');
+  template.elements = [{
+    id: 'oval', type: 'ellipse', groupId: null, locked: false, rotationDeg: 0, name: '',
+    x: 4, y: 4, w: 20, h: 12, strokeWidthMm: 0.5, strokeAlign: 'inside', fill: 'none', lineStyle: 'dashed',
+  }];
+  const scene = buildScene(template, {}, services);
+  assert.equal(scene.items[0].lineStyle, 'dashed');
+
+  const originalDocument = globalThis.document;
+  const makeNode = (tag) => ({
+    tag, attributes: {}, children: [],
+    setAttribute(name, value) { this.attributes[name] = String(value); },
+    setAttributeNS(_ns, name, value) { this.attributes[name] = String(value); },
+    appendChild(child) { this.children.push(child); return child; },
+  });
+  globalThis.document = { createElementNS: (_ns, tag) => makeNode(tag) };
+  try {
+    const root = makeNode('svg');
+    renderScene(root, scene, template.label, 0);
+    const ellipse = root.children[1].children[0];
+    assert.equal(ellipse.attributes['stroke-dasharray'], '8 4');
+    assert.equal(ellipse.attributes['stroke-linecap'], 'butt');
+  } finally {
+    globalThis.document = originalDocument;
+  }
+
+  let dash = null;
+  let lineCap = null;
+  const ctx = {
+    save() {},
+    restore() {},
+    beginPath() {},
+    ellipse() {},
+    stroke() {},
+    fill() {},
+    fillRect() {},
+    setLineDash(value) { dash = value; },
+    set lineCap(value) { lineCap = value; },
+    get lineCap() { return lineCap; },
+  };
+  drawScene(ctx, scene);
+  assert.deepEqual(dash, [8, 4]);
+  assert.equal(lineCap, 'butt');
+});
+
+test('word wrapping keeps combining grapheme clusters intact when breaking long tokens', () => {
+  const token = 'e\u0301'.repeat(6);
+  const layout = layoutText({
+    value: token,
+    box: { x: 0, y: 0, w: 48, h: 400 },
+    dpi: 203,
+    fontSizePt: 10,
+    fontFamily: 'Arial',
+    fontWeight: 'normal',
+    lineHeight: 1.2,
+    overflow: 'wrap',
+  }, fakeMeasurer);
+  assert.ok(layout.lines.length >= 2);
+  for (const line of layout.lines) {
+    assert.ok(!line.text.startsWith('\u0301'), `orphaned combining mark in "${line.text}"`);
+  }
+  assert.equal(layout.lines.map((line) => line.text).join(''), token);
+});
+
+test('firstContextByIndex keeps the first numbered print context for records with copies > 1', () => {
+  const map = firstContextByIndex([
+    { index: 0, context: { nr: 1, total: 5 } },
+    { index: 0, context: { nr: 2, total: 5 } },
+    { index: 0, context: { nr: 3, total: 5 } },
+    { index: 1, context: { nr: 4, total: 5 } },
+    { index: 1, context: { nr: 5, total: 5 } },
+  ]);
+  assert.equal(map.get(0).nr, 1);
+  assert.equal(map.get(1).nr, 4);
+});
+
+test('ruler ticks match label DPI and adapt spacing to zoom and compact viewports', () => {
+  const fit = buildRulerTicks(50, 203, 1, { compact: false });
+  assert.equal(fit.lengthPx, mmToPx(50, 203));
+  assert.equal(fit.ticks[0].mm, 0);
+  assert.equal(fit.ticks[0].px, 0);
+  assert.equal(fit.ticks.at(-1).mm, 50);
+  assert.equal(fit.ticks.at(-1).px, mmToPx(50, 203));
+
+  const zoomedIn = chooseRulerSteps(mmToPx(1, 203) * 4);
+  const zoomedOut = chooseRulerSteps(mmToPx(1, 203) * 0.4);
+  assert.ok(zoomedIn.majorMm < zoomedOut.majorMm);
+
+  const compact = chooseRulerSteps(mmToPx(1, 203) * 1, { compact: true });
+  const large = buildRulerTicks(400, 203, 0.25, { compact: false });
+  assert.ok(compact.majorMm >= 1);
+  assert.ok(large.ticks.filter((t) => t.label).length <= 25);
 });

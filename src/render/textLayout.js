@@ -71,7 +71,7 @@ export function wrapParagraph(paragraph, maxWidth, widthOf) {
       continue;
     }
     brokeWord = true;
-    for (const ch of token) {
+    for (const ch of graphemes(token)) {
       if (line !== '' && widthOf(line + ch) > maxWidth) {
         lines.push(line);
         line = ch;

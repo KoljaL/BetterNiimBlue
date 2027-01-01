@@ -124,7 +124,7 @@ test('defaults are applied to optional fields', () => {
   });
   assert.deepEqual(result.elements[2], {
     id: 'e', type: 'ellipse', groupId: null, locked: false, rotationDeg: 0, name: '',
-    x: 0, y: 0, w: 10, h: 5, strokeWidthMm: 0.35, strokeAlign: 'inside', fill: 'none',
+    x: 0, y: 0, w: 10, h: 5, strokeWidthMm: 0.35, strokeAlign: 'inside', fill: 'none', lineStyle: 'solid',
   });
   assert.equal(result.elements[1].rotationDeg, 0);
   assert.equal(result.elements[1].name, '');
@@ -180,6 +180,7 @@ test('invalid imports are rejected with the path of the offending field', () => 
     [(t) => { t.elements[1].lineStyle = 'wave'; }, /lineStyle/],
     [(t) => { t.elements[2].lineStyle = 'wave'; }, /lineStyle/],
     [(t) => { t.elements.push({ ...createElement('ellipse', t.label), fill: 'red' }); }, /fill/],
+    [(t) => { t.elements.push({ ...createElement('ellipse', t.label), lineStyle: 'zigzag' }); }, /lineStyle/],
     [(t) => { t.elements.push({ ...createElement('svg', t.label), svgData: '<svg viewBox="0 0 10 10"><script>alert(1)</script></svg>' }); }, /svgData|script/i],
     [(t) => { t.elements.push({ ...createElement('svg', t.label), svgData: '' }); }, /svgData/],
     [(t) => { t.elements.push({ ...createElement('svg', t.label), mode: 'dither' }); }, /mode/],
@@ -337,4 +338,35 @@ test('template scaling uses rotated element bounds when centering', () => {
   template.elements = [{ id: 'rotated', type: 'rect', x: 10, y: 10, w: 8, h: 4, rotationDeg: 90 }];
   const scaled = scaleTemplate(template, 2, { x: 0, y: 0 }, { widthMm: 50, heightMm: 30 });
   assert.deepEqual(getBounds(scaled.elements[0]), { x: 21, y: 7, w: 8, h: 16 });
+});
+
+test('all example template JSON files in beispiel-layouts contain complete version 3 fields', async () => {
+  const { readdirSync, readFileSync } = await import('node:fs');
+  const dir = new URL('../beispiel-layouts/', import.meta.url);
+  const files = readdirSync(dir).filter((name) => name.endsWith('.json')).sort();
+  let templateCount = 0;
+  for (const name of files) {
+    const raw = JSON.parse(readFileSync(new URL(name, dir), 'utf8'));
+    if (Array.isArray(raw)) continue;
+    templateCount += 1;
+    assert.equal(raw.version, 3, name);
+    for (const el of raw.elements) {
+      assert.equal(typeof el.rotationDeg, 'number', `${name}:${el.id}:rotationDeg`);
+      assert.equal(typeof el.name, 'string', `${name}:${el.id}:name`);
+      assert.equal(typeof el.locked, 'boolean', `${name}:${el.id}:locked`);
+      assert.ok(el.groupId === null || typeof el.groupId === 'string', `${name}:${el.id}:groupId`);
+      if (el.type === 'rect' || el.type === 'line' || el.type === 'ellipse') {
+        assert.ok(['solid', 'dashed', 'dotted'].includes(el.lineStyle), `${name}:${el.id}:lineStyle`);
+      }
+      if (el.type === 'text') {
+        assert.ok(['normal', 'italic'].includes(el.fontStyle), `${name}:${el.id}:fontStyle`);
+        assert.equal(typeof el.underline, 'boolean', `${name}:${el.id}:underline`);
+        assert.ok(['none', 'uppercase', 'lowercase'].includes(el.textTransform), `${name}:${el.id}:textTransform`);
+        assert.equal(typeof el.letterSpacingMm, 'number', `${name}:${el.id}:letterSpacingMm`);
+        assert.equal(typeof el.inverted, 'boolean', `${name}:${el.id}:inverted`);
+        assert.equal(typeof el.paddingMm, 'number', `${name}:${el.id}:paddingMm`);
+      }
+    }
+  }
+  assert.equal(templateCount, 8);
 });

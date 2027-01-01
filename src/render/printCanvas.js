@@ -163,8 +163,11 @@ function drawEllipse(ctx, item) {
   }
   if (item.ellipse.sw > 0) {
     const { cx, cy, rx, ry, sw } = item.ellipse;
+    const pattern = strokePattern(item.lineStyle);
     ctx.strokeStyle = '#000000';
     ctx.lineWidth = sw;
+    ctx.lineCap = pattern.lineCap;
+    ctx.setLineDash(pattern.dashArray);
     ctx.beginPath();
     ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
     ctx.stroke();

@@ -4,6 +4,7 @@ import { elementBoxFromBounds, elementCenter, elementEndpoints, rotatePoint } fr
 import { buildScene, getDefaultServices, warningElementIds, WARNING_LABELS } from '../render/scene.js';
 import { renderScene, svgEl } from '../render/svgRenderer.js';
 import { renderPrintCanvas, renderCarrierCanvas, fitToPrinthead } from '../render/printCanvas.js';
+import { buildRulerTicks } from '../render/ruler.js';
 import { onSvgRasterReady } from '../render/svgRaster.js';
 import { calculateLayout } from '../model/layout.js';
 import {
@@ -81,8 +82,14 @@ export function createEditorCanvas({
   host, store, getPrintProfile, onEditValue, onStatus, onZoomChange, simulationToolbarHost,
 }) {
   const svg = svgEl('svg', { class: 'editor-svg' });
+  const canvasWrap = h('div', { class: 'editor-canvas-wrap' }, svg);
+  const rulerCorner = h('div', { class: 'ruler-corner', 'aria-hidden': 'true' });
+  const rulerTopSvg = svgEl('svg', { class: 'ruler-svg ruler-svg-top', 'aria-hidden': 'true' });
+  const rulerTop = h('div', { class: 'ruler ruler-top', 'aria-hidden': 'true' }, rulerTopSvg);
+  const rulerLeftSvg = svgEl('svg', { class: 'ruler-svg ruler-svg-left', 'aria-hidden': 'true' });
+  const rulerLeft = h('div', { class: 'ruler ruler-left', 'aria-hidden': 'true' }, rulerLeftSvg);
   const sim = h('div', { class: 'sim' });
-  const editPane = h('div', { class: 'stage-pane stage-edit' }, svg);
+  const editPane = h('div', { class: 'stage-pane stage-edit' }, rulerCorner, rulerTop, rulerLeft, canvasWrap);
   const simPane = h('div', { class: 'stage-pane stage-sim', hidden: true }, sim);
   host.append(editPane, simPane);
 
@@ -111,6 +118,9 @@ export function createEditorCanvas({
   let warningFocusTimer = null;
 
   const isCoarse = () => globalThis.matchMedia?.('(pointer: coarse)').matches === true;
+  const isCompactViewport = () => globalThis.matchMedia?.('(max-width: 900px)').matches === true;
+  const showRulers = () => store.state.settings.showRulers !== false;
+  const rulerSize = () => (showRulers() ? (isCompactViewport() ? 16 : 22) : 0);
   const effectiveSplit = () => splitView && view !== 'batch' && (globalThis.matchMedia?.('(min-width: 1440px)').matches ?? true);
   const template = () => store.state.template;
   const dpi = () => template().label.dpi;
@@ -118,8 +128,9 @@ export function createEditorCanvas({
 
   function computeScale(widthPx, heightPx, pane = editPane) {
     if (zoom !== 'fit') return zoom;
-    const availW = (pane.clientWidth || host.clientWidth) - 32;
-    const availH = (pane.clientHeight || host.clientHeight) - 32;
+    const inset = pane === editPane ? rulerSize() : 0;
+    const availW = Math.max(40, (pane.clientWidth || host.clientWidth) - 32 - inset);
+    const availH = Math.max(40, (pane.clientHeight || host.clientHeight) - 32 - inset);
     const fit = Math.min(availW / widthPx, availH / heightPx);
     return Math.max(0.25, Math.min(fit, 12));
   }
@@ -289,6 +300,82 @@ export function createEditorCanvas({
     currentDrag.marqueeRect.setAttribute('height', px(h));
   }
 
+  function syncRulerVisibility() {
+    const visible = showRulers() && (view === 'edit' || effectiveSplit());
+    editPane.classList.toggle('has-rulers', visible);
+    rulerCorner.hidden = !visible;
+    rulerTop.hidden = !visible;
+    rulerLeft.hidden = !visible;
+    return visible;
+  }
+
+  function renderRulers(t, scene, pad) {
+    if (!syncRulerVisibility()) return;
+    const compact = isCompactViewport();
+    const size = compact ? 16 : 22;
+    const fontSize = compact ? 8 : 9;
+    const svgW = (scene.widthPx + 2 * pad) * scale;
+    const svgH = (scene.heightPx + 2 * pad) * scale;
+    const contentW = Math.max(Math.max(0, editPane.clientWidth - size), Math.ceil(svgW));
+    const contentH = Math.max(Math.max(0, editPane.clientHeight - size), Math.ceil(svgH));
+    const originX = Math.max(0, (contentW - svgW) / 2) + pad * scale;
+    const originY = Math.max(0, (contentH - svgH) / 2) + pad * scale;
+
+    rulerTopSvg.setAttribute('viewBox', `0 0 ${contentW} ${size}`);
+    rulerTopSvg.setAttribute('width', contentW);
+    rulerTopSvg.setAttribute('height', size);
+    rulerTopSvg.replaceChildren();
+
+    const hData = buildRulerTicks(t.label.widthMm, t.label.dpi, scale, { compact });
+    svgEl('rect', { class: 'ruler-span', x: originX, y: 0, width: hData.lengthPx, height: size }, rulerTopSvg);
+    svgEl('line', { class: 'ruler-edge', x1: originX, y1: 0, x2: originX, y2: size }, rulerTopSvg);
+    svgEl('line', { class: 'ruler-edge', x1: originX + hData.lengthPx, y1: 0, x2: originX + hData.lengthPx, y2: size }, rulerTopSvg);
+    for (const tick of hData.ticks) {
+      const x = Math.round((originX + tick.px) * 2) / 2;
+      const tickH = tick.major ? (compact ? 7 : 10) : (tick.mid ? (compact ? 5 : 7) : (compact ? 3 : 4));
+      svgEl('line', {
+        class: `ruler-tick${tick.major ? ' major' : ''}`,
+        x1: x, y1: size - tickH, x2: x, y2: size,
+      }, rulerTopSvg);
+      if (tick.label) {
+        svgEl('text', {
+          class: 'ruler-label',
+          x: x + 2, y: compact ? 9 : 11,
+          'font-size': fontSize,
+        }, rulerTopSvg).textContent = tick.label;
+      }
+    }
+
+    rulerLeftSvg.setAttribute('viewBox', `0 0 ${size} ${contentH}`);
+    rulerLeftSvg.setAttribute('width', size);
+    rulerLeftSvg.setAttribute('height', contentH);
+    rulerLeftSvg.replaceChildren();
+
+    const vData = buildRulerTicks(t.label.heightMm, t.label.dpi, scale, { compact });
+    svgEl('rect', { class: 'ruler-span', x: 0, y: originY, width: size, height: vData.lengthPx }, rulerLeftSvg);
+    svgEl('line', { class: 'ruler-edge', x1: 0, y1: originY, x2: size, y2: originY }, rulerLeftSvg);
+    svgEl('line', { class: 'ruler-edge', x1: 0, y1: originY + vData.lengthPx, x2: size, y2: originY + vData.lengthPx }, rulerLeftSvg);
+    for (const tick of vData.ticks) {
+      const y = Math.round((originY + tick.px) * 2) / 2;
+      const tickW = tick.major ? (compact ? 7 : 10) : (tick.mid ? (compact ? 5 : 7) : (compact ? 3 : 4));
+      svgEl('line', {
+        class: `ruler-tick${tick.major ? ' major' : ''}`,
+        x1: size - tickW, y1: y, x2: size, y2: y,
+      }, rulerLeftSvg);
+      if (tick.label) {
+        svgEl('text', {
+          class: 'ruler-label',
+          x: compact ? 9 : 11, y: y + 2,
+          'font-size': fontSize,
+          transform: `rotate(-90 ${compact ? 9 : 11} ${y + 2})`,
+          'text-anchor': 'end',
+        }, rulerLeftSvg).textContent = tick.label;
+      }
+    }
+
+    rulerCorner.textContent = compact ? '' : 'mm';
+  }
+
   function renderEditor() {
     const t = template();
     const data = store.activeData();
@@ -296,6 +383,7 @@ export function createEditorCanvas({
     const pad = px(PAD_MM);
     const width = scene.widthPx + 2 * pad;
     const height = scene.heightPx + 2 * pad;
+    syncRulerVisibility();
     scale = computeScale(width, height, editPane);
     svg.setAttribute('viewBox', `${-pad} ${-pad} ${width} ${height}`);
     svg.setAttribute('width', width * scale);
@@ -312,6 +400,7 @@ export function createEditorCanvas({
     drawHitAreas(overlay);
     drawSelection(overlay);
     drawGuides(overlay, scene);
+    renderRulers(t, scene, pad);
 
     const warnings = scene.warnings.map((key) => (key === 'missingFields'
       ? `${WARNING_LABELS[key]}: ${scene.missingFields.join(', ')}`
@@ -637,7 +726,7 @@ export function createEditorCanvas({
         patch = { [`x${n}`]: roundMm(rawPoint.x), [`y${n}`]: roundMm(rawPoint.y) };
       } else {
         const bounds = getBounds(el);
-        const aspectRatio = el.type === 'qr' && event.shiftKey ? bounds.w / bounds.h : null;
+        const aspectRatio = el.type === 'qr' && event.shiftKey ? 1 : null;
         const resized = resizeBox(bounds, drag.handle, dx, dy, snapX, snapY, aspectRatio);
         patch = elementBoxFromBounds(el, resized);
       }
@@ -829,8 +918,8 @@ export function createEditorCanvas({
     const key = event.key.toLowerCase();
     const editorAvailable = view === 'edit' || effectiveSplit();
     if (mod && (key === 'c' || key === 'v') && !inField) {
-      event.preventDefault();
       if (!document.querySelector('dialog[open]') && editorAvailable) {
+        event.preventDefault();
         if (key === 'c') commands.copy();
         else commands.paste();
       }

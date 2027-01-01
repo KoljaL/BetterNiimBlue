@@ -1,6 +1,6 @@
 # BetterNiimBlue
 
-Etiketten-Editor für NIIMBOT-Drucker nach [Konzept_v2.md](./Konzept_v2.md). Reines HTML, CSS und ES-Module: kein Build-Step, keine `node_modules`, kein Internetzugang nötig.
+Etiketten-Editor für NIIMBOT-Drucker. Reines HTML, CSS und ES-Module: kein Build-Step, keine `node_modules`, kein Internetzugang nötig.
 
 ## Starten
 
@@ -30,17 +30,20 @@ rsvg-convert -w 512 -h 512 img/icons/app-icon-maskable.svg -o img/icons/app-icon
 
 | Aktion | Eingabe |
 | --- | --- |
-| Mehrfachauswahl | Shift- oder Cmd/Strg-Klick |
+| Mehrfachauswahl / Gummiband | Shift- oder Cmd/Strg-Klick · auf freier Fläche ziehen |
+| Alles auswählen | Cmd/Strg+A |
 | Ein Element einer Gruppe wählen | Alt-Klick |
 | Nudging 0,1 mm / 1 mm | Pfeiltasten / Shift + Pfeiltasten |
-| Rückgängig / Wiederholen | Cmd/Strg+Z / Cmd/Strg+Y oder Cmd+Shift+Z |
+| Rückgängig / Wiederholen | Cmd/Strg+Z / Cmd/Strg+Y oder Cmd/Strg+Shift+Z |
+| Kopieren / Einfügen | Cmd/Strg+C / Cmd/Strg+V |
 | Duplizieren / Löschen | Cmd/Strg+D / Entf |
 | Gruppieren / Lösen | Cmd/Strg+G / Cmd/Strg+Shift+G |
-| Vorlage exportieren | Cmd/Strg+S |
-| Text bearbeiten | Doppelklick auf das Element |
+| Vorlage speichern (JSON) | Cmd/Strg+S |
+| Text / Code bearbeiten | Doppelklick auf das Element |
 | Ohne Snap skalieren | Alt beim Ziehen eines Griffs |
+| QR-Code 1:1 skalieren | Shift beim Ziehen einer Ecke |
 
-Vorlagen (`.json`), Datensätze (`.json`, `.csv`, `.tsv`) lassen sich auch per Drag-and-Drop ins Fenster laden. Vorlage, Datensätze, Kalibrierung sowie Einstellungen und das zuletzt gekoppelte Bluetooth-Gerät liegen im LocalStorage des Browsers. Wichtige Vorlagen zusätzlich exportieren.
+Vorlagen (`.json`), Datensätze (`.json`, `.csv`, `.tsv`, `.txt`) und Vektor-SVGs (`.svg`) lassen sich auch per Drag-and-Drop ins Fenster laden. Vorlage, eigene Galerie-Vorlagen, Datensätze, Kalibrierung sowie Einstellungen (inkl. Raster, Hilfslinien und Lineale) und das zuletzt gekoppelte Bluetooth-Gerät liegen im LocalStorage des Browsers. Wichtige Vorlagen zusätzlich exportieren.
 
 Die Oberfläche folgt zunächst dem Hell- oder Dunkelmodus des Browsers. Das Symbol oben rechts wechselt den Modus und speichert die Auswahl lokal; Etikettenvorschau und Druckbild bleiben unverändert.
 
@@ -50,9 +53,9 @@ Die eingebauten, im Browser auswählbaren Vorlagen stehen in [`src/data/template
 
 ## Drucken
 
-1. Reiter **Drucker** öffnen und per Bluetooth oder USB verbinden.
+1. Reiter **Drucken** öffnen und per Bluetooth oder USB verbinden.
 2. Unter **Kalibrierung** einen **Testdruck** machen und Versatz, Drehung und Skalierung anpassen. Das Profil gilt je Druckermodell und Etikettengröße.
-3. Aktuelles Etikett oder die Auswahl aus **Serie & Kontaktbogen** drucken. Pause, Abbruch, Wiederholen und Fortsetzen stehen im Job-Protokoll.
+3. Aktuelles Etikett oder die Auswahl aus **Serie** drucken. Pause, Abbruch, Wiederholen und Fortsetzen stehen im Job-Protokoll.
 
 Ist das Etikett breiter als der Druckkopf (50 mm = 400 px, B1/B21 = 384 px), wird mittig beschnitten. Die Drucksimulation zeigt den nicht druckbaren Streifen grau.
 
@@ -74,13 +77,13 @@ Wähle oben eine Etikettengröße und klicke auf „Neu“. Die Größe wird ers
 
 Über „Vorlagen“ in der Kopfleiste (oder „Vorlagen-Galerie …“ im Menü) öffnest du die Vorlagen-Galerie mit Live-Vorschauen, Formatfiltern („Alle“, „50 × 30“, „2 × 25 × 30“, „Eigene“) und der Möglichkeit, die aktuelle Vorlage lokal im Browser zu speichern. Vorhandene Namen lassen sich nach Rückfrage überschreiben; einzelne eigene Vorlagen können direkt in der Galerie gelöscht werden. „Vorlage auswählen“ im Menü lädt eingebaute Entwürfe weiterhin sofort. Die Doppelvorlagen verwenden den Mehrfachmodus: Für zwei gleiche Etiketten die Kopienzahl auf 2 setzen; alternativ zwei Datensätze drucken. Ein einzelnes Etikett lässt den zweiten Platz leer.
 
-„Entwurf“ zeigt den bearbeitbaren Arbeitsbereich. „Drucksimulation“ zeigt das schwarz-weiße Druckbild. „Serie & Kontaktbogen“ verwaltet Datensätze und ihre Vorschauen. Rechts findest du unter „Etiketten“ die Auswahl- oder Etiketteneinstellungen, unter „Drucker“ Verbindung, Druckaufträge und Kalibrierung und unter „Einstellungen“ die Tooltip-Anzeige.
+„Entwurf“ zeigt den bearbeitbaren Arbeitsbereich mit ein- und ausblendbaren Millimeter-Linealen. „Drucksimulation“ zeigt das schwarz-weiße Druckbild. „Serie“ verwaltet Datensätze und ihre Vorschauen. Rechts findest du unter „Element“ die Auswahl-Eigenschaften, unter „Etikett“ die Etiketteneinstellungen und Ebenenliste, unter „Drucken“ Verbindung, Druckaufträge und Kalibrierung und unter „Einstellungen“ Darstellung und Tooltip-Anzeige.
 
 „Hilfe“ links neben dem Hell-/Dunkel-Symbol öffnet diese Anleitung. Schließe sie mit „Schließen“, Escape oder einem Klick auf den abgedunkelten Hintergrund. Tooltips erklären Bedienelemente beim Darüberfahren oder beim Tastaturfokus. Escape blendet einen Tooltip aus. Das Hell-/Dunkel-Symbol speichert die Darstellung lokal, verändert aber weder Etikett noch Druckbild.
 
 ### Vorlagen, Datensätze und sichere Speicherung
 
-„Import“ öffnet eine Dateiauswahl für eine Etikettenvorlage im JSON-Format. „Export“ lädt die aktuelle Vorlage als JSON-Datei herunter, nicht die Datensätze oder Kalibrierung. Exportiere wichtige Vorlagen regelmäßig als Sicherung; Strg/Cmd+S löst denselben Export aus.
+„Öffnen“ öffnet eine Dateiauswahl für eine Etikettenvorlage im JSON-Format. „Speichern“ lädt die aktuelle Vorlage als JSON-Datei herunter, nicht die Datensätze oder Kalibrierung. Exportiere wichtige Vorlagen regelmäßig als Sicherung; Strg/Cmd+S löst denselben Export aus.
 
 Du kannst eine Vorlagen-JSON, eine Datensatzdatei (.json, .csv, .tsv, .txt) oder eine Vektor-SVG-Datei (.svg) ins Fenster ziehen. Ein JSON-Objekt wird als Vorlage behandelt, ein JSON-Array als Datensatzliste. Rasterbilder wie PNG, JPG, GIF, WebP, BMP oder TIFF werden beim Import abgelehnt. Ungültige Inhalte werden mit einer Fehlermeldung abgelehnt. Das vollständige Vorlagen- und Datensatzformat mit Beispielen steht in JSON-Import.md im Repository.
 
@@ -106,27 +109,27 @@ Die PWA ist keine vollständige Offline-Version. Der Service Worker erzeugt absi
 
 ### Elemente auswählen, bewegen und anordnen
 
-Ein Klick auf ein Element wählt es aus und zeigt rechts seine Eigenschaften. Ziehen verschiebt ungesperrte Elemente. Ein Klick auf die freie Fläche hebt die Auswahl auf; dann erscheinen rechts die Etiketteneinstellungen. Shift- oder Strg/Cmd-Klick erweitert oder verkleinert die Auswahl. Bei Gruppen wählt Alt-Klick ein einzelnes Mitglied.
+Ein Klick auf ein Element wählt es aus und zeigt rechts unter „Element“ seine Eigenschaften. Ziehen verschiebt ungesperrte Elemente. Ein Klick auf die freie Fläche hebt die Auswahl auf; dann erscheinen rechts die Etiketteneinstellungen. Eine Gummiband-Auswahl (auf freier Fläche ziehen) markiert alle berührten Elemente. Shift- oder Strg/Cmd-Klick beziehungsweise Shift beim Gummiband erweitert oder verkleinert die Auswahl. Bei Gruppen wählt Alt-Klick ein einzelnes Mitglied.
 
-Ziehe die Griffe der Auswahl, um ihre Größe zu ändern; bei Linien verschiebst du damit die Endpunkte. Alt beim Ziehen eines Griffs deaktiviert das Einrasten. Die Pfeiltasten verschieben die Auswahl um 0,1 mm, Shift+Pfeiltaste um 1 mm. Gesperrte Elemente lassen sich weiterhin auswählen und über Eigenschaften bearbeiten, aber nicht verschieben oder skalieren.
+Ziehe die Griffe der Auswahl, um ihre Größe zu ändern; bei Linien verschiebst du damit die Endpunkte. Shift beim Ziehen einer QR-Ecke erzwingt ein exaktes 1:1-Quadrat. Alt beim Ziehen eines Griffs deaktiviert das Einrasten. Die Pfeiltasten verschieben die Auswahl um 0,1 mm, Shift+Pfeiltaste um 1 mm. Gesperrte Elemente lassen sich weiterhin auswählen und über Eigenschaften bearbeiten, aber nicht verschieben oder skalieren.
 
-„Duplizieren“ erstellt Kopien der Auswahl. „Löschen“ entfernt die Auswahl. „Gruppieren“ verbindet mindestens zwei ausgewählte Elemente für gemeinsame Auswahl und Bewegung; „Lösen“ entfernt deren Gruppierung, nicht die Elemente. Unter „Anordnen“ verschieben ↑ und ↓ die Auswahl um eine Ebene, „Vorn“ und „Hinten“ ganz an das jeweilige Ende. Vordergrundelemente können dahinterliegende verdecken.
+„Duplizieren“ erstellt Kopien der Auswahl. „Löschen“ entfernt die Auswahl. „Gruppieren“ verbindet mindestens zwei ausgewählte Elemente für gemeinsame Auswahl und Bewegung; „Lösen“ entfernt deren Gruppierung, nicht die Elemente. Unter „Anordnen“ findest du Ausrichten-Funktionen (Links, X-Mitte, Rechts, Oben, Y-Mitte, Unten, auf dem Etikett zentrieren), Verteilen (bei drei oder mehr Elementen), Ebenen-Buttons (↑, ↓, „Vorn“, „Hinten“) sowie „Breite füllen“ und „Höhe füllen“ zum Einpassen an die Ränder. Die klappbare Ebenenliste unter „Etikett“ zeigt alle Elemente mit Name, Sperre, Auswahl und Z-Reihenfolge. Ein Klick auf eine Warnung in der Statusleiste oder auf einer Serienkarte springt direkt zu den betroffenen Elementen; Alt-Klick in der Statusleiste öffnet die Drucksimulation.
 
-Das Raster legt die Schrittweite für das Einrasten fest; „aus“ deaktiviert es. Hilfslinien unterstützen das Ausrichten an Kanten, Mittelpunkten und Rändern. Die Zoomtasten verändern nur die Bildschirmdarstellung. „Einpassen“ passt das Etikett in den verfügbaren Arbeitsbereich ein.
+Das Raster legt die Schrittweite für das Einrasten fest; „aus“ deaktiviert es. Hilfslinien unterstützen das Ausrichten an Kanten, Mittelpunkten und Rändern. „Lineale“ blendet oben und links im Entwurf Millimeter-Lineale ein oder aus, die Format, Zoom und Scrollposition folgen und in Simulation, Serie und Export nicht erscheinen. Alle drei Optionen sind unabhängig voneinander. Die Zoomtasten verändern nur die Bildschirmdarstellung. „Einpassen“ passt das Etikett in den verfügbaren Arbeitsbereich ein.
 
-Rückgängig: Strg/Cmd+Z. Wiederholen: Strg/Cmd+Y oder Strg/Cmd+Shift+Z. Duplizieren: Strg/Cmd+D. Löschen: Entf/Backspace außerhalb von Eingabefeldern. Gruppieren: Strg/Cmd+G. Gruppierung lösen: Strg/Cmd+Shift+G. Ein Doppelklick auf Text oder einen Code öffnet dessen Inhaltsfeld.
+Rückgängig: Strg/Cmd+Z. Wiederholen: Strg/Cmd+Y oder Strg/Cmd+Shift+Z. Kopieren/Einfügen: Strg/Cmd+C und Strg/Cmd+V (außerhalb von Eingabefeldern und offenen Dialogen; Einfügen versetzt fortlaufend um 2 mm). Alles auswählen: Strg/Cmd+A. Duplizieren: Strg/Cmd+D. Löschen: Entf/Backspace außerhalb von Eingabefeldern. Gruppieren: Strg/Cmd+G. Gruppierung lösen: Strg/Cmd+Shift+G. Ein Doppelklick auf Text oder einen Code öffnet dessen Inhaltsfeld.
 
 ### Eigenschaften, Text und Codes
 
 Ohne Auswahl stellst du Breite, Höhe, Eckenradius, Auflösung und Ränder des Etiketts ein. Maße und Positionen sind in Millimetern angegeben. Die Auflösung in dpi bestimmt die Umrechnung in Druckpixel und sollte zum Drucker passen. Ränder sind Orientierungshilfen, keine automatische Verschiebung des Inhalts.
 
-Bei einer Auswahl bestimmen X und Y die Position ab der linken oberen Etikettenecke; Breite und Höhe den Elementbereich. Linien nutzen stattdessen die Koordinaten ihrer beiden Endpunkte. Rechtecke bieten Eckenradius, Linienbreite, Linienlage, Füllung und durchgezogene, gestrichelte oder gepunktete Konturen. Ellipsen verwenden Breite und Höhe als Oval oder Kreis und unterstützen Linienlage und Füllung. Linien können ebenfalls durchgezogen, gestrichelt oder gepunktet sein. „Keine“ Füllung lässt den Hintergrund durchscheinen; Weiß kann dahinterliegende Inhalte verdecken.
+Bei einer Auswahl kannst du optional einen lesbaren „Name“ für die Ebenenliste vergeben und das Element über „Drehung“ in 90°-Schritten (0°, 90°, 180°, 270°) um seine Mitte drehen. X und Y bestimmen die Position ab der linken oberen Etikettenecke; Breite und Höhe den Elementbereich. Linien nutzen stattdessen die Koordinaten ihrer beiden Endpunkte. Rechtecke bieten Eckenradius, Linienbreite, Linienlage, Füllung und durchgezogene, gestrichelte oder gepunktete Konturen. Ellipsen verwenden Breite und Höhe als Oval oder Kreis und unterstützen Linienlage, Füllung sowie ebenfalls durchgezogene, gestrichelte oder gepunktete Konturen. Linien können genauso durchgezogen, gestrichelt oder gepunktet sein. „Keine“ Füllung lässt den Hintergrund durchscheinen; Weiß kann dahinterliegende Inhalte verdecken.
 
-Text bietet Inhalt, Schriftgröße in Punkt, Schriftart, normalen oder fetten Schnitt sowie optional Kursivschrift und Unterstreichung. Die Schreibweise kann nach Auflösung der Platzhalter in Groß- oder Kleinbuchstaben umgewandelt werden. Der Buchstabenabstand ist von 0 bis 5 mm einstellbar und wird bei Messung und Umbruch berücksichtigt. Horizontale und vertikale Ausrichtung sowie Zeilenhöhe steuern die Position. „Überlauf“ entscheidet, was mit zu langem Text passiert: Verkleinern passt die Schrift an, Umbrechen verteilt Text auf Zeilen, Abschneiden begrenzt den sichtbaren Inhalt, Warnen weist auf Überlauf hin. Prüfe lange Texte in der Simulation.
+Text bietet Inhalt, Schriftgröße in Punkt, Schriftart, normalen oder fetten Schnitt sowie optional Kursivschrift, Unterstreichung und „Invertiert“ (weiße Schrift auf schwarzer Fläche mit einstellbarem Innenabstand). Die Schreibweise kann nach Auflösung der Platzhalter in Groß- oder Kleinbuchstaben umgewandelt werden. Der Buchstabenabstand ist von 0 bis 5 mm einstellbar und wird bei Messung und Umbruch berücksichtigt. Horizontale und vertikale Ausrichtung sowie Zeilenhöhe steuern die Position. „Überlauf“ entscheidet, was mit zu langem Text passiert: Verkleinern passt die Schrift an, Umbrechen verteilt Text auf Zeilen, Abschneiden begrenzt den sichtbaren Inhalt, Warnen weist auf Überlauf hin. Prüfe lange Texte in der Simulation.
 
-QR-Codes bieten Fehlerkorrektur L, M, Q oder H. Eine höhere Stufe verträgt mehr Beschädigung, braucht aber bei gleichem Inhalt mehr Module und damit ausreichend Platz. Die Ruhezone ist der freie Rand in Modulbreiten. Code-128-Barcodes können ihren Inhalt zusätzlich als Klartext anzeigen. Zu kleine Codes oder unzureichende Ruhezonen können unlesbar sein; Warnungen vor einem echten Testdruck beheben.
+QR-Codes bieten Fehlerkorrektur L, M, Q oder H und die Aktion „Quadratisch machen“ (1:1). Eine höhere Stufe verträgt mehr Beschädigung, braucht aber bei gleichem Inhalt mehr Module und damit ausreichend Platz. Die Ruhezone ist der freie Rand in Modulbreiten. Code-128-Barcodes können ihren Inhalt zusätzlich als Klartext anzeigen. Zu kleine Codes oder unzureichende Ruhezonen können unlesbar sein; Warnungen vor einem echten Testdruck beheben.
 
-In Text- und Code-Inhalte kannst du Platzhalter wie {{name}} schreiben. Der jeweils aktive Datensatz ersetzt sie. Für Serien gibt es zusätzlich {{_nr}}, {{_nr04}}, {{_gesamt}}, {{_datum}}, {{_monat}} und {{_jahr}}. Nummern laufen in tatsächlicher Druckreihenfolge ab 1; Kopien werden einzeln gezählt. Datum, Monat und Jahr verwenden das Druckdatum. Diese Systemfelder benötigen keine Datensatzspalte. Fehlende normale Felder werden als Warnung angezeigt. Die Datensatzpfeile unten wechseln die Vorschau, ändern aber nicht die Vorlage.
+In Text- und Code-Inhalte kannst du Platzhalter wie {{name}} schreiben oder über die Platzhalter-Chips unterhalb des Inhaltsfelds direkt einfügen. Der jeweils aktive Datensatz ersetzt sie. Für Serien gibt es zusätzlich {{_nr}}, {{_nr04}}, {{_gesamt}}, {{_datum}}, {{_monat}} und {{_jahr}}. Nummern laufen in tatsächlicher Druckreihenfolge ab 1; Kopien werden einzeln gezählt. Datum, Monat und Jahr verwenden das Druckdatum. Diese Systemfelder benötigen keine Datensatzspalte. Fehlende normale Felder werden als Warnung angezeigt. Die Datensatzpfeile unten wechseln die Vorschau, ändern aber nicht die Vorlage.
 
 Mit „+ Symbol“ öffnest du die eingebaute, lizenzfreie Piktogramm-Bibliothek mit Suchfeld und Umschalter zwischen weißem und schwarzem Vorschau-Hintergrund. Ein Klick fügt das Symbol mittig als SVG-Element ein; bei schwarzem Hintergrund wird es automatisch invertiert.
 
@@ -136,15 +139,15 @@ Ungültige Zahleneingaben werden rot markiert und nicht übernommen. Beim Verlas
 
 ### Serien, Spalten-Zuordnung und PNG-Kontaktbogen
 
-Öffne „Serie & Kontaktbogen“ und lade Daten über „Daten importieren“ oder füge CSV, TSV beziehungsweise ein JSON-Array in das Textfeld ein. „Eingefügtes übernehmen“ startet den Import. Eine JSON-Liste wird direkt übernommen; Tabellen zeigen zunächst die Spalten-Zuordnung.
+Öffne „Serie“ und lade Daten über „Daten importieren“ oder füge CSV, TSV beziehungsweise ein JSON-Array in das Textfeld ein. „Eingefügtes übernehmen“ startet den Import. Eine JSON-Liste wird direkt übernommen; Tabellen zeigen zunächst die Spalten-Zuordnung.
 
 Prüfe bei Tabellen das Trennzeichen und ob die erste Zeile eine Kopfzeile ist. Ordne jedem Platzhalter eine Spalte zu; „nicht zuordnen“ lässt dieses Feld leer. Die Tabelle zeigt die ersten fünf Datenzeilen zur Kontrolle. Erst „Datensätze übernehmen“ ersetzt die bisherige Liste. „Abbrechen“ verwirft nur die noch offene Tabellen-Zuordnung. „Datensätze leeren“ entfernt die gesamte importierte Liste, nicht die Vorlage.
 
 „Alle“ wählt sämtliche Etiketten für Export und Druck aus, „Keine“ hebt die Auswahl auf. Die Checkbox jeder Karte wählt nur dieses Etikett; die Kopienzahl daneben gilt für den Druck. Ein Klick auf die Kartenvorschau öffnet den betreffenden Datensatz im Entwurf. Ohne Datensätze gibt es eine Karte für das aktuelle Etikett.
 
-Die Vorschau kann zwischen dem Layout und der 1-Bit-Simulation wechseln. „PNG-Spalten“ bestimmt die Spaltenzahl des Kontaktbogens (1–12). „PNG exportieren“ lädt einen Kontaktbogen der ausgewählten Etiketten herunter, bei großen Serien mehrere PNG-Dateien. Jedes ausgewählte Etikett erscheint einmal; die Druck-Kopienzahl vervielfacht es im PNG nicht. Diese Vorschau ist kein kalibrierter Druckkopfbeschnitt.
+Die Vorschau kann zwischen dem Layout und der 1-Bit-Simulation wechseln. „PNG-Spalten“ bestimmt die Spaltenzahl des Kontaktbogens (1–12). „PNG exportieren“ lädt einen Kontaktbogen der ausgewählten Etiketten herunter, bei großen Serien mehrere PNG-Dateien. Jedes ausgewählte Etikett erscheint einmal (mit dem ersten zugehörigen Laufnummern-Kontext); die Druck-Kopienzahl vervielfacht es im PNG nicht. Diese Vorschau ist kein kalibrierter Druckkopfbeschnitt.
 
-Unter „Drucker“ kannst du „Mehrere pro Trägerfläche“ wählen. Die Vorlage beschreibt weiterhin nur das kleine Etikett; Breite und Höhe darunter bleiben unverändert. Die Druckanordnung legt zusätzlich Trägergröße, Raster, Drehung, Zwischenabstand und Außenrand fest. Ein passender Vorschlag übernimmt eine gültige Anordnung; die Vorschau zeigt jede Trägerfläche mit belegten und leeren Druckplätzen.
+Unter „Drucken“ kannst du „Mehrere pro Trägerfläche“ wählen. Die Vorlage beschreibt weiterhin nur das kleine Etikett; Breite und Höhe darunter bleiben unverändert. Die Druckanordnung legt zusätzlich Trägergröße, Raster, Drehung, Zwischenabstand und Außenrand fest. Ein passender Vorschlag übernimmt eine gültige Anordnung; die Vorschau zeigt jede Trägerfläche mit belegten und leeren Druckplätzen.
 
 Der Assistent „Etiketten pro Träger“ berechnet für 1–5 Plätze passende 0°- oder 90°-Varianten. „Entwurf umrechnen“ skaliert und zentriert den Entwurf einmalig auf das endgültige kleine Etikett und ist ein Rückgängig-Schritt. Starkes Verkleinern oder zu kleine Schrift wird gewarnt. Unter „Erweitert“ bleiben Reihen, Spalten, Abstände und Ränder manuell einstellbar.
 
@@ -168,7 +171,7 @@ Der Mehrfachmodus ist nur für eine ausreichend große, durchgehend bedruckbare 
 
 ### Drucker verbinden und kalibrieren
 
-Unter „Drucker“ öffnet „Bluetooth verbinden“ die Geräteauswahl des Browsers. Schalte den NIIMBOT ein und erteile den Zugriff. Web Bluetooth unterstützt nur Bluetooth Low Energy, nicht klassisches Bluetooth SPP. „USB (Seriell) verbinden“ öffnet stattdessen die Auswahl eines seriellen Anschlusses. Verfügbarkeit hängt von Browser, Betriebssystem und Gerät ab.
+Unter „Drucken“ öffnet „Bluetooth verbinden“ die Geräteauswahl des Browsers. Schalte den NIIMBOT ein und erteile den Zugriff. Web Bluetooth unterstützt nur Bluetooth Low Energy, nicht klassisches Bluetooth SPP. „USB (Seriell) verbinden“ öffnet stattdessen die Auswahl eines seriellen Anschlusses. Verfügbarkeit hängt von Browser, Betriebssystem und Gerät ab.
 
 Modell, Auflösung, Druckrichtung und Druckkopfbreite werden nach Möglichkeit vom Gerät ermittelt. „Automatisch“ ist die empfohlene Einstellung für Druckaufgabe und Druckrichtung. Manuelle Vorgaben überschreiben die Erkennung; eine falsche Druckaufgabe kann den Druck verhindern. Eine leere Druckkopfbreite verwendet die Erkennung beziehungsweise Modellvorgaben. Bei einer Auflösungswarnung übernimmt „Auf … dpi umstellen“ die Geräteauflösung in die Vorlage.
 
@@ -186,7 +189,7 @@ Die App prüft den verbundenen Drucker regelmäßig (Heartbeat alle 2 Sekunden).
 
 „Jetzt wiederverbinden“ versucht den gespeicherten Drucker sofort zu erreichen, ohne eine neue Geräteauswahl. „Trennen“ beendet die Verbindung und pausiert die Automatik für diese Sitzung, lässt die gespeicherte Option aber erhalten. „Vergessen“ entfernt das gespeicherte Gerät; danach musst du es erneut koppeln.
 
-Unter „Drucker“ zeigt „Bluetooth-Diagnose“ nach „Diagnose aktualisieren“ die gespeicherte Geräte-ID, die vom Browser freigegebenen Geräte, deren ID-Abgleich und mögliche API-Fehler. Nach Änderungen oder Neuladen erneut aktualisieren. Die Ausgabe enthält Geräte-IDs, Gerätenamen und Browserdaten; prüfe sie vor dem Weitergeben.
+Unter „Drucken“ zeigt „Bluetooth-Diagnose“ nach „Diagnose aktualisieren“ die gespeicherte Geräte-ID, die vom Browser freigegebenen Geräte, deren ID-Abgleich und mögliche API-Fehler. Nach Änderungen oder Neuladen erneut aktualisieren. Die Ausgabe enthält Geräte-IDs, Gerätenamen und Browserdaten; prüfe sie vor dem Weitergeben.
 
 Die Automatik ist eine Komfortfunktion, keine garantierte Hintergrundverbindung. Drucker können sich bei Inaktivität abschalten, Browser drosseln Hintergrundtabs und macOS-Ruhezustand unterbricht Verbindungen. Schalte das Gerät wieder ein und bringe den Browser in den Vordergrund. Ein nativer Print-Proxy und USB-Auto-Reconnect sind mögliche spätere Erweiterungen, derzeit nicht implementiert.
 

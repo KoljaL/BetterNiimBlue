@@ -59,3 +59,9 @@ test('symbol picker, template gallery and SVG import controls have useful toolti
   assert.match(tooltipText(control({ name: 'invert' })), /Invertiert/);
   assert.match(tooltipText(control({ text: 'Aktuelle Vorlage speichern' })), /lokal im Browser/);
 });
+
+test('fit buttons and rulers toggle have tooltips', () => {
+  assert.match(tooltipText(control({ text: 'Breite füllen' })), /linken und rechten Etikettenrand/);
+  assert.match(tooltipText(control({ text: 'Höhe füllen' })), /oberen und unteren Etikettenrand/);
+  assert.match(tooltipText({ ...control({ type: 'checkbox' }), id: 'rulers' }), /Millimeter-Lineale/);
+});

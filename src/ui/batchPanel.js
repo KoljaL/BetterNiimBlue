@@ -40,6 +40,16 @@ export function composeContactSheets(canvases, columns) {
 
 const recordSummary = (record) => Object.values(record).filter((v) => v !== '' && v != null).slice(0, 3).join(' · ');
 
+/** Keeps the first running series context per record index when copies > 1 exist. */
+export function firstContextByIndex(numberedItems) {
+  const contexts = new Map();
+  for (const item of numberedItems) {
+    const key = item.index ?? null;
+    if (!contexts.has(key)) contexts.set(key, item.context);
+  }
+  return contexts;
+}
+
 export function createBatchPanel({ host, toolbarHost, store, onOpenRecord, onPrint }) {
   let mode = 'sim';
   let columns = 3;
@@ -296,7 +306,7 @@ export function createBatchPanel({ host, toolbarHost, store, onOpenRecord, onPri
       toast(`${packed.pages.length} Trägerflächen exportiert`);
       return;
     }
-    const contexts = new Map(numberedItems.map((item) => [item.index ?? null, item.context]));
+    const contexts = firstContextByIndex(numberedItems);
     const sheets = composeContactSheets(items.map((item) => renderLabel(
       item.data, contexts.get(item.index ?? null),
     )), columns);
@@ -460,7 +470,7 @@ export function createBatchPanel({ host, toolbarHost, store, onOpenRecord, onPri
       return;
     }
     const list = records.length ? records.map((r, i) => [r, i]) : [[{}, null]];
-    const contextByIndex = new Map(numberedItems.map((item) => [item.index ?? null, item.context]));
+    const contextByIndex = firstContextByIndex(numberedItems);
     warningCount = 0;
     const cards = [];
     for (const [data, index] of list) {

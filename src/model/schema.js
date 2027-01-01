@@ -65,7 +65,7 @@ export function createElement(type, label, taken = new Set()) {
     case 'ellipse':
       return {
         ...base, x: 2, y: 2, w: fit(15, W - 4), h: fit(10, H - 4),
-        strokeWidthMm: 0.35, strokeAlign: 'inside', fill: 'none',
+        strokeWidthMm: 0.35, strokeAlign: 'inside', fill: 'none', lineStyle: 'solid',
       };
     case 'qr': {
       const side = fit(12, Math.min(W, H) - 4);
@@ -266,6 +266,7 @@ function validateElement(raw, index, ids, errors) {
       r.nonNegative('strokeWidthMm', 0.35);
       r.oneOf('strokeAlign', ['center', 'inside', 'outside'], 'inside');
       r.oneOf('fill', ['none', 'black', 'white'], 'none');
+      r.oneOf('lineStyle', ['solid', 'dashed', 'dotted'], 'solid');
       break;
     case 'line':
       r.num('x1');
