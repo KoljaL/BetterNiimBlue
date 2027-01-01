@@ -1,8 +1,9 @@
 /** App initialisation and wiring of header, 4-tab sidebar, editor, batch and printer panels. */
-import { createStore } from './state.js';
+import { createStore, SETTINGS_KEY } from './state.js';
 import { createElement, createDefaultTemplate, parseTemplateJson, validateTemplate, PRESETS } from './model/schema.js';
-import { BUILT_IN_TEMPLATES, builtInTemplate } from './data/templates.js';
+import { BUILT_IN_TEMPLATES, builtInTemplate, getTemplateName } from './data/templates.js';
 import { roundMm } from './model/units.js';
+import { getLocale, onLocaleChange, resolveLocale, setLocale, t } from './i18n/index.js';
 import { NiimbotAdapter } from './printer/niimbotAdapter.js';
 import { createEditorCanvas } from './ui/editorCanvas.js';
 import { createInspector } from './ui/inspector.js';
@@ -20,6 +21,9 @@ import { isSvgFile, sanitizeSvg, MAX_SVG_BYTES } from './render/svgImport.js';
 const $ = (selector) => document.querySelector(selector);
 
 const store = createStore();
+// Resolve initial locale without overwriting settings.language when null (system/browser mode).
+setLocale(resolveLocale(store.state.settings.language));
+
 const adapter = new NiimbotAdapter();
 let view = 'edit';
 
@@ -42,6 +46,7 @@ const sidebarExpandBtn = $('#sidebar-expand');
 const mobileMoreMenu = $('#mobile-more-menu');
 const pwaInstallBtn = $('#pwa-install');
 const moreInstallBtn = $('#more-install');
+const languageSelect = $('#language-setting');
 
 const isMobile = () => window.matchMedia('(max-width: 900px)').matches;
 let splitView = false;
@@ -72,7 +77,7 @@ function writeStorage(key, value) {
 function updateZoomReadout({ scale, isFit }) {
   if (!zoomLevelBtn) return;
   const pct = Math.round(scale * 100);
-  zoomLevelBtn.textContent = isFit ? `Fit · ${pct} %` : `${pct} %`;
+  zoomLevelBtn.textContent = isFit ? t('statusbar.zoomFitLabel', { pct }) : t('statusbar.zoomPct', { pct });
 }
 
 function setMobileView(target) {
@@ -140,9 +145,7 @@ const editor = createEditorCanvas({
     const warnEl = $('#status-warnings');
     warnEl.textContent = warnings.length ? `⚠ ${warnings.join(' · ')}` : '';
     statusWarningIds = elementIds;
-    warnEl.title = warnings.length
-      ? 'Klicken, um betroffene Elemente im Entwurf auszuwählen · Alt-Klick öffnet die Drucksimulation'
-      : '';
+    warnEl.title = warnings.length ? t('statusbar.warningsTitle') : '';
   },
   onZoomChange: updateZoomReadout,
   simulationToolbarHost: $('#toolbar-sim'),
@@ -182,12 +185,12 @@ function insertSvgElement(svgData, viewBox, name, invert = false, fitOptions = {
   element.threshold = 128;
   element.invert = Boolean(invert);
   if (name) element.name = name.slice(0, 80);
-  store.update((t) => { t.elements.push(element); });
+  store.update((tpl) => { tpl.elements.push(element); });
   showView('edit');
   store.select([element.id]);
   if (isMobile()) {
     setMobileView('canvas');
-    toast('Grafik hinzugefügt – im Tab „Element“ bearbeiten');
+    toast(t('toasts.graphicAddedMobile'));
   } else {
     showSidebar('element');
   }
@@ -198,24 +201,25 @@ async function importSvgFile(file) {
     const isRaster = /\.(png|jpe?g|gif|webp|bmp|tiff?)$/i.test(file?.name ?? '')
       || (String(file?.type ?? '').toLowerCase().startsWith('image/') && file.type !== 'image/svg+xml');
     if (isRaster) {
-      showError('Dateityp nicht unterstützt', 'Nur Vektor-SVG-Dateien (.svg) werden unterstützt. Rasterbilder wie PNG, JPG, GIF, WebP, BMP oder TIFF werden nicht importiert.');
+      showError(t('dialog.errorUnsupportedTypeTitle'), t('dialog.errorRasterUnsupported'));
     } else {
-      showError('Dateityp nicht unterstützt', `„${file?.name ?? 'Datei'}“ ist keine gültige SVG-Datei (.svg).`);
+      showError(t('dialog.errorUnsupportedTypeTitle'), t('dialog.errorInvalidSvgFile', { name: file?.name ?? t('common.file') }));
     }
     return;
   }
   if (file.size > MAX_SVG_BYTES) {
-    showError('SVG-Import abgelehnt', 'SVG-Datei ist größer als das Limit von 2 MB.');
+    showError(t('dialog.errorSvgRejectedTitle'), t('dialog.errorSvgTooLarge'));
     return;
   }
   try {
     const text = await file.text();
     const { svgData, viewBox } = sanitizeSvg(text);
-    const baseName = String(file.name || 'SVG-Grafik').replace(/\.svg$/i, '').trim() || 'SVG-Grafik';
+    const fallbackName = t('inspector.types.svg');
+    const baseName = String(file.name || fallbackName).replace(/\.svg$/i, '').trim() || fallbackName;
     insertSvgElement(svgData, viewBox, baseName, false, { maxRatio: 0.7 });
-    toast(`SVG „${baseName}“ importiert`, 'info', undoToastAction());
+    toast(t('toasts.svgImported', { name: baseName }), 'info', undoToastAction());
   } catch (e) {
-    showError('SVG-Import abgelehnt', e.message);
+    showError(t('dialog.errorSvgRejectedTitle'), e.message);
   }
 }
 
@@ -224,9 +228,9 @@ const symbolPicker = createSymbolPicker({
     try {
       const { svgData, viewBox } = sanitizeSvg(symbol.svgData);
       insertSvgElement(svgData, viewBox, symbol.name, Boolean(symbol.invert), { maxRatio: 0.6, maxMm: 10 });
-      toast(`Symbol „${symbol.name}“ eingefügt`, 'info', undoToastAction());
+      toast(t('toasts.symbolInserted', { name: symbol.name }), 'info', undoToastAction());
     } catch (e) {
-      showError('Symbol konnte nicht eingefügt werden', e.message);
+      showError(t('dialog.errorSymbolInsertTitle'), e.message);
     }
   },
 });
@@ -237,7 +241,7 @@ const templateGallery = createTemplateGallery({
     store.replaceTemplate(tpl);
     showView('edit');
     showSidebar('label');
-    toast(`Vorlage „${name}“ geladen`, 'info', undoToastAction());
+    toast(t('toasts.templateLoaded', { name }), 'info', undoToastAction());
   },
 });
 
@@ -433,9 +437,9 @@ function showError(title, message) {
 function importTemplate(text, name) {
   try {
     store.replaceTemplate(parseTemplateJson(text));
-    toast(`Vorlage ${name} importiert`);
+    toast(t('toasts.templateImported', { name }));
   } catch (e) {
-    showError(`Import von ${name} abgelehnt`, e.message);
+    showError(t('dialog.errorImportRejectedTitle', { name }), e.message);
   }
 }
 
@@ -462,7 +466,7 @@ async function openFile(file) {
     showView('batch');
     batch.importText(text, file.name);
   } else {
-    toast(`Dateityp nicht unterstützt: ${file.name}`, 'error');
+    toast(t('dialog.errorUnsupportedFileType', { name: file.name }), 'error');
   }
 }
 
@@ -478,68 +482,76 @@ window.addEventListener('drop', (event) => {
   if (file) openFile(file);
 });
 
-// ---- header Neu / Vorlagen menu ----------------------------------------------
+// ---- header New / Templates menu ----------------------------------------------
 
 const newMenu = $('#new-menu');
 const newMenuList = $('#new-menu-list');
-const undoToastAction = () => ({ label: 'Rückgängig', onClick: () => store.undo() });
+const undoToastAction = () => ({ label: t('common.undo'), onClick: () => store.undo() });
 
 function closeNewMenu() {
   newMenu.open = false;
 }
 
-newMenuList.append(
-  h('button', {
-    type: 'button',
-    class: 'menu-item',
-    role: 'menuitem',
-    onclick: () => {
-      closeNewMenu();
-      templateGallery.open();
-    },
-  }, 'Vorlagen-Galerie …'),
-  h('div', { class: 'menu-sep' }),
-  h('div', { class: 'menu-heading' }, 'Leere Vorlage (Format)'),
-  ...PRESETS.map((preset) => h('button', {
-    type: 'button',
-    class: 'menu-item',
-    role: 'menuitem',
-    onclick: () => {
-      closeNewMenu();
-      store.setSettings({ preset: preset.id });
-      store.replaceTemplate(createDefaultTemplate(preset.id));
-      showView('edit');
-      showSidebar('label');
-      toast(`Neue Vorlage (${preset.name}) angelegt`, 'info', undoToastAction());
-    },
-  }, `Neu: ${preset.name}`)),
-  h('div', { class: 'menu-sep' }),
-  h('div', { class: 'menu-heading' }, 'Vorlagen – 50 × 30 mm'),
-  ...BUILT_IN_TEMPLATES.filter((entry) => entry.format === 'single').map((entry) => h('button', {
-    type: 'button',
-    class: 'menu-item',
-    role: 'menuitem',
-    onclick: () => loadBuiltIn(entry),
-  }, entry.name)),
-  h('div', { class: 'menu-sep' }),
-  h('div', { class: 'menu-heading' }, 'Vorlagen – 2 × 25 × 30 mm'),
-  ...BUILT_IN_TEMPLATES.filter((entry) => entry.format === 'double').map((entry) => h('button', {
-    type: 'button',
-    class: 'menu-item',
-    role: 'menuitem',
-    onclick: () => loadBuiltIn(entry),
-  }, entry.name)),
-);
+function renderNewMenu() {
+  const locale = getLocale();
+  newMenuList.replaceChildren(
+    h('button', {
+      type: 'button',
+      class: 'menu-item',
+      role: 'menuitem',
+      dataset: { tooltipKey: 'actions.open-gallery' },
+      onclick: () => {
+        closeNewMenu();
+        templateGallery.open();
+      },
+    }, t('header.menuGallery', {}, locale)),
+    h('div', { class: 'menu-sep' }),
+    h('div', { class: 'menu-heading' }, t('header.menuBlankHeading', {}, locale)),
+    ...PRESETS.map((preset) => h('button', {
+      type: 'button',
+      class: 'menu-item',
+      role: 'menuitem',
+      dataset: { tooltipKey: 'dynamic.menuNewPreset', presetSize: preset.name, tooltipParam: preset.name },
+      onclick: () => {
+        closeNewMenu();
+        store.setSettings({ preset: preset.id });
+        store.replaceTemplate(createDefaultTemplate(preset.id));
+        showView('edit');
+        showSidebar('label');
+        toast(t('toasts.newTemplateCreated', { name: preset.name }), 'info', undoToastAction());
+      },
+    }, t('header.menuNewPreset', { name: preset.name }, locale))),
+    h('div', { class: 'menu-sep' }),
+    h('div', { class: 'menu-heading' }, t('header.menuSingleHeading', {}, locale)),
+    ...BUILT_IN_TEMPLATES.filter((entry) => entry.format === 'single').map((entry) => h('button', {
+      type: 'button',
+      class: 'menu-item',
+      role: 'menuitem',
+      dataset: { tooltipKey: 'dynamic.menuBuiltIn', templateId: entry.id },
+      onclick: () => loadBuiltIn(entry),
+    }, getTemplateName(entry, locale))),
+    h('div', { class: 'menu-sep' }),
+    h('div', { class: 'menu-heading' }, t('header.menuDoubleHeading', {}, locale)),
+    ...BUILT_IN_TEMPLATES.filter((entry) => entry.format === 'double').map((entry) => h('button', {
+      type: 'button',
+      class: 'menu-item',
+      role: 'menuitem',
+      dataset: { tooltipKey: 'dynamic.menuBuiltIn', templateId: entry.id },
+      onclick: () => loadBuiltIn(entry),
+    }, getTemplateName(entry, locale))),
+  );
+}
 
 function loadBuiltIn(entry) {
   closeNewMenu();
+  const name = getTemplateName(entry);
   try {
     store.replaceTemplate(validateTemplate(builtInTemplate(entry)));
     showView('edit');
     showSidebar('label');
-    toast(`Vorlage „${entry.name}“ geladen`, 'info', undoToastAction());
+    toast(t('toasts.templateLoaded', { name }), 'info', undoToastAction());
   } catch (e) {
-    showError(`Vorlage „${entry.name}“ ist ungültig`, e.message);
+    showError(t('dialog.errorInvalidTemplateTitle', { name }), e.message);
   }
 }
 
@@ -570,12 +582,12 @@ function addElement(type) {
     element.x = roundMm(Math.max(0, Math.round((template.label.widthMm - element.w)) / 2));
     element.y = roundMm(Math.max(0, Math.round((template.label.heightMm - element.h)) / 2));
   }
-  store.update((t) => { t.elements.push(element); });
+  store.update((tpl) => { tpl.elements.push(element); });
   showView('edit');
   store.select([element.id]);
   if (isMobile()) {
     setMobileView('canvas');
-    toast('Element hinzugefügt – im Tab „Element“ bearbeiten');
+    toast(t('toasts.elementAddedMobile'));
   } else {
     showSidebar('element');
   }
@@ -651,6 +663,21 @@ const tooltipDelayRange = $('#tooltip-delay-range');
 const tooltipDelayInput = $('#tooltip-delay');
 const tooltipDelayError = $('#tooltip-delay-error');
 
+function renderLanguageSetting() {
+  if (!languageSelect) return;
+  const saved = store.state.settings.language;
+  languageSelect.value = saved === 'en' || saved === 'de' ? saved : 'system';
+}
+
+if (languageSelect) {
+  languageSelect.addEventListener('change', () => {
+    const val = languageSelect.value;
+    const language = val === 'en' || val === 'de' ? val : null;
+    store.setSettings({ language });
+    setLocale(resolveLocale(language));
+  });
+}
+
 function renderTooltipSettings() {
   const { tooltipsEnabled: enabled, tooltipDelayMs } = store.state.settings;
   tooltipsEnabled.checked = enabled;
@@ -678,7 +705,7 @@ tooltipDelayInput.addEventListener('input', () => {
   const value = Number(raw);
   const valid = raw !== '' && Number.isInteger(value) && value >= 0 && value <= 2000;
   tooltipDelayInput.classList.toggle('invalid', !valid);
-  tooltipDelayError.textContent = valid ? '' : 'Bitte einen ganzzahligen Wert von 0 bis 2000 ms eingeben.';
+  tooltipDelayError.textContent = valid ? '' : t('settings.tooltipDelayError');
   if (!valid) return;
   tooltipDelayRange.value = String(value);
   store.setSettings({ tooltipDelayMs: value });
@@ -691,6 +718,7 @@ tooltipDelayInput.addEventListener('blur', () => {
   }
   tooltipDelayError.textContent = '';
 });
+renderLanguageSetting();
 renderTooltipSettings();
 
 function updateToolbar() {
@@ -701,7 +729,26 @@ function updateToolbar() {
 function updateRecordNav() {
   const { records, activeRecord } = store.state;
   $('#record-nav').hidden = records.length === 0;
-  $('#record-label').textContent = `Datensatz ${activeRecord + 1} / ${records.length}`;
+  $('#record-label').textContent = t('statusbar.recordLabel', { current: activeRecord + 1, total: records.length });
+}
+
+function applyStaticI18n(locale) {
+  document.documentElement.lang = locale;
+  document.title = t('meta.title', {}, locale);
+  const metaDesc = document.querySelector('meta[name="description"]');
+  if (metaDesc) metaDesc.setAttribute('content', t('meta.description', {}, locale));
+  document.querySelectorAll('[data-i18n]').forEach((el) => {
+    el.textContent = t(el.dataset.i18n, {}, locale);
+  });
+  document.querySelectorAll('[data-i18n-aria-label]').forEach((el) => {
+    el.setAttribute('aria-label', t(el.dataset.i18nAriaLabel, {}, locale));
+  });
+  document.querySelectorAll('[data-i18n-title]').forEach((el) => {
+    el.setAttribute('title', t(el.dataset.i18nTitle, {}, locale));
+  });
+  document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
+    el.setAttribute('placeholder', t(el.dataset.i18nPlaceholder, {}, locale));
+  });
 }
 
 window.addEventListener('keydown', (event) => {
@@ -719,6 +766,26 @@ window.addEventListener('keydown', (event) => {
   }
 });
 
+// ---- cross-tab language sync ---------------------------------------------------
+
+window.addEventListener('storage', (event) => {
+  if (event.key !== SETTINGS_KEY && event.key !== null) return;
+  let storedLanguage = null;
+  try {
+    const raw = event.key === null ? localStorage.getItem(SETTINGS_KEY) : event.newValue;
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && (parsed.language === 'en' || parsed.language === 'de')) {
+        storedLanguage = parsed.language;
+      }
+    }
+  } catch {
+    storedLanguage = null;
+  }
+  store.setSettings({ language: storedLanguage });
+  setLocale(resolveLocale(storedLanguage));
+});
+
 // ---- state changes ------------------------------------------------------------
 
 let warnedStorage = false;
@@ -727,6 +794,7 @@ store.subscribe((reason) => {
     gridSelect.value = String(store.state.settings.gridMm);
     guidesBox.checked = store.state.settings.smartGuides;
     rulersBox.checked = store.state.settings.showRulers !== false;
+    renderLanguageSetting();
     renderTooltipSettings();
   }
   if (reason !== 'recordOptions') editor.render();
@@ -740,9 +808,16 @@ store.subscribe((reason) => {
   updateToolbar();
   if (store.storageWarning && !warnedStorage) {
     warnedStorage = true;
-    toast('LocalStorage ist voll oder gesperrt – Änderungen bitte als JSON exportieren', 'error');
+    toast(t('dialog.errorStorageFull'), 'error');
   }
 });
+
+renderNewMenu();
+applyStaticI18n(getLocale());
+globalThis.__bnbCommitStand?.refresh(getLocale());
+globalThis.__bnbTheme?.refresh(getLocale());
+printer.refreshLocale();
+renderLanguageSetting();
 
 showSidebar(currentSidebar);
 inspector.render();
@@ -752,10 +827,32 @@ updateRecordNav();
 setMobileView('canvas');
 showView(view);
 
-if (store.state.loadError) showError('Gespeicherte Vorlage war ungültig', store.state.loadError);
-if (!globalThis.qrcode) toast('vendor/qrcode.js konnte nicht geladen werden', 'error');
-if (!globalThis.niimbluelib) toast('vendor/niimbluelib.min.js konnte nicht geladen werden', 'error');
-initHelp();
-initTooltips(store);
+if (store.state.loadError) showError(t('dialog.errorLoadSavedTitle'), store.state.loadError);
+if (!globalThis.qrcode) toast(t('dialog.errorQrLibMissing'), 'error');
+if (!globalThis.niimbluelib) toast(t('dialog.errorNiimLibMissing'), 'error');
+const help = initHelp();
+const tooltips = initTooltips(store);
+
+onLocaleChange((locale) => {
+  applyStaticI18n(locale);
+  renderNewMenu();
+  globalThis.__bnbCommitStand?.refresh(locale);
+  globalThis.__bnbTheme?.refresh(locale);
+  syncToolbarView($('#canvas-toolbar'), view, splitView, locale);
+  updateZoomReadout({ scale: editor.getScale(), isFit: editor.isFit() });
+  updateRecordNav();
+  updateLabelBadge();
+  renderLanguageSetting();
+  renderTooltipSettings();
+  symbolPicker.refreshLocale();
+  templateGallery.refreshLocale();
+  inspector.refreshLocale();
+  batch.refreshLocale();
+  editor.refreshLocale();
+  printer.refreshLocale();
+  help.refreshLocale();
+  tooltips.refresh(locale);
+});
+
 initPwa({ toast });
 document.body.dataset.ready = 'true';

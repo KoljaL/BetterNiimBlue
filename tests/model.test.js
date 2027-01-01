@@ -8,6 +8,7 @@ import {
 import { calculateLayout, packSeries, planCarrierLayouts, scaleTemplate } from '../src/model/layout.js';
 import { BUILT_IN_TEMPLATES, builtInTemplate } from '../src/data/templates.js';
 import { createStore, getBounds } from '../src/state.js';
+import { setLocale } from '../src/i18n/index.js';
 import { memoryStorage, createXmlDomParser } from './helpers.js';
 
 globalThis.DOMParser = createXmlDomParser();
@@ -199,16 +200,26 @@ test('invalid imports are rejected with the path of the offending field', () => 
       };
     }, /layout:/],
   ];
-  for (const [mutate, pattern] of cases) {
-    assert.throws(broken(mutate), (e) => e instanceof ValidationError && pattern.test(e.message), String(pattern));
+  setLocale('de');
+  try {
+    for (const [mutate, pattern] of cases) {
+      assert.throws(broken(mutate), (e) => e instanceof ValidationError && pattern.test(e.message), String(pattern));
+    }
+  } finally {
+    setLocale('en');
   }
 });
 
 test('all errors are collected and non-JSON input is reported', () => {
   assert.throws(broken((t) => { t.label.widthMm = -1; t.elements[0].h = -1; }), (e) => e.errors.length === 2);
-  assert.throws(() => parseTemplateJson('{ nope'), /Kein gültiges JSON/);
-  assert.throws(() => parseTemplateJson('[]'), /JSON-Objekt/);
-  assert.throws(() => parseTemplateJson('null'), ValidationError);
+  setLocale('de');
+  try {
+    assert.throws(() => parseTemplateJson('{ nope'), /Kein gültiges JSON/);
+    assert.throws(() => parseTemplateJson('[]'), /JSON-Objekt/);
+    assert.throws(() => parseTemplateJson('null'), ValidationError);
+  } finally {
+    setLocale('en');
+  }
 });
 
 test('a UTF-8 BOM does not break template import', () => {
@@ -225,7 +236,12 @@ test('version 3 templates default to single-label layout and persist layout', ()
   const validated = validateTemplate(current);
   assert.equal(validated.layout.mode, 'single');
   assert.equal(createDefaultTemplate('50x30').layout.mode, 'single');
-  assert.throws(() => validateTemplate({ ...current, version: 2 }), /version: erwartet ausschließlich 3/);
+  setLocale('de');
+  try {
+    assert.throws(() => validateTemplate({ ...current, version: 2 }), /version: erwartet ausschließlich 3/);
+  } finally {
+    setLocale('en');
+  }
 });
 
 test('rotated bounds and line endpoints use the shared clockwise geometry', () => {

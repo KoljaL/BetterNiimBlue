@@ -1,3 +1,5 @@
+import { t } from '../i18n/index.js';
+
 export const DELIMITERS = [',', ';', '\t'];
 
 /**
@@ -43,7 +45,7 @@ export function parseCsv(text, delimiter = ',') {
       field += ch;
     }
   }
-  if (quoted) throw new Error('CSV: Anführungszeichen wird nicht geschlossen');
+  if (quoted) throw new Error(t('errors.csv.unclosedQuote'));
   if (field !== '' || row.length || fieldWasQuoted) endRow();
   return rows;
 }
@@ -87,8 +89,9 @@ export function parseTable(text, { delimiter, hasHeader, placeholders = [] } = {
   const seen = new Set();
   const headers = Array.from({ length: columns }, (_, i) => {
     const raw = header ? (all[0]?.[i] ?? '').trim() : '';
-    let name = raw || `Spalte ${i + 1}`;
-    for (let n = 2; seen.has(name); n += 1) name = `${raw || `Spalte ${i + 1}`} (${n})`;
+    const fallback = t('common.column', { n: i + 1 });
+    let name = raw || fallback;
+    for (let n = 2; seen.has(name); n += 1) name = `${raw || fallback} (${n})`;
     seen.add(name);
     return name;
   });

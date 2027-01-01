@@ -62,8 +62,8 @@ test('series item contexts count every copy in order and share the total', () =>
 
 test('JSON records must be an array of objects', () => {
   assert.equal(parseJsonRecords('[{"a":1}]').length, 1);
-  assert.throws(() => parseJsonRecords('{"a":1}'), /Array/);
-  assert.throws(() => parseJsonRecords('[1]'), /Eintrag 1/);
+  assert.throws(() => parseJsonRecords('{"a":1}'), /array/i);
+  assert.throws(() => parseJsonRecords('[1]'), /(Entry|Eintrag) 1/);
   assert.throws(() => parseJsonRecords('nope'), /JSON/);
 });
 
@@ -71,7 +71,7 @@ test('CSV quotes, doubled quotes, embedded delimiters and line breaks', () => {
   const rows = parseCsv('\uFEFFa,b\r\n"x, y","say ""hi"""\r\n"line1\nline2",\r\n\r\n"",z', ',');
   assert.deepEqual(rows, [['a', 'b'], ['x, y', 'say "hi"'], ['line1\nline2', ''], ['', 'z']]);
   assert.deepEqual(parseCsv('a,12" pipe', ','), [['a', '12" pipe']]);
-  assert.throws(() => parseCsv('a,"open', ','), /nicht geschlossen/);
+  assert.throws(() => parseCsv('a,"open', ','), /unclosed|nicht geschlossen/i);
 });
 
 test('delimiter detection ignores delimiters inside quotes', () => {

@@ -1,3 +1,5 @@
+import { t } from '../i18n/index.js';
+
 const PLACEHOLDER = /\{\{\s*([^{}]*?)\s*\}\}/g;
 export const SYSTEM_PLACEHOLDERS = ['_nr', '_nr04', '_gesamt', '_datum', '_monat', '_jahr'];
 const SYSTEM_PLACEHOLDER_SET = new Set(SYSTEM_PLACEHOLDERS);
@@ -39,7 +41,7 @@ function systemValues(context = {}) {
   const nr = Math.max(1, Math.trunc(Number(context.nr) || 1));
   const total = Math.max(1, Math.trunc(Number(context.total) || 1));
   const date = context.date === undefined ? new Date() : new Date(context.date);
-  if (!Number.isFinite(date.getTime())) throw new RangeError('Ungültiges Datum für System-Platzhalter');
+  if (!Number.isFinite(date.getTime())) throw new RangeError(t('errors.merge.invalidSystemDate'));
   const day = String(date.getDate()).padStart(2, '0');
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const year = String(date.getFullYear()).padStart(4, '0');
@@ -97,12 +99,12 @@ export function parseJsonRecords(text) {
   try {
     data = JSON.parse(text.replace(/^\uFEFF/, ''));
   } catch (e) {
-    throw new Error(`Kein gültiges JSON: ${e.message}`);
+    throw new Error(t('errors.merge.invalidJson', { error: e.message }));
   }
-  if (!Array.isArray(data)) throw new Error('Datensätze müssen ein JSON-Array sein');
+  if (!Array.isArray(data)) throw new Error(t('errors.merge.mustBeArray'));
   data.forEach((r, i) => {
     if (r === null || typeof r !== 'object' || Array.isArray(r)) {
-      throw new Error(`Eintrag ${i + 1} ist kein Objekt`);
+      throw new Error(t('errors.merge.entryNotObject', { index: i + 1 }));
     }
   });
   return data;

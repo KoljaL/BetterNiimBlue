@@ -17,6 +17,7 @@ import {
   binarizeSvgPixels, svgRasterSize, ensureSvgRaster, clearSvgRasterCache,
 } from '../src/render/svgRaster.js';
 import { SYMBOL_LIBRARY, searchSymbols } from '../src/data/symbols.js';
+import { setLocale } from '../src/i18n/index.js';
 import { loadVendor, fakeMeasurer, createXmlDomParser } from './helpers.js';
 
 loadVendor('qrcode.js');
@@ -87,8 +88,15 @@ test('Code 128 round-trips through set switching', () => {
 });
 
 test('Code 128 rejects empty and non-ASCII values', () => {
-  assert.throws(() => encodeCode128(''), /leer/);
-  assert.throws(() => encodeCode128('Müller'), /nicht darstellbar/);
+  setLocale('de');
+  try {
+    assert.throws(() => encodeCode128(''), /leer/);
+    assert.throws(() => encodeCode128('Müller'), /nicht darstellbar/);
+  } finally {
+    setLocale('en');
+  }
+  assert.throws(() => encodeCode128(''), /empty/i);
+  assert.throws(() => encodeCode128('Müller'), /cannot be encoded/i);
 });
 
 test('module sizes are integers, centred and flagged when below 1 px', () => {
@@ -114,7 +122,7 @@ test('code layout handles barcode text, empty values, tiny boxes and encode erro
   assert.equal(ok.text.value, 'A-01');
   assert.equal(layoutCode(el, '', box, 203).isEmpty, true);
   assert.equal(layoutCode(el, 'A-01', { ...box, w: 50 }, 203).isUnreadable, true);
-  assert.match(layoutCode(el, 'ß', box, 203).error, /ASCII|darstellbar/);
+  assert.match(layoutCode(el, 'ß', box, 203).error, /ASCII|darstellbar|encoded/i);
   const qr = { type: 'qr', errorCorrection: 'H', quietZoneModules: 2 };
   assert.match(layoutCode(qr, 'x'.repeat(5000), box, 203, services.qrcodeLib).error, /QR/);
   assert.ok(layoutCode(qr, 'Grüße €', box, 203, services.qrcodeLib).rects.length > 0);
@@ -475,8 +483,13 @@ test('sanitizeSvg rejects unsafe elements, attributes, references and limits', (
     [`<svg viewBox="0 0 10 10"><!--${'a'.repeat(MAX_SVG_CHARS)}--></svg>`, /Limit/i],
     ['<svg><rect width="5" height="5"/></svg>', /viewBox/i],
   ];
-  for (const [markup, pattern] of rejected) {
-    assert.throws(() => sanitizeSvg(markup), (e) => e instanceof SvgImportError && pattern.test(e.message), markup.slice(0, 60));
+  setLocale('de');
+  try {
+    for (const [markup, pattern] of rejected) {
+      assert.throws(() => sanitizeSvg(markup), (e) => e instanceof SvgImportError && pattern.test(e.message), markup.slice(0, 60));
+    }
+  } finally {
+    setLocale('en');
   }
 });
 
@@ -530,9 +543,10 @@ test('symbol library contains 20-40 unique symbols that all pass sanitizeSvg', (
     const clean = sanitizeSvg(symbol.svgData);
     assert.deepEqual(clean.viewBox, { minX: 0, minY: 0, width: 24, height: 24 }, symbol.id);
   }
-  assert.ok(searchSymbols('warn').length >= 1);
-  assert.equal(searchSymbols('').length, SYMBOL_LIBRARY.length);
-  assert.equal(searchSymbols('nichtvorhandenxyz').length, 0);
+  assert.ok(searchSymbols('warn', 'de').length >= 1);
+  assert.ok(searchSymbols('warning', 'en').length >= 1);
+  assert.equal(searchSymbols('', 'en').length, SYMBOL_LIBRARY.length);
+  assert.equal(searchSymbols('nichtvorhandenxyz', 'de').length, 0);
 });
 
 test('rotated inverted text clamps against rotated label edges', () => {

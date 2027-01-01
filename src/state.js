@@ -3,11 +3,12 @@ import { createDefaultTemplate, createId, validateTemplate } from './model/schem
 import { elementBoxFromBounds, elementEndpoints, getElementBounds, rotatePoint } from './model/geometry.js';
 import { roundMm } from './model/units.js';
 import { DEFAULT_CALIBRATION } from './render/printCanvas.js';
+import { t } from './i18n/index.js';
 
 export const HISTORY_LIMIT = 50;
 const TEMPLATE_KEY = 'bnb.template';
 const RECORDS_KEY = 'bnb.records';
-const SETTINGS_KEY = 'bnb.settings';
+export const SETTINGS_KEY = 'bnb.settings';
 const BT_DEVICE_KEY = 'bnb.btDevice';
 
 export const DEFAULT_SETTINGS = {
@@ -18,6 +19,7 @@ export const DEFAULT_SETTINGS = {
   btAutoConnect: false,
   tooltipsEnabled: true,
   tooltipDelayMs: 500,
+  language: null,
 };
 export const SAMPLE_RECORDS = [{ titel: 'M3 × 12 Zylinderschraube', nr: 'A-01' }];
 
@@ -33,6 +35,9 @@ export function normalizeSettings(stored) {
   if (typeof stored.preset === 'string') result.preset = stored.preset;
   if (typeof stored.btAutoConnect === 'boolean') result.btAutoConnect = stored.btAutoConnect;
   if (typeof stored.gridMm === 'number' && Number.isFinite(stored.gridMm)) result.gridMm = stored.gridMm;
+  if (stored.language === 'en' || stored.language === 'de' || stored.language === null) {
+    result.language = stored.language;
+  }
   return result;
 }
 
@@ -82,7 +87,7 @@ export function elementsIntersectingBounds(template, bounds) {
 }
 
 export function fitElementsToMargins(template, ids, axis) {
-  if (axis !== 'x' && axis !== 'y') throw new RangeError(`Ungültige Einpass-Achse: ${axis}`);
+  if (axis !== 'x' && axis !== 'y') throw new RangeError(t('errors.state.invalidFitAxis', { axis }));
   const { widthMm, heightMm, marginsMm } = template.label;
   const left = marginsMm.left;
   const top = marginsMm.top;
@@ -154,8 +159,8 @@ export function makeQrSquare(template, ids) {
 const ALIGNMENT_MODES = new Set(['left', 'centerX', 'right', 'top', 'centerY', 'bottom']);
 const ALIGNMENT_AXES = new Set(['x', 'y', 'both']);
 
-function requireAlignmentValue(value, allowed, kind) {
-  if (!allowed.has(value)) throw new RangeError(`Ungültige ${kind}: ${value}`);
+function requireAlignmentValue(value, allowed, errorKey) {
+  if (!allowed.has(value)) throw new RangeError(t(errorKey, { value }));
 }
 
 function axisBounds(bounds, axis) {
@@ -171,7 +176,7 @@ function moveElements(elements, dxFor, dyFor) {
 
 /** Aligns movable elements to one another, or a single element to the label. */
 export function alignElements(template, ids, mode) {
-  requireAlignmentValue(mode, ALIGNMENT_MODES, 'Ausrichtungsmodus');
+  requireAlignmentValue(mode, ALIGNMENT_MODES, 'errors.state.invalidAlignmentMode');
   const movable = new Set(movableIds(template, ids));
   const elements = template.elements.filter((el) => movable.has(el.id));
   if (!elements.length) return 0;
@@ -210,7 +215,7 @@ export function alignElements(template, ids, mode) {
 
 /** Centers the selected movable bounding box on the label along the requested axis. */
 export function centerOnLabel(template, ids, axis) {
-  requireAlignmentValue(axis, ALIGNMENT_AXES, 'Achse');
+  requireAlignmentValue(axis, ALIGNMENT_AXES, 'errors.state.invalidAxis');
   const movable = new Set(movableIds(template, ids));
   const elements = template.elements.filter((el) => movable.has(el.id));
   if (!elements.length) return 0;
@@ -222,7 +227,7 @@ export function centerOnLabel(template, ids, axis) {
 
 /** Distributes element centers evenly between the outer movable elements. */
 export function distributeElements(template, ids, axis) {
-  if (axis !== 'x' && axis !== 'y') throw new RangeError(`Ungültige Achse: ${axis}`);
+  if (axis !== 'x' && axis !== 'y') throw new RangeError(t('errors.state.invalidAxis', { value: axis }));
   const movable = new Set(movableIds(template, ids));
   const elements = template.elements.filter((el) => movable.has(el.id));
   if (elements.length < 3) return 0;
@@ -430,7 +435,7 @@ export function saveUserTemplates(storage, items) {
 
 export function upsertUserTemplate(items, name, template) {
   const cleanName = String(name ?? '').trim();
-  if (!cleanName) throw new Error('Bitte einen Vorlagennamen eingeben.');
+  if (!cleanName) throw new Error(t('errors.state.emptyTemplateName'));
   // Keep only the validated template (no calibration, records or print history).
   const validated = validateTemplate(structuredClone(template));
   const existingIndex = items.findIndex((entry) => entry.name.toLowerCase() === cleanName.toLowerCase());

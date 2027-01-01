@@ -1,5 +1,6 @@
 import { calculateLayout, normalizeLayout } from './layout.js';
 import { sanitizeSvg } from '../render/svgImport.js';
+import { t } from '../i18n/index.js';
 
 export const CURRENT_VERSION = 3;
 
@@ -23,7 +24,7 @@ const MAX_DPI = 1200;
 
 export class ValidationError extends Error {
   constructor(errors) {
-    super(`Ungültige Vorlage:\n• ${errors.join('\n• ')}`);
+    super(t('errors.schema.invalidTemplatePrefix', { errors: errors.join('\n• ') }));
     this.name = 'ValidationError';
     this.errors = errors;
   }
@@ -85,7 +86,7 @@ export function createElement(type, label, taken = new Set()) {
       };
     }
     default:
-      throw new Error(`Unbekannter Elementtyp: ${type}`);
+      throw new Error(t('errors.schema.unknownElementType', { type }));
   }
 }
 
@@ -141,7 +142,7 @@ export function createDefaultTemplate(presetId = '50x30') {
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isNumber = (v) => typeof v === 'number' && Number.isFinite(v);
-const describe = (v) => (v === undefined ? 'fehlt' : `ist ${JSON.stringify(v)}`);
+const describe = (v) => (v === undefined ? t('errors.schema.missing') : t('errors.schema.isValue', { value: JSON.stringify(v) }));
 
 /**
  * Reads one object field by field, applies defaults and collects errors.
@@ -152,26 +153,26 @@ function reader(source, path, errors) {
     let v = source[key];
     if (v === undefined && fallback !== undefined) v = fallback;
     if (!check(v)) {
-      errors.push(`${path}.${key}: erwartet ${expected}, ${describe(v)}`);
+      errors.push(t('errors.schema.expected', { path, key, expected, actual: describe(v) }));
     }
     out[key] = v;
     return v;
   };
   return {
     out,
-    num: (k, fallback) => field(k, isNumber, 'eine Zahl', fallback),
-    positive: (k, fallback) => field(k, (v) => isNumber(v) && v > 0, 'eine Zahl > 0', fallback),
-    nonNegative: (k, fallback) => field(k, (v) => isNumber(v) && v >= 0, 'eine Zahl >= 0', fallback),
-    atLeast: (k, min, fallback) => field(k, (v) => isNumber(v) && v >= min, `eine Zahl >= ${min}`, fallback),
+    num: (k, fallback) => field(k, isNumber, t('errors.schema.expectedNumber'), fallback),
+    positive: (k, fallback) => field(k, (v) => isNumber(v) && v > 0, t('errors.schema.expectedPositive'), fallback),
+    nonNegative: (k, fallback) => field(k, (v) => isNumber(v) && v >= 0, t('errors.schema.expectedNonNegative'), fallback),
+    atLeast: (k, min, fallback) => field(k, (v) => isNumber(v) && v >= min, t('errors.schema.expectedAtLeast', { min }), fallback),
     int: (k, min, max, fallback) => field(
       k,
       (v) => Number.isInteger(v) && v >= min && v <= max,
-      max === Infinity ? `eine Ganzzahl >= ${min}` : `eine Ganzzahl ${min}..${max}`,
+      max === Infinity ? t('errors.schema.expectedIntAtLeast', { min }) : t('errors.schema.expectedIntRange', { min, max }),
       fallback,
     ),
-    str: (k, fallback) => field(k, (v) => typeof v === 'string', 'einen String', fallback),
-    nonEmpty: (k) => field(k, (v) => typeof v === 'string' && v.trim() !== '', 'einen nicht-leeren String'),
-    bool: (k, fallback) => field(k, (v) => typeof v === 'boolean', 'true oder false', fallback),
+    str: (k, fallback) => field(k, (v) => typeof v === 'string', t('errors.schema.expectedString'), fallback),
+    nonEmpty: (k) => field(k, (v) => typeof v === 'string' && v.trim() !== '', t('errors.schema.expectedNonEmptyString')),
+    bool: (k, fallback) => field(k, (v) => typeof v === 'boolean', t('errors.schema.expectedBool'), fallback),
     oneOf: (k, values, fallback) => field(
       k,
       (v) => values.includes(v),
@@ -183,18 +184,18 @@ function reader(source, path, errors) {
 
 function validateLabel(raw, errors) {
   if (!isObject(raw)) {
-    errors.push(`label: erwartet ein Objekt, ${describe(raw)}`);
+    errors.push(t('errors.schema.labelObject', { actual: describe(raw) }));
     return null;
   }
   const r = reader(raw, 'label', errors);
   for (const key of ['widthMm', 'heightMm']) {
     const v = r.positive(key);
-    if (isNumber(v) && v > MAX_LABEL_MM) errors.push(`label.${key}: maximal ${MAX_LABEL_MM} mm`);
+    if (isNumber(v) && v > MAX_LABEL_MM) errors.push(t('errors.schema.labelMaxMm', { key, max: MAX_LABEL_MM }));
   }
   r.nonNegative('cornerRadiusMm', 0);
   r.int('dpi', 1, MAX_DPI, 203);
   if (!isObject(raw.marginsMm)) {
-    errors.push(`label.marginsMm: erwartet ein Objekt { top, right, bottom, left }, ${describe(raw.marginsMm)}`);
+    errors.push(t('errors.schema.marginsObject', { actual: describe(raw.marginsMm) }));
   } else {
     const m = reader(raw.marginsMm, 'label.marginsMm', errors);
     for (const side of ['top', 'right', 'bottom', 'left']) m.nonNegative(side);
@@ -206,19 +207,19 @@ function validateLabel(raw, errors) {
 function validateElement(raw, index, ids, errors) {
   const path = `elements[${index}]`;
   if (!isObject(raw)) {
-    errors.push(`${path}: erwartet ein Objekt, ${describe(raw)}`);
+    errors.push(t('errors.schema.elementObject', { path, actual: describe(raw) }));
     return null;
   }
   const r = reader(raw, path, errors);
   const id = r.nonEmpty('id');
   if (typeof id === 'string' && id.trim() !== '') {
-    if (ids.has(id)) errors.push(`${path}.id: "${id}" ist nicht eindeutig`);
+    if (ids.has(id)) errors.push(t('errors.schema.duplicateId', { path, id }));
     ids.add(id);
   }
   const type = r.oneOf('type', ELEMENT_TYPES);
   const groupId = raw.groupId === undefined ? null : raw.groupId;
   if (groupId !== null && typeof groupId !== 'string') {
-    errors.push(`${path}.groupId: erwartet String oder null, ${describe(groupId)}`);
+    errors.push(t('errors.schema.groupIdType', { path, actual: describe(groupId) }));
   }
   r.out.groupId = groupId;
   r.bool('locked', false);
@@ -244,7 +245,7 @@ function validateElement(raw, index, ids, errors) {
       r.oneOf('textTransform', ['none', 'uppercase', 'lowercase'], 'none');
       const letterSpacingMm = r.nonNegative('letterSpacingMm', 0);
       if (isNumber(letterSpacingMm) && letterSpacingMm > 5) {
-        errors.push(`${path}.letterSpacingMm: maximal 5 mm`);
+        errors.push(t('errors.schema.letterSpacingMax', { path }));
       }
       r.oneOf('align', ['left', 'center', 'right']);
       r.oneOf('verticalAlign', ['top', 'middle', 'bottom'], 'top');
@@ -313,7 +314,7 @@ function validateElement(raw, index, ids, errors) {
 function validateLayout(raw, errors) {
   if (raw === undefined) return normalizeLayout({ mode: 'single' });
   if (!isObject(raw)) {
-    errors.push(`layout: erwartet ein Objekt, ${describe(raw)}`);
+    errors.push(t('errors.schema.layoutObject', { actual: describe(raw) }));
     return normalizeLayout({ mode: 'single' });
   }
   const r = reader(raw, 'layout', errors);
@@ -328,7 +329,7 @@ function validateLayout(raw, errors) {
   r.bool('showGuides', false);
   r.oneOf('fillOrder', ['row-major', 'column-major'], 'row-major');
   if (!isObject(raw.margin)) {
-    errors.push(`layout.margin: erwartet ein Objekt, ${describe(raw.margin)}`);
+    errors.push(t('errors.schema.layoutMarginObject', { actual: describe(raw.margin) }));
   } else {
     const m = reader(raw.margin, 'layout.margin', errors);
     m.nonNegative('top', 0);
@@ -343,10 +344,10 @@ function validateLayout(raw, errors) {
 /** Returns a normalized copy of the template or throws {@link ValidationError}. */
 export function validateTemplate(raw) {
   const errors = [];
-  if (!isObject(raw)) throw new ValidationError(['Wurzel: erwartet ein JSON-Objekt']);
+  if (!isObject(raw)) throw new ValidationError([t('errors.schema.rootObject')]);
 
   if (raw.version !== CURRENT_VERSION) {
-    errors.push(`version: erwartet ausschließlich ${CURRENT_VERSION}, ${describe(raw.version)}`);
+    errors.push(t('errors.schema.versionMismatch', { expected: CURRENT_VERSION, actual: describe(raw.version) }));
   }
 
   const label = validateLabel(raw.label, errors);
@@ -354,7 +355,7 @@ export function validateTemplate(raw) {
   const printRaw = raw.print === undefined ? {} : raw.print;
   let print = null;
   if (!isObject(printRaw)) {
-    errors.push(`print: erwartet ein Objekt, ${describe(printRaw)}`);
+    errors.push(t('errors.schema.printObject', { actual: describe(printRaw) }));
   } else {
     const p = reader(printRaw, 'print', errors);
     p.int('density', 1, 5, 3);
@@ -364,7 +365,7 @@ export function validateTemplate(raw) {
 
   let elements = [];
   if (!Array.isArray(raw.elements)) {
-    errors.push(`elements: erwartet ein Array, ${describe(raw.elements)}`);
+    errors.push(t('errors.schema.elementsArray', { actual: describe(raw.elements) }));
   } else {
     const ids = new Set();
     elements = raw.elements.map((el, i) => validateElement(el, i, ids, errors));
@@ -386,7 +387,7 @@ export function parseTemplateJson(text) {
   try {
     data = JSON.parse(text.replace(/^\uFEFF/, ''));
   } catch (e) {
-    throw new ValidationError([`Kein gültiges JSON: ${e.message}`]);
+    throw new ValidationError([t('errors.schema.invalidJson', { error: e.message })]);
   }
   return validateTemplate(data);
 }

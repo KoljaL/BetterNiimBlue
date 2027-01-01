@@ -1,5 +1,6 @@
 import { mmToPx, roundMm } from './units.js';
 import { getElementBounds } from './geometry.js';
+import { t } from '../i18n/index.js';
 
 export const DEFAULT_LAYOUT = {
   mode: 'single',
@@ -50,9 +51,9 @@ export function planCarrierLayouts(carrier, count, rotation = 'auto', design = n
         const innerWidth = carrierWidthMm - margin.left - margin.right;
         const innerHeight = carrierHeightMm - margin.top - margin.bottom;
         const excludedReasons = [];
-        if (!(carrierWidthMm > 0) || !(carrierHeightMm > 0)) excludedReasons.push('Trägermaße müssen größer als 0 mm sein.');
-        if (innerWidth < 0 || innerHeight < 0) excludedReasons.push('Ränder/Abstände verkleinern oder Trägermaß prüfen.');
-        if (gapXmm < 0 || gapYmm < 0) excludedReasons.push('Abstände dürfen nicht negativ sein.');
+        if (!(carrierWidthMm > 0) || !(carrierHeightMm > 0)) excludedReasons.push(t('errors.layout.carrierPositive'));
+        if (innerWidth < 0 || innerHeight < 0) excludedReasons.push(t('errors.layout.marginsTooLarge'));
+        if (gapXmm < 0 || gapYmm < 0) excludedReasons.push(t('errors.layout.negativeGaps'));
 
         let placeWidth = (innerWidth - (columns - 1) * gapXmm) / columns;
         let placeHeight = (innerHeight - (rows - 1) * gapYmm) / rows;
@@ -62,9 +63,9 @@ export function planCarrierLayouts(carrier, count, rotation = 'auto', design = n
         placeWidth = (widthPx * 25.4) / targetDpi;
         placeHeight = (heightPx * 25.4) / targetDpi;
 
-        if (widthPx < 1 || heightPx < 1) excludedReasons.push('Der Platz ist zu klein für ein ganzes Druckpunkt-Raster.');
+        if (widthPx < 1 || heightPx < 1) excludedReasons.push(t('errors.layout.tooSmallForRaster'));
         if (placeWidth < 4 || placeHeight < 5) {
-          excludedReasons.push('Je Etikett nur 4 × 10 mm. Weniger Etiketten wählen, Drehung ändern oder einen größeren Träger einstellen.');
+          excludedReasons.push(t('errors.layout.tooSmallPerLabel', { w: roundMm(placeWidth), h: roundMm(placeHeight) }));
         }
 
         let factor = null;
@@ -72,7 +73,7 @@ export function planCarrierLayouts(carrier, count, rotation = 'auto', design = n
           factor = Math.min(placeWidth / design.widthMm, placeHeight / design.heightMm);
         }
         const warnings = [];
-        if (factor !== null && factor < 0.7) warnings.push('Schrift und Codes nach dem Umrechnen prüfen und vergrößern.');
+        if (factor !== null && factor < 0.7) warnings.push(t('errors.layout.scaleWarning'));
         variants.push({
           rows, columns, rotationDeg,
           widthMm: roundMm(placeWidth), heightMm: roundMm(placeHeight),
@@ -132,18 +133,18 @@ export function calculateLayout(label, layout) {
   const slot = getSlotSize(label, normalized);
   const margin = normalized.margin;
 
-  if (!(carrierWidthMm > 0) || !(carrierHeightMm > 0)) errors.push('Trägermaße müssen größer als 0 mm sein.');
-  if (!Number.isInteger(normalized.rows) || normalized.rows < 1) errors.push('Reihen müssen eine Ganzzahl ab 1 sein.');
-  if (!Number.isInteger(normalized.columns) || normalized.columns < 1) errors.push('Spalten müssen eine Ganzzahl ab 1 sein.');
-  if (![0, 90].includes(normalized.rotationDeg)) errors.push('Nur 0° oder 90° Drehung werden unterstützt.');
+  if (!(carrierWidthMm > 0) || !(carrierHeightMm > 0)) errors.push(t('errors.layout.carrierPositive'));
+  if (!Number.isInteger(normalized.rows) || normalized.rows < 1) errors.push(t('errors.layout.rowsMin'));
+  if (!Number.isInteger(normalized.columns) || normalized.columns < 1) errors.push(t('errors.layout.columnsMin'));
+  if (![0, 90].includes(normalized.rotationDeg)) errors.push(t('errors.layout.rotationOnly090'));
 
   const innerWidth = carrierWidthMm - margin.left - margin.right;
   const innerHeight = carrierHeightMm - margin.top - margin.bottom;
   const gridWidth = normalized.columns * slot.widthMm + (normalized.columns - 1) * normalized.gapXmm;
   const gridHeight = normalized.rows * slot.heightMm + (normalized.rows - 1) * normalized.gapYmm;
-  if (gridWidth > innerWidth + 0.0001) errors.push(`Rasterbreite ${gridWidth.toFixed(1)} mm passt nicht in den Träger (${innerWidth.toFixed(1)} mm innen).`);
-  if (gridHeight > innerHeight + 0.0001) errors.push(`Rasterhöhe ${gridHeight.toFixed(1)} mm passt nicht in den Träger (${innerHeight.toFixed(1)} mm innen).`);
-  if (innerWidth < 0 || innerHeight < 0) errors.push('Die Außenränder sind größer als die Trägerfläche.');
+  if (gridWidth > innerWidth + 0.0001) errors.push(t('errors.layout.gridWidthOverflow', { grid: gridWidth.toFixed(1), inner: innerWidth.toFixed(1) }));
+  if (gridHeight > innerHeight + 0.0001) errors.push(t('errors.layout.gridHeightOverflow', { grid: gridHeight.toFixed(1), inner: innerHeight.toFixed(1) }));
+  if (innerWidth < 0 || innerHeight < 0) errors.push(t('errors.layout.outerMarginsTooLarge'));
 
   const slots = [];
   if (!errors.length) {
@@ -205,7 +206,12 @@ export function suggestLayouts(label) {
           suggestions.push({
             ...next,
             capacity: r * c,
-            label: `${r * c} Etiketten · ${slot.widthMm} × ${slot.heightMm} mm${rotationDeg ? ' · gedreht' : ''}`,
+            label: t('errors.layout.suggestionLabel', {
+              count: r * c,
+              w: slot.widthMm,
+              h: slot.heightMm,
+              rotated: rotationDeg ? t('errors.layout.suggestionRotated') : '',
+            }),
           });
         }
       }
@@ -224,7 +230,7 @@ export function suggestLayouts(label) {
 export function scaleTemplate(template, factor, offset = { x: 0, y: 0 }, newLabelSize = null) {
   const next = structuredClone(template);
   const scale = Number(factor);
-  if (!Number.isFinite(scale) || scale <= 0) throw new Error('Skalierfaktor muss größer als 0 sein.');
+  if (!Number.isFinite(scale) || scale <= 0) throw new Error(t('errors.layout.scaleFactorPositive'));
 
   const boxes = next.elements.map((element) => {
     const bounds = getElementBounds(element);

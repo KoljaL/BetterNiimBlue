@@ -1,10 +1,11 @@
 import { encodeCode128 } from './code128.js';
 import { ptToPx, pxToPt } from '../model/units.js';
+import { t } from '../i18n/index.js';
 
 const TEXT_LINE_HEIGHT = 1.15;
 
 export function getQrMatrix(value, errorCorrection, qrcodeLib) {
-  if (!qrcodeLib) throw new Error('QR-Bibliothek (vendor/qrcode.js) nicht geladen');
+  if (!qrcodeLib) throw new Error(t('errors.barcode.qrLibMissing'));
   qrcodeLib.stringToBytes = qrcodeLib.stringToBytesFuncs['UTF-8'];
   const qr = qrcodeLib(0, errorCorrection);
   qr.addData(value, 'Byte');
@@ -115,7 +116,7 @@ export function layoutCode(element, value, box, dpi, qrcodeLib) {
       });
     }
   } catch (e) {
-    result.error = typeof e === 'string' ? `QR-Code: ${e}` : e.message;
+    result.error = typeof e === 'string' ? t('errors.barcode.qrPrefix', { error: e }) : e.message;
   }
   return result;
 }

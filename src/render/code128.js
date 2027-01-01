@@ -1,3 +1,5 @@
+import { t } from '../i18n/index.js';
+
 // Bar/space module widths for symbol values 0..105, followed by the stop pattern (106).
 export const PATTERNS = (
   '212222 222122 222221 121223 121322 131222 122213 122312 132212 221213 221312 231212 112232 122132 122231 ' +
@@ -39,10 +41,10 @@ function symbolValue(code, set) {
 /** Symbol values including start, check and stop symbol. */
 export function encodeCode128Symbols(data) {
   if (typeof data !== 'string' || data.length === 0) {
-    throw new Error('Code 128: leerer Wert');
+    throw new Error(t('errors.code128.empty'));
   }
   for (const ch of data) {
-    if (ch.codePointAt(0) > 127) throw new Error(`Code 128: Zeichen "${ch}" ist nicht darstellbar (nur ASCII)`);
+    if (ch.codePointAt(0) > 127) throw new Error(t('errors.code128.nonAscii', { ch }));
   }
 
   const leading = digitRun(data, 0);

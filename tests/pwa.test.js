@@ -3,13 +3,14 @@ import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
 import { initPwa, isStandalone, fallbackInstallHint } from '../src/ui/pwa.js';
 import { syncToolbarView } from '../src/ui/toolbar.js';
+import { setLocale } from '../src/i18n/index.js';
 
 function fakePwa({ standalone = false, secure = true, supported = true, ios = false } = {}) {
   const listeners = {};
   const button = { hidden: false, addEventListener(name, callback) { listeners[`button:${name}`] = callback; } };
   const document = {
     baseURI: 'https://example.test/subdir/',
-    getElementById: (id) => id === 'pwa-install' ? button : null,
+    getElementById: (id) => (id === 'pwa-install' ? button : null),
   };
   const media = {
     matches: standalone,
@@ -31,20 +32,32 @@ function fakePwa({ standalone = false, secure = true, supported = true, ios = fa
   return { listeners, button, navigator, window, messages };
 }
 
-test('PWA standalone detection and fallback hints', () => {
+test('PWA standalone detection and fallback hints in en and de', () => {
   assert.equal(isStandalone({ window: { matchMedia: () => ({ matches: true }) }, navigator: {} }), true);
   assert.equal(isStandalone({ window: { matchMedia: () => ({ matches: false }) }, navigator: { standalone: true } }), true);
+
+  setLocale('de');
   assert.match(fallbackInstallHint({ userAgent: 'Mozilla/5.0 (iPhone)' }), /Teilen/);
   assert.match(fallbackInstallHint({ userAgent: 'Mozilla/5.0 Macintosh' }), /App installieren/);
+
+  setLocale('en');
+  assert.match(fallbackInstallHint({ userAgent: 'Mozilla/5.0 (iPhone)' }), /Share/);
+  assert.match(fallbackInstallHint({ userAgent: 'Mozilla/5.0 Macintosh' }), /Install app/);
 });
 
 test('PWA install button hides in standalone mode and fallback remains honest', async () => {
+  setLocale('de');
   const standalone = fakePwa({ standalone: true });
   assert.equal(standalone.button.hidden, true);
 
   const browser = fakePwa();
   await browser.listeners['button:click']();
   assert.match(browser.messages[0].message, /Browsermenü|Teilen|Startbildschirm/);
+
+  setLocale('en');
+  const enBrowser = fakePwa();
+  await enBrowser.listeners['button:click']();
+  assert.match(enBrowser.messages[0].message, /browser menu|Share|Home screen/i);
 });
 
 test('PWA native prompt is only used by button click and protects against double click', async () => {
@@ -64,9 +77,10 @@ test('PWA native prompt is only used by button click and protects against double
   assert.equal(promptCalls, 1);
 });
 
-test('PWA manifest and icon files use relative subdirectory-safe URLs', () => {
+test('PWA manifest and icon files use relative subdirectory-safe URLs and English defaults', () => {
   const manifest = JSON.parse(readFileSync(new URL('../manifest.webmanifest', import.meta.url), 'utf8'));
   assert.equal(manifest.name, 'BetterNiimBlue');
+  assert.equal(manifest.lang, 'en');
   assert.equal(manifest.start_url, './');
   assert.equal(manifest.scope, './');
   assert.equal(manifest.display, 'standalone');
@@ -107,7 +121,7 @@ test('PWA PNG dimensions and ICO container are valid', () => {
   assert.equal(ico.readUInt16LE(4), 3);
 });
 
-test('shared toolbar switches view groups without hiding history or global controls', () => {
+test('shared toolbar switches view groups and localizes aria-labels', () => {
   const groups = ['edit', 'sim', 'batch'].map((toolbarView) => ({
     dataset: { toolbarView },
     hidden: false,
@@ -121,6 +135,7 @@ test('shared toolbar switches view groups without hiding history or global contr
     setAttribute: (name, value) => { attributes[name] = value; },
   };
 
+  setLocale('de');
   for (const view of ['edit', 'sim', 'batch']) {
     syncToolbarView(toolbar, view);
     assert.deepEqual(groups.map((group) => group.hidden), ['edit', 'sim', 'batch'].map((name) => name !== view));
@@ -128,6 +143,16 @@ test('shared toolbar switches view groups without hiding history or global contr
       edit: 'Entwurfswerkzeuge',
       sim: 'Simulationswerkzeuge',
       batch: 'Serienwerkzeuge',
+    }[view]);
+  }
+
+  setLocale('en');
+  for (const view of ['edit', 'sim', 'batch']) {
+    syncToolbarView(toolbar, view);
+    assert.equal(attributes['aria-label'], {
+      edit: 'Design tools',
+      sim: 'Simulation tools',
+      batch: 'Batch tools',
     }[view]);
   }
 
@@ -146,7 +171,7 @@ test('shared toolbar markup and mobile layout retain required controls', () => {
   assert.match(html, /id="toolbar-batch-tools"[^>]*data-toolbar-view="batch"/);
   assert.match(html, /id="grid"/);
   assert.match(html, /id="guides"/);
-  assert.match(css, /\.canvas-toolbar\s*\{[^}]*min-height:\s*78px/s);
+  assert.match(css, /\.canvas-toolbar\s*\{[^}]*min-height:\s*40px/s);
   assert.match(css, /@media \(max-width: 900px\)[\s\S]*?\.canvas-toolbar\s*\{[^}]*overflow-x:\s*auto;[^}]*-webkit-overflow-scrolling:\s*touch/s);
-  assert.match(css, /\.canvas-toolbar button\.primary\s*\{\s*min-height:\s*44px;/);
+  assert.match(css, /\.canvas-toolbar button\.primary\s\{\s*min-height:\s*44px;/);
 });

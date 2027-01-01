@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="de">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#4A2270" />
-    <meta name="description" content="Etiketten-Editor für NIIMBOT-Drucker" />
-    <title>BetterNiimBlue – NIIMBOT Etiketten-Editor</title>
+    <meta name="description" content="Label editor for NIIMBOT printers" />
+    <title>BetterNiimBlue – NIIMBOT Label Editor</title>
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" type="image/svg+xml" href="./img/icons/favicon.svg" />
     <link rel="icon" type="image/x-icon" href="./img/icons/favicon.ico" />
@@ -24,36 +24,36 @@
         <div class="toolbar-divider desktop-only" aria-hidden="true"></div>
         <div class="app-actions">
           <details id="new-menu" class="menu-dropdown">
-            <summary class="menu-trigger" aria-haspopup="menu">Neu ▾</summary>
+            <summary class="menu-trigger" aria-haspopup="menu" data-i18n="header.new" data-tooltip-key="controls.newMenuTrigger">New ▾</summary>
             <div id="new-menu-list" class="menu-popover" role="menu"></div>
           </details>
-          <button type="button" class="desktop-only" data-action="open-gallery" title="Vorlagen-Galerie öffnen">Vorlagen</button>
-          <button type="button" class="desktop-only" data-action="import" title="JSON-Vorlage öffnen">Öffnen</button>
-          <button type="button" class="desktop-only" data-action="export" title="Vorlage als JSON speichern (Strg/Cmd+S)">Speichern</button>
+          <button type="button" class="desktop-only" data-action="open-gallery" data-i18n="header.templates" data-tooltip-key="actions.open-gallery">Templates</button>
+          <button type="button" class="desktop-only" data-action="import" data-i18n="header.open" data-tooltip-key="actions.import">Open</button>
+          <button type="button" class="desktop-only" data-action="export" data-i18n="header.save" data-tooltip-key="actions.export">Save</button>
           <input type="file" id="template-file" accept=".json,application/json" hidden />
           <input type="file" id="svg-file" accept=".svg,image/svg+xml" hidden />
         </div>
         <div class="app-utilities">
-          <button type="button" id="printer-pill" class="printer-pill desktop-only" data-action="open-printer">
+          <button type="button" id="printer-pill" class="printer-pill desktop-only" data-action="open-printer" data-tooltip-key="actions.open-printer">
             <span class="status-dot" aria-hidden="true"></span>
-            <span id="printer-pill-text">Drucker</span>
+            <span id="printer-pill-text" data-i18n="header.printer">Printer</span>
           </button>
-          <button type="button" id="header-print" class="primary" data-action="quick-print">Drucken</button>
-          <button type="button" id="pwa-install" class="pwa-install desktop-only" hidden>Installieren</button>
-          <button type="button" id="help-toggle" class="help-toggle desktop-only" aria-haspopup="dialog" aria-controls="help-dialog" aria-expanded="false">Hilfe</button>
+          <button type="button" id="header-print" class="primary" data-action="quick-print" data-i18n="header.print" data-tooltip-key="actions.quick-print">Print</button>
+          <button type="button" id="pwa-install" class="pwa-install desktop-only" data-i18n="header.install" data-tooltip-key="controls.pwaInstall" hidden>Install</button>
+          <button type="button" id="help-toggle" class="help-toggle desktop-only" aria-haspopup="dialog" aria-controls="help-dialog" aria-expanded="false" data-i18n="header.help" data-tooltip-key="controls.helpToggle">Help</button>
           <details id="mobile-more-menu" class="menu-dropdown mobile-only">
-            <summary class="menu-trigger mobile-more-trigger" aria-label="Weitere Aktionen" aria-haspopup="menu">⋯</summary>
+            <summary class="menu-trigger mobile-more-trigger" aria-label="More actions" aria-haspopup="menu" data-i18n-aria-label="header.moreActions" data-tooltip-key="controls.mobileMoreTrigger">⋯</summary>
             <div class="menu-popover menu-popover-right" role="menu">
-              <button type="button" class="menu-item" role="menuitem" data-action="more-gallery">Vorlagen-Galerie</button>
-              <button type="button" class="menu-item" role="menuitem" data-action="more-import">Vorlage öffnen</button>
-              <button type="button" class="menu-item" role="menuitem" data-action="more-export">Vorlage speichern</button>
-              <button type="button" class="menu-item" role="menuitem" data-action="more-printer">Drucker verbinden / Status</button>
+              <button type="button" class="menu-item" role="menuitem" data-action="more-gallery" data-i18n="header.moreGallery" data-tooltip-key="actions.more-gallery">Template Gallery</button>
+              <button type="button" class="menu-item" role="menuitem" data-action="more-import" data-i18n="header.moreImport" data-tooltip-key="actions.more-import">Open template</button>
+              <button type="button" class="menu-item" role="menuitem" data-action="more-export" data-i18n="header.moreExport" data-tooltip-key="actions.more-export">Save template</button>
+              <button type="button" class="menu-item" role="menuitem" data-action="more-printer" data-i18n="header.morePrinter" data-tooltip-key="actions.more-printer">Connect printer / Status</button>
               <div class="menu-sep"></div>
-              <button type="button" class="menu-item" id="more-install" role="menuitem" data-action="more-install">App installieren</button>
-              <button type="button" class="menu-item" role="menuitem" data-action="more-help">Hilfe</button>
+              <button type="button" class="menu-item" id="more-install" role="menuitem" data-action="more-install" data-i18n="header.moreInstall" data-tooltip-key="actions.more-install">Install app</button>
+              <button type="button" class="menu-item" role="menuitem" data-action="more-help" data-i18n="header.moreHelp" data-tooltip-key="actions.more-help">Help</button>
             </div>
           </details>
-          <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Dunkelmodus aktivieren" title="Dunkelmodus aktivieren">
+          <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Enable dark mode" data-tooltip-key="dynamic.themeToggleDark">
             <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13Z" />
             </svg>
@@ -65,109 +65,119 @@
         </div>
       </div>
 
-      <div id="canvas-toolbar" class="canvas-toolbar" role="toolbar" aria-label="Werkzeuge">
+      <div id="canvas-toolbar" class="canvas-toolbar" role="toolbar" aria-label="Tools" data-i18n-aria-label="toolbar.ariaDefault">
         <div class="group toolbar-history">
-          <button type="button" data-action="undo" aria-label="Rückgängig" title="Rückgängig (Strg/Cmd+Z)">↶</button>
-          <button type="button" data-action="redo" aria-label="Wiederholen" title="Wiederholen (Strg/Cmd+Y)">↷</button>
+          <button type="button" data-action="undo" aria-label="Undo" data-i18n-aria-label="toolbar.undo" data-tooltip-key="actions.undo">↶</button>
+          <button type="button" data-action="redo" aria-label="Redo" data-i18n-aria-label="toolbar.redo" data-tooltip-key="actions.redo">↷</button>
         </div>
         <div class="toolbar-divider" aria-hidden="true"></div>
         <div class="group toolbar-view-group" data-toolbar-view="edit">
-          <button type="button" data-add="text">+ Text</button>
-          <button type="button" data-add="rect">+ Rechteck</button>
-          <button type="button" data-add="ellipse">+ Ellipse</button>
-          <button type="button" data-add="line">+ Linie</button>
-          <button type="button" data-add="qr">+ QR</button>
-          <button type="button" data-add="barcode">+ Barcode</button>
-          <button type="button" data-action="open-symbols">+ Symbol</button>
-          <button type="button" data-action="import-svg">+ SVG</button>
+          <button type="button" data-add="text" data-i18n="toolbar.addText" data-tooltip-key="add.text">+ Text</button>
+          <button type="button" data-add="rect" data-i18n="toolbar.addRect" data-tooltip-key="add.rect">+ Rect</button>
+          <button type="button" data-add="ellipse" data-i18n="toolbar.addEllipse" data-tooltip-key="add.ellipse">+ Ellipse</button>
+          <button type="button" data-add="line" data-i18n="toolbar.addLine" data-tooltip-key="add.line">+ Line</button>
+          <button type="button" data-add="qr" data-i18n="toolbar.addQr" data-tooltip-key="add.qr">+ QR</button>
+          <button type="button" data-add="barcode" data-i18n="toolbar.addBarcode" data-tooltip-key="add.barcode">+ Barcode</button>
+          <button type="button" data-action="open-symbols" data-i18n="toolbar.addSymbol" data-tooltip-key="actions.open-symbols">+ Symbol</button>
+          <button type="button" data-action="import-svg" data-i18n="toolbar.importSvg" data-tooltip-key="actions.import-svg">+ SVG</button>
         </div>
         <div class="group toolbar-view-group" id="toolbar-sim" data-toolbar-view="sim"></div>
         <div class="group toolbar-view-group" id="toolbar-batch-tools" data-toolbar-view="batch"></div>
         <div class="toolbar-divider" aria-hidden="true"></div>
         <div class="group toolbar-global">
           <label
-            >Raster
-            <select id="grid">
-              <option value="0">aus</option>
-              <option value="0.25">0,25 mm</option>
-              <option value="0.5">0,5 mm</option>
-              <option value="1">1 mm</option>
-              <option value="2">2 mm</option>
+            ><span data-i18n="toolbar.grid">Grid</span>
+            <select id="grid" data-tooltip-key="controls.grid">
+              <option value="0" data-i18n="toolbar.gridOff">off</option>
+              <option value="0.25" data-i18n="toolbar.grid025">0.25 mm</option>
+              <option value="0.5" data-i18n="toolbar.grid05">0.5 mm</option>
+              <option value="1" data-i18n="toolbar.grid1">1 mm</option>
+              <option value="2" data-i18n="toolbar.grid2">2 mm</option>
             </select>
           </label>
-          <label class="check"><input type="checkbox" id="guides" /> Hilfslinien</label>
-          <label class="check"><input type="checkbox" id="rulers" /> Lineale</label>
+          <label class="check"><input type="checkbox" id="guides" data-tooltip-key="controls.guides" /> <span data-i18n="toolbar.guides">Guides</span></label>
+          <label class="check"><input type="checkbox" id="rulers" data-tooltip-key="controls.rulers" /> <span data-i18n="toolbar.rulers">Rulers</span></label>
         </div>
       </div>
     </header>
 
     <main id="app-main">
       <section class="workspace">
-        <nav class="tabs workspace-tabs" role="tablist" aria-label="Arbeitsbereich">
-          <button type="button" role="tab" id="tab-view-edit" data-view="edit" aria-controls="stage" aria-selected="true">Entwurf</button>
-          <button type="button" role="tab" id="tab-view-sim" data-view="sim" aria-controls="stage" aria-selected="false">Drucksimulation</button>
-          <button type="button" role="tab" id="tab-view-batch" data-view="batch" aria-controls="batch" aria-selected="false">Serie</button>
+        <nav class="tabs workspace-tabs" role="tablist" aria-label="Workspace" data-i18n-aria-label="tabs.workspaceAria">
+          <button type="button" role="tab" id="tab-view-edit" data-view="edit" aria-controls="stage" aria-selected="true" data-i18n="tabs.edit" data-tooltip-key="views.edit">Design</button>
+          <button type="button" role="tab" id="tab-view-sim" data-view="sim" aria-controls="stage" aria-selected="false" data-i18n="tabs.sim" data-tooltip-key="views.sim">Print simulation</button>
+          <button type="button" role="tab" id="tab-view-batch" data-view="batch" aria-controls="batch" aria-selected="false" data-i18n="tabs.batch" data-tooltip-key="views.batch">Batch</button>
           <div class="tabs-spacer"></div>
-          <button type="button" id="split-toggle" class="split-toggle" aria-pressed="false" title="Entwurf und Drucksimulation nebeneinander">Nebeneinander</button>
-          <button type="button" id="sidebar-expand" class="sidebar-expand desktop-only" aria-label="Seitenleiste einblenden" title="Seitenleiste einblenden" hidden>« Panel</button>
+          <button type="button" id="split-toggle" class="split-toggle" aria-pressed="false" data-i18n="tabs.split" data-tooltip-key="controls.splitToggle">Side by side</button>
+          <button type="button" id="sidebar-expand" class="sidebar-expand desktop-only" aria-label="Show sidebar" data-i18n="tabs.sidebarExpand" data-i18n-aria-label="tabs.sidebarExpandAria" data-tooltip-key="controls.sidebarExpand" hidden>« Panel</button>
         </nav>
         <div id="stage" class="stage"></div>
         <div id="batch" class="batch" hidden></div>
         <footer id="statusbar" class="statusbar">
           <div id="record-nav" class="record-nav">
-            <button type="button" data-action="record-prev" aria-label="Vorheriger Datensatz">◀</button>
+            <button type="button" data-action="record-prev" aria-label="Previous record" data-i18n-aria-label="statusbar.recordPrev" data-tooltip-key="actions.record-prev">◀</button>
             <span id="record-label"></span>
-            <button type="button" data-action="record-next" aria-label="Nächster Datensatz">▶</button>
+            <button type="button" data-action="record-next" aria-label="Next record" data-i18n-aria-label="statusbar.recordNext" data-tooltip-key="actions.record-next">▶</button>
           </div>
           <span id="status-info" class="status-info"></span>
-          <span id="status-warnings" class="status-warnings" role="button" tabindex="0"></span>
+          <span id="status-warnings" class="status-warnings" role="button" tabindex="0" data-tooltip-key="actions.status-warnings"></span>
           <div class="zoom">
-            <button type="button" data-action="zoom-out" aria-label="Verkleinern">−</button>
-            <button type="button" id="zoom-level" class="zoom-level" data-action="zoom-cycle" aria-label="Zoomstufe umschalten" title="Zoom wechseln (Fit / 100 % / 200 % / 400 %)">100 %</button>
-            <button type="button" data-action="zoom-fit">Einpassen</button>
-            <button type="button" data-action="zoom-in" aria-label="Vergrößern">+</button>
+            <button type="button" data-action="zoom-out" aria-label="Zoom out" data-i18n-aria-label="statusbar.zoomOut" data-tooltip-key="actions.zoom-out">−</button>
+            <button type="button" id="zoom-level" class="zoom-level" data-action="zoom-cycle" aria-label="Cycle zoom level" data-i18n-aria-label="statusbar.zoomCycle" data-tooltip-key="actions.zoom-cycle">100%</button>
+            <button type="button" data-action="zoom-fit" data-i18n="statusbar.zoomFit" data-tooltip-key="actions.zoom-fit">Fit</button>
+            <button type="button" data-action="zoom-in" aria-label="Zoom in" data-i18n-aria-label="statusbar.zoomIn" data-tooltip-key="actions.zoom-in">+</button>
           </div>
         </footer>
       </section>
 
-      <div id="sidebar-resizer" class="sidebar-resizer desktop-only" role="separator" aria-orientation="vertical" aria-label="Breite der Seitenleiste anpassen" tabindex="0" title="Ziehen zum Anpassen · Doppelklick zum Zurücksetzen"></div>
+      <div id="sidebar-resizer" class="sidebar-resizer desktop-only" role="separator" aria-orientation="vertical" aria-label="Resize sidebar width" tabindex="0" data-i18n-aria-label="tabs.sidebarResizerAria" data-tooltip-key="actions.sidebar-resizer"></div>
 
       <aside id="sidebar" class="sidebar">
-        <nav class="tabs sidebar-tabs" role="tablist" aria-label="Seitenleiste">
-          <button type="button" role="tab" id="tab-panel-element" data-panel="element" aria-controls="panel-element" aria-selected="false">Element</button>
-          <button type="button" role="tab" id="tab-panel-label" data-panel="label" aria-controls="panel-label" aria-selected="true">Etikett</button>
-          <button type="button" role="tab" id="tab-panel-printer" data-panel="printer" aria-controls="panel-printer" aria-selected="false">Drucken</button>
-          <button type="button" role="tab" id="tab-panel-settings" data-panel="settings" aria-controls="panel-settings" aria-selected="false">Einstellungen</button>
-          <button type="button" id="sidebar-collapse" class="sidebar-collapse desktop-only" aria-label="Seitenleiste einklappen" title="Seitenleiste einklappen">»</button>
+        <nav class="tabs sidebar-tabs" role="tablist" aria-label="Sidebar" data-i18n-aria-label="tabs.sidebarAria">
+          <button type="button" role="tab" id="tab-panel-element" data-panel="element" aria-controls="panel-element" aria-selected="false" data-i18n="tabs.element" data-tooltip-key="panels.element">Element</button>
+          <button type="button" role="tab" id="tab-panel-label" data-panel="label" aria-controls="panel-label" aria-selected="true" data-i18n="tabs.label" data-tooltip-key="panels.label">Label</button>
+          <button type="button" role="tab" id="tab-panel-printer" data-panel="printer" aria-controls="panel-printer" aria-selected="false" data-i18n="tabs.printer" data-tooltip-key="panels.printer">Print</button>
+          <button type="button" role="tab" id="tab-panel-settings" data-panel="settings" aria-controls="panel-settings" aria-selected="false" data-i18n="tabs.settings" data-tooltip-key="panels.settings">Settings</button>
+          <button type="button" id="sidebar-collapse" class="sidebar-collapse desktop-only" aria-label="Collapse sidebar" data-i18n-aria-label="tabs.sidebarCollapseAria" data-tooltip-key="controls.sidebarCollapse">»</button>
         </nav>
         <div id="panel-element" class="panel" role="tabpanel" aria-labelledby="tab-panel-element" hidden></div>
         <div id="panel-label" class="panel" role="tabpanel" aria-labelledby="tab-panel-label"></div>
         <div id="panel-printer" class="panel panel-printer-wrap" role="tabpanel" aria-labelledby="tab-panel-printer" hidden></div>
         <div id="panel-settings" class="panel" role="tabpanel" aria-labelledby="tab-panel-settings" hidden>
-          <h2>Einstellungen</h2>
+          <h2 data-i18n="settings.heading">Settings</h2>
           <div class="setting">
             <label class="field">
-              <span>Darstellung</span>
-              <select id="theme-setting">
-                <option value="system">Systemstandard</option>
-                <option value="light">Hellmodus</option>
-                <option value="dark">Dunkelmodus</option>
+              <span data-i18n="settings.language">Language</span>
+              <select id="language-setting" data-tooltip-key="actions.language-setting">
+                <option value="system" data-i18n="settings.languageSystem">System / Browser</option>
+                <option value="en" data-i18n="settings.languageEn">English</option>
+                <option value="de" data-i18n="settings.languageDe">Deutsch</option>
               </select>
             </label>
           </div>
-          <h3>Tooltips</h3>
+          <div class="setting">
+            <label class="field">
+              <span data-i18n="settings.appearance">Appearance</span>
+              <select id="theme-setting" data-tooltip-key="controls.themeSetting">
+                <option value="system" data-i18n="settings.themeSystem">System default</option>
+                <option value="light" data-i18n="settings.themeLight">Light mode</option>
+                <option value="dark" data-i18n="settings.themeDark">Dark mode</option>
+              </select>
+            </label>
+          </div>
+          <h3 data-i18n="settings.tooltipsHeading">Tooltips</h3>
           <label class="check">
-            <input type="checkbox" id="tooltips-enabled" />
-            Tooltips anzeigen
+            <input type="checkbox" id="tooltips-enabled" data-tooltip-key="controls.tooltipsEnabled" />
+            <span data-i18n="settings.tooltipsEnabled">Show tooltips</span>
           </label>
           <div class="setting">
-            <label for="tooltip-delay">Tooltip-Verzögerung</label>
+            <label for="tooltip-delay" data-i18n="settings.tooltipDelay">Tooltip delay</label>
             <div class="setting-row">
-              <input type="range" id="tooltip-delay-range" min="0" max="2000" step="100" />
-              <input type="number" id="tooltip-delay" name="tooltip-delay" min="0" max="2000" step="1" inputmode="numeric" />
+              <input type="range" id="tooltip-delay-range" min="0" max="2000" step="100" data-tooltip-key="controls.tooltipDelayRange" />
+              <input type="number" id="tooltip-delay" name="tooltip-delay" min="0" max="2000" step="1" inputmode="numeric" data-tooltip-key="fields.tooltip-delay" />
               <span>ms</span>
             </div>
-            <small id="tooltip-delay-help">0 ms bedeutet ohne Wartezeit.</small>
+            <small id="tooltip-delay-help" data-i18n="settings.tooltipDelayHelp">0 ms shows tooltips immediately without waiting.</small>
             <span id="tooltip-delay-error" class="field-error" aria-live="polite"></span>
           </div>
           <div id="printer-overrides-host" class="panel-section-plain"></div>
@@ -175,38 +185,38 @@
         </div>
         <footer class="statusbar sidebar-footer">
           <span id="commit-stand" class="commit-stand"></span>
-          <a class="repo-link" target="_blank" href="https://github.com/KoljaL/BetterNiimBlue">
-            <span>auf GitHub</span>
+          <a class="repo-link" target="_blank" href="https://github.com/KoljaL/BetterNiimBlue" data-tooltip-key="controls.repoLink">
+            <span data-i18n="statusbar.repoLink">on GitHub</span>
             <img src="img/LK-Logo.svg" alt="" width="24" height="24" />
           </a>
         </footer>
       </aside>
     </main>
 
-    <nav id="mobile-nav" class="mobile-nav mobile-only" aria-label="Schnellnavigation">
-      <button type="button" data-mobile="canvas" aria-current="page">Canvas</button>
-      <button type="button" data-mobile="element">Element</button>
-      <button type="button" data-mobile="label">Etikett</button>
-      <button type="button" data-mobile="printer">Drucken</button>
-      <button type="button" data-mobile="batch">Serie</button>
-      <button type="button" data-mobile="settings" aria-label="Einstellungen">⚙</button>
+    <nav id="mobile-nav" class="mobile-nav mobile-only" aria-label="Quick navigation" data-i18n-aria-label="mobile.navAria">
+      <button type="button" data-mobile="canvas" aria-current="page" data-i18n="mobile.canvas" data-tooltip-key="mobile.canvas">Canvas</button>
+      <button type="button" data-mobile="element" data-i18n="mobile.element" data-tooltip-key="mobile.element">Element</button>
+      <button type="button" data-mobile="label" data-i18n="mobile.label" data-tooltip-key="mobile.label">Label</button>
+      <button type="button" data-mobile="printer" data-i18n="mobile.printer" data-tooltip-key="mobile.printer">Print</button>
+      <button type="button" data-mobile="batch" data-i18n="mobile.batch" data-tooltip-key="mobile.batch">Batch</button>
+      <button type="button" data-mobile="settings" aria-label="Settings" data-i18n-aria-label="mobile.settings" data-tooltip-key="mobile.settings">⚙</button>
     </nav>
 
     <div id="toasts" class="toasts" aria-live="polite"></div>
     <dialog id="help-dialog" class="help-dialog" aria-labelledby="help-title">
       <div class="help-header">
-        <h2 id="help-title">Hilfe – BetterNiimBlue</h2>
-        <button type="button" id="help-close" autofocus>Schließen</button>
+        <h2 id="help-title" data-i18n="help.title">Help – BetterNiimBlue</h2>
+        <button type="button" id="help-close" autofocus data-i18n="common.close" data-tooltip-key="actions.dialog-close">Close</button>
       </div>
       <div class="help-layout">
-        <nav id="help-nav" class="help-nav" aria-label="Hilfethemen"></nav>
-        <div id="help-content" class="help-content" tabindex="0" aria-label="Benutzeranleitung"></div>
+        <nav id="help-nav" class="help-nav" aria-label="Help topics" data-i18n-aria-label="help.navAria"></nav>
+        <div id="help-content" class="help-content" tabindex="0" aria-label="User guide" data-i18n-aria-label="help.contentAria"></div>
       </div>
     </dialog>
     <dialog id="dialog">
       <h2 id="dialog-title"></h2>
       <pre id="dialog-message"></pre>
-      <form method="dialog"><button class="primary">Schließen</button></form>
+      <form method="dialog"><button class="primary" data-i18n="common.close" data-tooltip-key="actions.dialog-close">Close</button></form>
     </dialog>
 
     <script src="vendor/niimbluelib.min.js"></script>
@@ -224,7 +234,36 @@
           const date = new Date(year, month - 1, day, hour, minute);
           valid = date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day && date.getHours() === hour && date.getMinutes() === minute;
         }
-        label.textContent = valid ? `Stand: ${stand}` : 'Stand unbekannt';
+        function resolveLocale() {
+          try {
+            const raw = localStorage.getItem('bnb.settings');
+            if (raw) {
+              const parsed = JSON.parse(raw);
+              if (parsed && (parsed.language === 'en' || parsed.language === 'de')) return parsed.language;
+            }
+          } catch {
+            // ignore storage errors
+          }
+          const list = [];
+          if (Array.isArray(navigator.languages)) list.push(...navigator.languages);
+          if (typeof navigator.language === 'string') list.push(navigator.language);
+          for (const candidate of list) {
+            const lower = typeof candidate === 'string' ? candidate.trim().toLowerCase() : '';
+            if (!lower) continue;
+            return lower === 'de' || lower.startsWith('de-') ? 'de' : 'en';
+          }
+          return 'en';
+        }
+        function refresh(explicitLocale) {
+          const locale = explicitLocale === 'de' || explicitLocale === 'en' ? explicitLocale : resolveLocale();
+          if (locale === 'de') {
+            label.textContent = valid ? `Stand: ${stand}` : 'Stand unbekannt';
+          } else {
+            label.textContent = valid ? `Updated: ${stand}` : 'Unknown revision';
+          }
+        }
+        globalThis.__bnbCommitStand = { refresh };
+        refresh();
       })();
     </script>
     <script type="module" src="src/main.js"></script>

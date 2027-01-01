@@ -9,6 +9,7 @@ import { createCanvasMeasurer, layoutText } from './textLayout.js';
 import { layoutCode } from './barcodeLayout.js';
 import { strokePattern } from './strokes.js';
 import { getCachedSvgRaster, svgDataUrl, svgRasterSize } from './svgRaster.js';
+import { t } from '../i18n/index.js';
 
 let defaultServices;
 export function getDefaultServices() {
@@ -210,9 +211,24 @@ export function warningElementIds(scene, warningKey) {
     .map((item) => item.id);
 }
 
-export const WARNING_LABELS = {
-  overflow: 'Text läuft über',
-  missingFields: 'Fehlende Felder',
-  quietZone: 'Code zu klein für Ziel-DPI',
-  encodeError: 'Code nicht darstellbar',
-};
+export const WARNING_KEYS = Object.freeze(['overflow', 'missingFields', 'quietZone', 'encodeError']);
+
+export function getWarningLabel(key, locale) {
+  return t(`warnings.${key}`, undefined, locale);
+}
+
+export const WARNING_LABELS = new Proxy({}, {
+  get(_, prop) {
+    if (typeof prop === 'string' && WARNING_KEYS.includes(prop)) return t(`warnings.${prop}`);
+    return undefined;
+  },
+  ownKeys() {
+    return [...WARNING_KEYS];
+  },
+  getOwnPropertyDescriptor(_, prop) {
+    if (typeof prop === 'string' && WARNING_KEYS.includes(prop)) {
+      return { configurable: true, enumerable: true, value: t(`warnings.${prop}`) };
+    }
+    return undefined;
+  },
+});

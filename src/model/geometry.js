@@ -1,3 +1,5 @@
+import { t } from '../i18n/index.js';
+
 export function elementCenter(element) {
   if (element.type === 'line') {
     return { x: (element.x1 + element.x2) / 2, y: (element.y1 + element.y2) / 2 };
@@ -25,7 +27,7 @@ export function rotateElementPoint(element, x, y, rotationDeg = element.rotation
 }
 
 export function elementEndpoints(element) {
-  if (element.type !== 'line') throw new TypeError('Endpunkte gibt es nur für Linien.');
+  if (element.type !== 'line') throw new TypeError(t('errors.geometry.endpointsLineOnly'));
   return [
     rotateElementPoint(element, element.x1, element.y1),
     rotateElementPoint(element, element.x2, element.y2),
@@ -47,7 +49,7 @@ export function getElementBounds(element) {
 }
 
 export function elementBoxFromBounds(element, bounds) {
-  if (element.type === 'line') throw new TypeError('Linien besitzen keine Elementbox.');
+  if (element.type === 'line') throw new TypeError(t('errors.geometry.noBoxForLines'));
   const swap = [90, 270].includes(element.rotationDeg ?? 0);
   const w = swap ? bounds.h : bounds.w;
   const h = swap ? bounds.w : bounds.h;

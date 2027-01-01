@@ -49,9 +49,19 @@ test('new LabelPrint palette is defined for light and dark themes', () => {
   assert.doesNotMatch(css, /@media \(prefers-color-scheme:\s*dark\)/);
 });
 
-function setup({ dark = false, stored, storage = memoryStorage(stored ? { 'bnb.theme': stored } : {}) } = {}) {
+function setup({
+  dark = false,
+  stored,
+  language,
+  browserLanguage = 'en-US',
+  storage = memoryStorage({
+    ...(stored ? { 'bnb.theme': stored } : {}),
+    ...(language !== undefined ? { 'bnb.settings': JSON.stringify({ language }) } : {}),
+  }),
+} = {}) {
   const listeners = {};
   const button = {
+    dataset: {},
     attributes: {},
     setAttribute(name, value) { this.attributes[name] = value; },
     addEventListener(name, callback) { listeners[name] = callback; },
@@ -70,21 +80,25 @@ function setup({ dark = false, stored, storage = memoryStorage(stored ? { 'bnb.t
     matchMedia: () => preference,
     addEventListener(name, callback) { listeners[name] = callback; },
   };
-  runInNewContext(script, { document, window, localStorage: storage, console });
-  return { root, button, preference, listeners, storage };
+  const navigator = { language: browserLanguage, languages: [browserLanguage] };
+  const sandbox = { document, window, navigator, localStorage: storage, console };
+  sandbox.globalThis = sandbox;
+  runInNewContext(script, sandbox);
+  return { root, button, preference, listeners, storage, api: sandbox.__bnbTheme };
 }
 
-test('theme is applied immediately and follows the browser until manually changed', () => {
+test('theme defaults to English labels, applies immediately, and follows browser theme until manually changed', () => {
   const { root, button, preference, listeners, storage } = setup({ dark: true });
   assert.equal(root.dataset.theme, 'dark');
   listeners.DOMContentLoaded();
-  assert.equal(button.attributes['aria-label'], 'Hellmodus aktivieren');
+  assert.equal(button.attributes['aria-label'], 'Enable light mode');
   preference.matches = false;
   listeners['media:change']();
   assert.equal(root.dataset.theme, 'light');
+  assert.equal(button.attributes['aria-label'], 'Enable dark mode');
   listeners.click();
   assert.equal(root.dataset.theme, 'dark');
-  assert.equal(button.attributes['aria-label'], 'Hellmodus aktivieren');
+  assert.equal(button.attributes['aria-label'], 'Enable light mode');
   assert.equal(storage.getItem('bnb.theme'), 'dark');
   preference.matches = true;
   listeners['media:change']();
@@ -93,16 +107,27 @@ test('theme is applied immediately and follows the browser until manually change
   assert.equal(root.dataset.theme, 'dark');
 });
 
-test('stored choice overrides browser preference and synchronizes across tabs', () => {
-  const { root, button, preference, listeners } = setup({ dark: true, stored: 'light' });
+test('stored choice overrides browser preference and synchronizes across tabs with localized labels', () => {
+  const { root, button, preference, listeners, api } = setup({
+    dark: true,
+    stored: 'light',
+    browserLanguage: 'de-DE',
+  });
   assert.equal(root.dataset.theme, 'light');
   listeners.DOMContentLoaded();
   assert.equal(button.attributes['aria-label'], 'Dunkelmodus aktivieren');
   listeners.storage({ key: 'bnb.theme', newValue: 'dark' });
   assert.equal(root.dataset.theme, 'dark');
+  assert.equal(button.attributes['aria-label'], 'Hellmodus aktivieren');
   preference.matches = false;
   listeners.storage({ key: 'bnb.theme', newValue: null });
   assert.equal(root.dataset.theme, 'light');
   listeners.storage({ key: 'bnb.theme', newValue: 'invalid' });
   assert.equal(root.dataset.theme, 'light');
+
+  // Switch stored language via storage event and refresh()
+  listeners.storage({ key: 'bnb.settings', newValue: JSON.stringify({ language: 'en' }) });
+  assert.equal(button.attributes['aria-label'], 'Enable dark mode');
+  api.refresh('de');
+  assert.equal(button.attributes['aria-label'], 'Dunkelmodus aktivieren');
 });

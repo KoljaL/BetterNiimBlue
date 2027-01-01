@@ -1,13 +1,18 @@
+import { t } from '../i18n/index.js';
+
 export function isStandalone({ window = globalThis.window, navigator = globalThis.navigator } = {}) {
   const iosStandalone = navigator?.standalone === true;
   const standaloneQuery = window?.matchMedia?.('(display-mode: standalone)').matches === true;
   return iosStandalone || standaloneQuery;
 }
 
-export function fallbackInstallHint({ userAgent = '', isIos = /iPad|iPhone|iPod/i.test(userAgent), isMac = /Macintosh/i.test(userAgent) } = {}) {
-  if (isIos) return 'Tippe in Safari auf „Teilen“ und dann auf „Zum Home-Bildschirm“.';
-  if (isMac) return 'Chrome/Edge: Öffne das Browsermenü und wähle „App installieren“ oder „Zum Dock hinzufügen“.';
-  return 'Chrome/Edge: Öffne das Browsermenü und wähle „App installieren“. In anderen Browsern prüfe „Zum Startbildschirm hinzufügen“.';
+export function fallbackInstallHint(
+  { userAgent = '', isIos = /iPad|iPhone|iPod/i.test(userAgent), isMac = /Macintosh/i.test(userAgent) } = {},
+  locale,
+) {
+  if (isIos) return t('pwa.hintIos', {}, locale);
+  if (isMac) return t('pwa.hintMac', {}, locale);
+  return t('pwa.hintOther', {}, locale);
 }
 
 export function initPwa({
@@ -36,7 +41,7 @@ export function initPwa({
     installPrompt = null;
     installing = false;
     button.hidden = true;
-    toast('BetterNiimBlue wurde installiert');
+    toast(t('pwa.installed'));
   });
 
   button.addEventListener('click', async () => {
@@ -52,10 +57,10 @@ export function initPwa({
       await prompt.prompt();
       const choice = await prompt.userChoice;
       if (choice?.outcome === 'dismissed') {
-        toast('Installation abgebrochen');
+        toast(t('pwa.cancelled'));
       }
     } catch (error) {
-      toast(`Installation konnte nicht gestartet werden: ${error?.message ?? error}`, 'error');
+      toast(t('pwa.startError', { error: error?.message ?? error }), 'error');
     } finally {
       installing = false;
     }
@@ -70,6 +75,6 @@ export function initPwa({
   const swUrl = new URL('./sw.js', document.baseURI);
   const scope = new URL('./', document.baseURI);
   navigator.serviceWorker.register(swUrl.href, { scope: scope.href }).catch((error) => {
-    toast(`Service Worker konnte nicht registriert werden: ${error?.message ?? error}`, 'error');
+    toast(t('pwa.swError', { error: error?.message ?? error }), 'error');
   });
 }

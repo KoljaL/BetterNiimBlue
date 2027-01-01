@@ -1,5 +1,6 @@
 /** Wraps @mmote/niimbluelib (global `niimbluelib`) and runs print jobs. */
 import { loadBluetoothDevice, saveBluetoothDevice, clearBluetoothDevice } from '../state.js';
+import { t } from '../i18n/index.js';
 
 // The model metadata has no print head width; used when the printer does not report one.
 export const PRINTHEAD_FALLBACK = { B1: 384, B21: 384, D11: 96, D110: 96 };
@@ -51,7 +52,7 @@ async function waitOrAbort(promise, control) {
 }
 
 const withTimeout = (promise, ms) => new Promise((resolve, reject) => {
-  const timer = setTimeout(() => reject(new Error('Zeitüberschreitung beim Warten auf den Drucker')), ms);
+  const timer = setTimeout(() => reject(new Error(t('errors.adapter.waitTimeout'))), ms);
   promise.then(resolve, reject).finally(() => clearTimeout(timer));
 });
 
@@ -132,7 +133,7 @@ export async function runPrintJob({
     try {
       await printTask.printEnd();
     } catch (e) {
-      job.error ??= `printEnd fehlgeschlagen: ${e?.message ?? e}`;
+      job.error ??= t('errors.adapter.printEndFailed', { error: e?.message ?? e });
     }
     onUpdate(job);
   }
@@ -274,21 +275,21 @@ export class NiimbotAdapter {
         transport: this.transport,
         automatisch: this.getAutoConnectStatus(),
       },
-      bluetoothVerfuegbar: { status: 'nicht unterstützt' },
-      browserFreigaben: { status: 'nicht unterstützt' },
+      bluetoothVerfuegbar: { status: t('errors.adapter.diagUnsupported') },
+      browserFreigaben: { status: t('errors.adapter.diagUnsupported') },
     };
 
     const checks = [];
     if (typeof bt?.getAvailability === 'function') {
       checks.push(Promise.resolve().then(() => bt.getAvailability())
-        .then((available) => { diagnostics.bluetoothVerfuegbar = { status: 'ok', verfuegbar: available }; })
-        .catch((error) => { diagnostics.bluetoothVerfuegbar = { status: 'fehler', fehler: errorText(error) }; }));
+        .then((available) => { diagnostics.bluetoothVerfuegbar = { status: t('errors.adapter.diagOk'), verfuegbar: available }; })
+        .catch((error) => { diagnostics.bluetoothVerfuegbar = { status: t('errors.adapter.diagError'), fehler: errorText(error) }; }));
     }
     if (typeof bt?.getDevices === 'function') {
       checks.push(Promise.resolve().then(() => bt.getDevices())
         .then((devices) => {
           diagnostics.browserFreigaben = {
-            status: 'ok',
+            status: t('errors.adapter.diagOk'),
             anzahl: devices.length,
             gespeicherteIdGefunden: savedDevice ? devices.some((device) => device.id === savedDevice.id) : null,
             geraete: devices.map((device) => ({
@@ -299,7 +300,7 @@ export class NiimbotAdapter {
             })),
           };
         })
-        .catch((error) => { diagnostics.browserFreigaben = { status: 'fehler', fehler: errorText(error) }; }));
+        .catch((error) => { diagnostics.browserFreigaben = { status: t('errors.adapter.diagError'), fehler: errorText(error) }; }));
     }
     await Promise.all(checks);
     return diagnostics;
@@ -381,7 +382,7 @@ export class NiimbotAdapter {
     try {
       await client.disconnect();
     } catch (e) {
-      console.warn('Trennen fehlgeschlagen', e);
+      console.warn(t('errors.adapter.disconnectFailed'), e);
     }
     return true;
   }
@@ -439,7 +440,7 @@ export class NiimbotAdapter {
     try {
       await client.fetchRfidInfo();
     } catch (e) {
-      console.warn('RFID-Abfrage nicht möglich', e);
+      console.warn(t('errors.adapter.rfidFailed'), e);
     }
     return info;
   }
@@ -619,9 +620,9 @@ export class NiimbotAdapter {
 
   async reconnectNow() {
     const available = this.availability();
-    if (!available.library) throw new Error('vendor/niimbluelib.min.js wurde nicht geladen');
-    if (!available.secure) throw new Error('Kein Secure Context: App über http://localhost oder https:// öffnen');
-    if (!available.bluetooth) throw new Error('Web Bluetooth wird von diesem Browser nicht unterstützt');
+    if (!available.library) throw new Error(t('errors.adapter.libMissing'));
+    if (!available.secure) throw new Error(t('errors.adapter.noSecureContext'));
+    if (!available.bluetooth) throw new Error(t('errors.adapter.btUnsupported'));
 
     this.reconnectPaused = false;
     this._stopReconnectLoop();
@@ -635,8 +636,8 @@ export class NiimbotAdapter {
       }
       throw new Error(
         reason === 'needs-flag'
-          ? 'Chrome-Flag #enable-experimental-web-platform-features ist nicht aktiv'
-          : 'Kein freigegebener Bluetooth-Drucker gefunden – bitte einmalig über „Bluetooth verbinden“ koppeln',
+          ? t('errors.adapter.needsFlag')
+          : t('errors.adapter.needsPairing'),
       );
     }
 
@@ -693,12 +694,12 @@ export class NiimbotAdapter {
 
   async connect(transport = 'bluetooth') {
     const available = this.availability();
-    if (!available.library) throw new Error('vendor/niimbluelib.min.js wurde nicht geladen');
+    if (!available.library) throw new Error(t('errors.adapter.libMissing'));
     if (!available.secure) {
-      throw new Error('Kein Secure Context: App über http://localhost oder https:// öffnen');
+      throw new Error(t('errors.adapter.noSecureContext'));
     }
     if (!available[transport]) {
-      throw new Error(`Web ${transport === 'serial' ? 'Serial' : 'Bluetooth'} wird von diesem Browser nicht unterstützt`);
+      throw new Error(transport === 'serial' ? t('errors.adapter.serialUnsupported') : t('errors.adapter.btUnsupported'));
     }
     this.reconnectPaused = false;
     this._stopReconnectLoop();
@@ -728,7 +729,7 @@ export class NiimbotAdapter {
         try {
           await client.fetchRfidInfo();
         } catch (e) {
-          console.warn('RFID-Abfrage nicht möglich', e);
+          console.warn(t('errors.adapter.rfidFailed'), e);
         }
       }
       this.reconnectState = 'idle';
@@ -770,7 +771,7 @@ export class NiimbotAdapter {
     return {
       deviceName: this.deviceName,
       transport: this.transport,
-      model: meta?.model ?? (printer.modelId !== undefined ? `ID ${printer.modelId}` : 'unbekannt'),
+      model: meta?.model ?? (printer.modelId !== undefined ? `ID ${printer.modelId}` : t('common.unknown')),
       knownModel: meta?.model ?? null,
       dpi: meta?.dpi ?? null,
       printDirection: meta?.printDirection ?? null,
@@ -786,8 +787,8 @@ export class NiimbotAdapter {
 
   /** Runs a job on the connected printer; the heartbeat is paused to keep the link quiet. */
   async print({ job, entries, taskType, printDirection, density, render, control, onUpdate }) {
-    if (!this.client) throw new Error('Kein Drucker verbunden');
-    if (this.printing) throw new Error('Es läuft bereits ein Druckauftrag');
+    if (!this.client) throw new Error(t('errors.adapter.noPrinter'));
+    if (this.printing) throw new Error(t('errors.adapter.alreadyPrinting'));
     const { client } = this;
     const info = this.getInfo();
     this.printing = true;

@@ -1,7 +1,8 @@
 /** SVG editor (select, drag, resize, smart guides, nudging) and 1-bit print simulation. */
 import { mmToPx, pxToMm, roundMm } from '../model/units.js';
 import { elementBoxFromBounds, elementCenter, elementEndpoints, rotatePoint } from '../model/geometry.js';
-import { buildScene, getDefaultServices, warningElementIds, WARNING_LABELS } from '../render/scene.js';
+import { t } from '../i18n/index.js';
+import { buildScene, getDefaultServices, warningElementIds, getWarningLabel } from '../render/scene.js';
 import { renderScene, svgEl } from '../render/svgRenderer.js';
 import { renderPrintCanvas, renderCarrierCanvas, fitToPrinthead } from '../render/printCanvas.js';
 import { buildRulerTicks } from '../render/ruler.js';
@@ -26,10 +27,10 @@ const HANDLES = {
 export function snapAxis(positions, targets, tolerance, grid) {
   let best = null;
   for (const p of positions) {
-    for (const t of targets) {
-      const delta = t - p;
+    for (const target of targets) {
+      const delta = target - p;
       if (Math.abs(delta) <= tolerance && (!best || Math.abs(delta) < Math.abs(best.delta))) {
-        best = { delta, guide: t };
+        best = { delta, guide: target };
       }
     }
   }
@@ -106,8 +107,14 @@ export function createEditorCanvas({
   let lastClick = { id: null, time: 0 };
   let applyCalibrationInSim = true;
   let simStageEl = null;
+  let simLegendEl = null;
+  let simLegendMarginEl = null;
+  let simLegendErrorEl = null;
+  let simLegendCropEl = null;
   let simControlsEl = null;
   let simCalibCheckbox = null;
+  let simCalibTextEl = null;
+  let simThresholdTextEl = null;
   let simThresholdEl = null;
   let simThresholdValEl = null;
   let simNotesEl = null;
@@ -135,6 +142,17 @@ export function createEditorCanvas({
     return Math.max(0.25, Math.min(fit, 12));
   }
 
+  function applySimLabels() {
+    if (!simLegendEl) return;
+    simLegendEl.setAttribute('aria-label', t('canvas.simLegendAria'));
+    simLegendMarginEl.textContent = t('canvas.simLegendMargin');
+    simLegendErrorEl.textContent = t('canvas.simLegendError');
+    simLegendCropEl.textContent = t('canvas.simLegendCrop');
+    simCalibTextEl.textContent = t('canvas.simCalibCheckbox');
+    simThresholdTextEl.textContent = t('canvas.simThreshold');
+    simThresholdEl.setAttribute('aria-label', t('canvas.simThresholdAria'));
+  }
+
   // ---- rendering -------------------------------------------------------------
 
   function drawHints(layer, scene) {
@@ -144,13 +162,13 @@ export function createEditorCanvas({
       let message = null;
       let cls = 'hint';
       if (item.code?.isUnreadable) {
-        message = 'Code zu klein';
+        message = t('canvas.codeTooSmall');
         cls = 'hint hint-error';
       } else if (item.code?.error) {
-        message = 'Code nicht darstellbar';
+        message = t('canvas.codeError');
         cls = 'hint hint-error';
       } else if (item.value === '') {
-        message = item.placeholders.length ? item.placeholders.map((p) => `‹${p}›`).join(' ') : 'leer';
+        message = item.placeholders.length ? item.placeholders.map((p) => `‹${p}›`).join(' ') : t('canvas.empty');
       }
       if (message) {
         svgEl('rect', { class: cls, x, y, width: w, height: hh, 'stroke-width': 1 / scale }, layer);
@@ -162,7 +180,7 @@ export function createEditorCanvas({
       if (item.warnings.length) {
         const badge = svgEl('text', { class: 'warn-badge', x: x + w, y: y + 12 / scale, 'font-size': 14 / scale, 'text-anchor': 'end' }, layer);
         badge.textContent = '⚠';
-        svgEl('title', {}, badge).textContent = item.warnings.map((key) => WARNING_LABELS[key]).join(', ');
+        svgEl('title', {}, badge).textContent = item.warnings.map((key) => getWarningLabel(key)).join(', ');
       }
     }
   }
@@ -309,7 +327,7 @@ export function createEditorCanvas({
     return visible;
   }
 
-  function renderRulers(t, scene, pad) {
+  function renderRulers(tpl, scene, pad) {
     if (!syncRulerVisibility()) return;
     const compact = isCompactViewport();
     const size = compact ? 16 : 22;
@@ -326,7 +344,7 @@ export function createEditorCanvas({
     rulerTopSvg.setAttribute('height', size);
     rulerTopSvg.replaceChildren();
 
-    const hData = buildRulerTicks(t.label.widthMm, t.label.dpi, scale, { compact });
+    const hData = buildRulerTicks(tpl.label.widthMm, tpl.label.dpi, scale, { compact });
     svgEl('rect', { class: 'ruler-span', x: originX, y: 0, width: hData.lengthPx, height: size }, rulerTopSvg);
     svgEl('line', { class: 'ruler-edge', x1: originX, y1: 0, x2: originX, y2: size }, rulerTopSvg);
     svgEl('line', { class: 'ruler-edge', x1: originX + hData.lengthPx, y1: 0, x2: originX + hData.lengthPx, y2: size }, rulerTopSvg);
@@ -351,7 +369,7 @@ export function createEditorCanvas({
     rulerLeftSvg.setAttribute('height', contentH);
     rulerLeftSvg.replaceChildren();
 
-    const vData = buildRulerTicks(t.label.heightMm, t.label.dpi, scale, { compact });
+    const vData = buildRulerTicks(tpl.label.heightMm, tpl.label.dpi, scale, { compact });
     svgEl('rect', { class: 'ruler-span', x: 0, y: originY, width: size, height: vData.lengthPx }, rulerLeftSvg);
     svgEl('line', { class: 'ruler-edge', x1: 0, y1: originY, x2: size, y2: originY }, rulerLeftSvg);
     svgEl('line', { class: 'ruler-edge', x1: 0, y1: originY + vData.lengthPx, x2: size, y2: originY + vData.lengthPx }, rulerLeftSvg);
@@ -377,9 +395,9 @@ export function createEditorCanvas({
   }
 
   function renderEditor() {
-    const t = template();
+    const tpl = template();
     const data = store.activeData();
-    const scene = buildScene(t, data, getDefaultServices());
+    const scene = buildScene(tpl, data, getDefaultServices());
     const pad = px(PAD_MM);
     const width = scene.widthPx + 2 * pad;
     const height = scene.heightPx + 2 * pad;
@@ -390,9 +408,9 @@ export function createEditorCanvas({
     svg.setAttribute('height', height * scale);
     svg.replaceChildren();
 
-    const radius = px(t.label.cornerRadiusMm);
+    const radius = px(tpl.label.cornerRadiusMm);
     const content = svgEl('g', { class: 'content' }, svg);
-    renderScene(content, scene, t.label, radius);
+    renderScene(content, scene, tpl.label, radius);
     svgEl('rect', { class: 'die-cut', x: 0, y: 0, width: scene.widthPx, height: scene.heightPx, rx: radius, 'stroke-width': 1 / scale }, svg);
     const overlay = svgEl('g', { class: 'overlay' }, svg);
     drawMargins(overlay);
@@ -400,13 +418,14 @@ export function createEditorCanvas({
     drawHitAreas(overlay);
     drawSelection(overlay);
     drawGuides(overlay, scene);
-    renderRulers(t, scene, pad);
+    renderRulers(tpl, scene, pad);
 
-    const warnings = scene.warnings.map((key) => (key === 'missingFields'
-      ? `${WARNING_LABELS[key]}: ${scene.missingFields.join(', ')}`
-      : WARNING_LABELS[key]));
+    const warnings = scene.warnings.map((key) => {
+      const label = getWarningLabel(key);
+      return key === 'missingFields' ? `${label}: ${scene.missingFields.join(', ')}` : label;
+    });
     onStatus?.(
-      `${scene.widthPx} × ${scene.heightPx} px @ ${t.label.dpi} dpi`,
+      `${scene.widthPx} × ${scene.heightPx} px @ ${tpl.label.dpi} dpi`,
       warnings,
       [...new Set(scene.warnings.flatMap((key) => warningElementIds(scene, key)))],
     );
@@ -415,35 +434,35 @@ export function createEditorCanvas({
   // ---- 1-bit simulation --------------------------------------------------------
 
   function renderSimulation() {
-    const t = template();
-    const { label } = t;
+    const tpl = template();
+    const { label } = tpl;
     const profile = getPrintProfile();
     const direction = profile.printDirection;
     let full;
     let carrierResult = null;
-    if (t.layout?.mode === 'multiple') {
-      carrierResult = calculateLayout(label, t.layout);
-      if (carrierResult.errors.length) full = renderPrintCanvas(t, store.activeData() ?? {}, applyCalibrationInSim ? profile.calibration : null, direction);
+    if (tpl.layout?.mode === 'multiple') {
+      carrierResult = calculateLayout(label, tpl.layout);
+      if (carrierResult.errors.length) full = renderPrintCanvas(tpl, store.activeData() ?? {}, applyCalibrationInSim ? profile.calibration : null, direction);
       else {
         const page = {
           carrierIndex: 1,
-          slots: carrierResult.slots.map((slot) => ({ ...slot, item: { data: store.activeData() ?? {}, copies: 1, label: 'Aktueller Datensatz' } })),
+          slots: carrierResult.slots.map((slot) => ({ ...slot, item: { data: store.activeData() ?? {}, copies: 1, label: t('canvas.currentRecord') } })),
         };
         const carrierProfile = { ...profile.calibration };
-        full = renderCarrierCanvas(t, page, applyCalibrationInSim ? carrierProfile : null, direction);
+        full = renderCarrierCanvas(tpl, page, applyCalibrationInSim ? carrierProfile : null, direction);
       }
     } else {
-      full = renderPrintCanvas(t, store.activeData() ?? {}, applyCalibrationInSim ? profile.calibration : null, direction);
+      full = renderPrintCanvas(tpl, store.activeData() ?? {}, applyCalibrationInSim ? profile.calibration : null, direction);
     }
     const canvas = fitToPrinthead(full, direction, profile.printheadPx);
     const scene = full.scene;
 
     const contentW = mmToPx(
-      t.layout?.mode === 'multiple' ? t.layout.carrierWidthMm : label.widthMm,
+      tpl.layout?.mode === 'multiple' ? tpl.layout.carrierWidthMm : label.widthMm,
       label.dpi,
     );
     const contentH = mmToPx(
-      t.layout?.mode === 'multiple' ? t.layout.carrierHeightMm : label.heightMm,
+      tpl.layout?.mode === 'multiple' ? tpl.layout.carrierHeightMm : label.heightMm,
       label.dpi,
     );
     const cropX = Math.floor((full.width - canvas.width) / 2);
@@ -505,7 +524,6 @@ export function createEditorCanvas({
         }
       }
     }
-    // Die-cut contour with corner radius.
     if (!(carrierResult && !carrierResult.errors.length)) {
       octx.strokeStyle = guideColor;
       octx.lineWidth = 1;
@@ -533,64 +551,72 @@ export function createEditorCanvas({
     overlay.style.cssText = size;
 
     const notes = [
-      `${canvas.width} × ${canvas.height} px an den Drucker · Druckrichtung „${direction}“ · Schwelle ${t.print.threshold}`,
+      t('canvas.simInfo', { w: canvas.width, h: canvas.height, direction, threshold: tpl.print.threshold }),
       carrierResult && !carrierResult.errors.length
-        && `${carrierResult.slots.length} Plätze auf der Trägerfläche · Gedruckt wird die Auswahl mit der eingestellten Kopienzahl; leere Plätze bleiben leer.`,
-      (full.width !== contentW || full.height !== contentH) && `8-px-Padding: ${full.width - contentW} × ${full.height - contentH} px`,
-      (cropX || cropY) && `⚠ Etikett breiter als Druckkopf (${profile.printheadPx} px): grau markierter Rand wird nicht gedruckt`,
-      inMargin > 0 && `⚠ ${inMargin} schwarze Pixel im Randbereich (rot)`,
-      ...scene.warnings.map((key) => `⚠ ${WARNING_LABELS[key]}${key === 'missingFields' ? `: ${scene.missingFields.join(', ')}` : ''}`),
+        && t('canvas.simSlotsInfo', { count: carrierResult.slots.length }),
+      (full.width !== contentW || full.height !== contentH) && t('canvas.simPadding', { dw: full.width - contentW, dh: full.height - contentH }),
+      (cropX || cropY) && t('canvas.simCropWarning', { px: profile.printheadPx }),
+      inMargin > 0 && t('canvas.simMarginWarning', { count: inMargin }),
+      ...scene.warnings.map((key) => {
+        const wLabel = getWarningLabel(key);
+        return `⚠ ${wLabel}${key === 'missingFields' ? `: ${scene.missingFields.join(', ')}` : ''}`;
+      }),
     ].filter(Boolean);
 
     if (!simStageEl) {
-      const legend = h('div', { class: 'sim-legend', 'aria-label': 'Farblegende' },
-        h('span', { class: 'legend-item' }, h('span', { class: 'legend-swatch legend-margin' }), 'Randzone'),
-        h('span', { class: 'legend-item' }, h('span', { class: 'legend-swatch legend-error' }), 'Pixel im Rand'),
-        h('span', { class: 'legend-item' }, h('span', { class: 'legend-swatch legend-crop' }), 'Beschnitt'),
+      simLegendMarginEl = h('span', {}, t('canvas.simLegendMargin'));
+      simLegendErrorEl = h('span', {}, t('canvas.simLegendError'));
+      simLegendCropEl = h('span', {}, t('canvas.simLegendCrop'));
+      simLegendEl = h('div', { class: 'sim-legend', 'aria-label': t('canvas.simLegendAria') },
+        h('span', { class: 'legend-item' }, h('span', { class: 'legend-swatch legend-margin' }), simLegendMarginEl),
+        h('span', { class: 'legend-item' }, h('span', { class: 'legend-swatch legend-error' }), simLegendErrorEl),
+        h('span', { class: 'legend-item' }, h('span', { class: 'legend-swatch legend-crop' }), simLegendCropEl),
       );
       simStageEl = h('div', { class: 'sim-stage' });
       simCalibCheckbox = h('input', {
         type: 'checkbox',
         checked: applyCalibrationInSim,
+        dataset: { tooltipKey: 'actions.sim-calibration' },
         onchange: (e) => { applyCalibrationInSim = e.target.checked; renderSimulation(); },
       });
-      simThresholdValEl = h('span', {}, String(t.print.threshold));
+      simCalibTextEl = h('span', {}, t('canvas.simCalibCheckbox'));
+      simThresholdTextEl = h('span', {}, t('canvas.simThreshold'));
+      simThresholdValEl = h('span', {}, String(tpl.print.threshold));
       simThresholdEl = h('input', {
         type: 'range',
         min: 1,
         max: 254,
         step: 1,
-        value: String(t.print.threshold),
+        value: String(tpl.print.threshold),
         name: 'sim-threshold',
-        'aria-label': 'Schwelle in der Drucksimulation',
+        dataset: { tooltipKey: 'fields.sim-threshold' },
+        'aria-label': t('canvas.simThresholdAria'),
         oninput: (e) => {
           const value = Number(e.target.value);
           simThresholdValEl.textContent = String(value);
-          store.update((tpl) => { tpl.print.threshold = value; }, { coalesce: 'threshold' });
+          store.update((nextTpl) => { nextTpl.print.threshold = value; }, { coalesce: 'threshold' });
         },
       });
       simControlsEl = h('div', { class: 'sim-controls' },
-        h('label', { class: 'check' }, simCalibCheckbox, 'Kalibrierung anwenden'),
-        h('label', { class: 'sim-threshold' }, 'Schwelle', simThresholdEl, simThresholdValEl),
+        h('label', { class: 'check' }, simCalibCheckbox, simCalibTextEl),
+        h('label', { class: 'sim-threshold' }, simThresholdTextEl, simThresholdEl, simThresholdValEl),
       );
       simNotesEl = h('ul', { class: 'sim-notes' });
-      sim.replaceChildren(
-        simStageEl,
-        legend,
-        simNotesEl,
-      );
+      sim.replaceChildren(simStageEl, simLegendEl, simNotesEl);
       simulationToolbarHost.replaceChildren(simControlsEl);
+    } else {
+      applySimLabels();
     }
 
     simStageEl.style.cssText = size;
     simStageEl.replaceChildren(full, overlay);
     simCalibCheckbox.checked = applyCalibrationInSim;
-    simThresholdValEl.textContent = String(t.print.threshold);
+    simThresholdValEl.textContent = String(tpl.print.threshold);
     if (document.activeElement !== simThresholdEl) {
-      simThresholdEl.value = String(t.print.threshold);
+      simThresholdEl.value = String(tpl.print.threshold);
     }
     simNotesEl.replaceChildren(...notes.map((n) => h('li', {}, n)));
-    if (!effectiveSplit()) onStatus?.('1-Bit-Drucksimulation', []);
+    if (!effectiveSplit()) onStatus?.(t('statusbar.simLabel'), []);
   }
 
   function scheduleSimulation() {
@@ -632,7 +658,6 @@ export function createEditorCanvas({
     const hitId = event.target.dataset?.hit;
     const start = toMm(event);
 
-    // Selecting re-renders the clicked node, so the browser never emits "dblclick".
     const now = event.timeStamp;
     const doubleClick = Boolean(hitId) && lastClick.id === hitId && now - lastClick.time < 400;
     lastClick = { id: doubleClick ? null : hitId, time: now };
@@ -641,9 +666,9 @@ export function createEditorCanvas({
       const id = store.state.selectedIds[0];
       drag = { kind: 'resize', handle, id, start };
     } else if (hitId) {
-      const t = template();
+      const tpl = template();
       let ids = store.state.selectedIds;
-      const members = event.altKey ? [hitId] : expandGroups(t, [hitId]);
+      const members = event.altKey ? [hitId] : expandGroups(tpl, [hitId]);
       if (event.shiftKey || event.metaKey || event.ctrlKey) {
         ids = ids.includes(hitId) ? ids.filter((i) => !members.includes(i)) : [...ids, ...members];
         store.select(ids);
@@ -703,7 +728,7 @@ export function createEditorCanvas({
       const b = unionBounds(drag.base.elements.filter((e) => ids.includes(e.id)));
       const mx = dx + snap('x', [b.x + dx, b.x + dx + b.w / 2, b.x + dx + b.w]);
       const my = dy + snap('y', [b.y + dy, b.y + dy + b.h / 2, b.y + dy + b.h]);
-      apply = (t) => t.elements.filter((e) => ids.includes(e.id)).forEach((e) => translateElement(e, mx, my));
+      apply = (tpl) => tpl.elements.filter((e) => ids.includes(e.id)).forEach((e) => translateElement(e, mx, my));
     } else {
       const el = drag.base.elements.find((e) => e.id === drag.id);
       if (!el) return;
@@ -713,10 +738,10 @@ export function createEditorCanvas({
       if (drag.handle === 'p1' || drag.handle === 'p2') {
         const n = drag.handle === 'p1' ? '1' : '2';
         const points = elementEndpoints(el);
-        const point = points[n === '1' ? 0 : 1];
+        const pt = points[n === '1' ? 0 : 1];
         const other = points[n === '1' ? 1 : 0];
-        let x = snapX(point.x + dx);
-        let y = snapY(point.y + dy);
+        let x = snapX(pt.x + dx);
+        let y = snapY(pt.y + dy);
         if (event.shiftKey) {
           if (Math.abs(x - other.x) > Math.abs(y - other.y)) y = other.y;
           else x = other.x;
@@ -730,7 +755,7 @@ export function createEditorCanvas({
         const resized = resizeBox(bounds, drag.handle, dx, dy, snapX, snapY, aspectRatio);
         patch = elementBoxFromBounds(el, resized);
       }
-      apply = (t) => Object.assign(t.elements.find((e) => e.id === drag.id), patch);
+      apply = (tpl) => Object.assign(tpl.elements.find((e) => e.id === drag.id), patch);
     }
     guides = found;
     store.preview(apply);
@@ -891,24 +916,24 @@ export function createEditorCanvas({
       if (!clipboardElements?.length) return [];
       pasteCount += 1;
       let ids = [];
-      store.update((t) => { ids = pasteElements(t, clipboardElements, 2 * pasteCount); });
+      store.update((tpl) => { ids = pasteElements(tpl, clipboardElements, 2 * pasteCount); });
       if (ids.length) store.select(ids);
       return ids;
     },
     duplicate() {
       if (!selection().length) return;
       let ids;
-      store.update((t) => { ids = duplicateElements(t, selection()); });
+      store.update((tpl) => { ids = duplicateElements(tpl, selection()); });
       store.select(ids);
     },
     remove() {
-      if (selection().length) store.update((t) => deleteElements(t, selection()));
+      if (selection().length) store.update((tpl) => deleteElements(tpl, selection()));
     },
     group() {
-      if (selection().length > 1) store.update((t) => groupElements(t, selection()));
+      if (selection().length > 1) store.update((tpl) => groupElements(tpl, selection()));
     },
     ungroup() {
-      if (selection().length) store.update((t) => ungroupElements(t, selection()));
+      if (selection().length) store.update((tpl) => ungroupElements(tpl, selection()));
     },
   };
 
@@ -935,7 +960,7 @@ export function createEditorCanvas({
     if (arrows[key] && !mod && selection().length) {
       event.preventDefault();
       const step = event.shiftKey ? 1 : 0.1;
-      store.update((t) => nudge(t, selection(), arrows[key][0] * step, arrows[key][1] * step));
+      store.update((tpl) => nudge(tpl, selection(), arrows[key][0] * step, arrows[key][1] * step));
     } else if (key === 'delete' || key === 'backspace') {
       event.preventDefault();
       commands.remove();
@@ -972,6 +997,10 @@ export function createEditorCanvas({
 
   return {
     render,
+    refreshLocale() {
+      applySimLabels();
+      render();
+    },
     commands,
     focusElements(ids) {
       const available = new Set(template().elements.map((el) => el.id));

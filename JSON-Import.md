@@ -1,30 +1,32 @@
-# JSON-Import: Vorlagen und Datensätze
+# JSON Import: Templates and Records
 
-JSON-Dateien lassen sich oben über **Öffnen** als Etikettenvorlage laden; eine
-Datensatzliste importierst du dagegen im Reiter **Serie** über **Daten importieren**
-oder das Einfügefeld. Eine `.json`-Datei kann auch ins Fenster gezogen werden:
-Ein Objekt (`{...}`) wird als Vorlage, ein Array (`[...]`) als Datensatzliste
-erkannt. Der Knopf **Öffnen** erwartet immer eine Vorlage.
+**English** · [Deutsch](./JSON-Import.de.md)
 
-Diese Referenz beschreibt das aktuell implementierte Format für Menschen und
-LLMs. Es gibt **zwei getrennte Formate**:
+JSON files can be loaded as a label template using **Open** in the header; a
+record list is imported under the **Batch** tab using **Import data (CSV/TSV/JSON) …**
+or the paste field. You can also drag a `.json` file into the window: an object
+(`{...}`) is recognized as a template, and an array (`[...]`) as a record list.
+The **Open** button always expects a template.
 
-| Datei | Wurzel | Zweck | Import |
+This reference describes the currently implemented format for humans and LLMs.
+There are **two separate formats**:
+
+| File | Root | Purpose | Import |
 | --- | --- | --- | --- |
-| Vorlage | Objekt `{ ... }` | Etikettengröße, Druckeinstellungen und Elemente | Oben **Öffnen**, oder `.json` per Drag-and-Drop |
-| Datensätze | Array `[ ... ]` | Werte für die Platzhalter einer Vorlage | **Serie** → **Daten importieren**, Einfügefeld oder Drag-and-Drop |
+| Template | Object `{ ... }` | Label size, print settings, and elements | **Open** in the header, or drag & drop `.json` |
+| Records | Array `[ ... ]` | Values for template placeholders | **Batch** → **Import data (CSV/TSV/JSON) …**, paste field, or drag & drop |
 
-## Inhaltsverzeichnis
+## Contents
 
-- [Schnellstart für Menschen und LLMs](#schnellstart-für-menschen-und-llms)
-- [Vorlagenformat](#vorlagenformat)
-  - [Vollständiges Beispiel](#vollständiges-beispiel)
-  - [Grundregeln](#grundregeln)
-  - [Wurzelobjekt](#wurzelobjekt)
+- [Quick Start for Humans and LLMs](#quick-start-for-humans-and-llms)
+- [Template Format](#template-format)
+  - [Full Example](#full-example)
+  - [General Rules](#general-rules)
+  - [Root Object](#root-object)
   - [`layout`](#layout)
   - [`label`](#label)
   - [`print`](#print)
-  - [Gemeinsame Elementfelder](#gemeinsame-elementfelder)
+  - [Common Element Fields](#common-element-fields)
   - [`text`](#text)
   - [`rect`](#rect)
   - [`line`](#line)
@@ -32,15 +34,15 @@ LLMs. Es gibt **zwei getrennte Formate**:
   - [`qr`](#qr)
   - [`barcode`](#barcode)
   - [`svg`](#svg)
-- [Datensatzformat und Platzhalter](#datensatzformat-und-platzhalter)
-  - [Beispiel](#beispiel)
-  - [System-Platzhalter für Serien](#system-platzhalter-für-serien)
-- [Checkliste vor dem Import](#checkliste-vor-dem-import)
+- [Record Format and Placeholders](#record-format-and-placeholders)
+  - [Example](#example)
+  - [System Placeholders for Batch Runs](#system-placeholders-for-batch-runs)
+- [Pre-Import Checklist](#pre-import-checklist)
 
-## Schnellstart für Menschen und LLMs
+## Quick Start for Humans and LLMs
 
-Für eine einfache Vorlage genügt dieses gültige Minimalbeispiel. Als
-`vorlage.json` speichern und oben über **Öffnen** importieren:
+This valid minimal example is enough for a simple template. Save it as
+`template.json` and import it via **Open**:
 
 ```json
 {
@@ -68,8 +70,8 @@ Für eine einfache Vorlage genügt dieses gültige Minimalbeispiel. Als
 }
 ```
 
-Die Vorlage nutzt einen Platzhalter namens `titel`. Als `daten.json` speichern
-und im Reiter **Serie** über **Daten importieren** laden:
+The template uses a placeholder named `titel`. Save as `data.json` and load it
+under the **Batch** tab via **Import data (CSV/TSV/JSON) …**:
 
 ```json
 [
@@ -78,28 +80,27 @@ und im Reiter **Serie** über **Daten importieren** laden:
 ]
 ```
 
-In einer Vorlage für eine Serie kannst du zusätzlich System-Platzhalter
-verwenden. Steht zum Beispiel `{{_nr04}}/{{_gesamt}}` im Text, erhalten zwei
-Seriendatensätze der Reihe nach `0001/2` und `0002/2`. Diese Nummerierung
-bezieht sich auf die ausgegebenen Etiketten, einschließlich zusätzlicher
-Kopien. Die System-Platzhalter und ihr Format sind im Abschnitt
-[Datensatzformat und Platzhalter](#datensatzformat-und-platzhalter) aufgeführt.
+In a batch template you can also use system placeholders. For example,
+`{{_nr04}}/{{_gesamt}}` evaluates to `0001/2` and `0002/2` for two batch
+records. Numbering follows actual printed labels, including extra copies. See
+[Record Format and Placeholders](#record-format-and-placeholders) for all system
+placeholders and their formatting.
 
-Für LLM-generierte Vorlagen: Das Minimalbeispiel ist ein gültiger Ausgangspunkt;
-alle Pflichtfelder und erlaubten Werte stehen in den folgenden Tabellen.
-Eigenschaftsnamen und Groß-/Kleinschreibung exakt übernehmen. Zahlen wie
-Etikettenmaße sind JSON-Zahlen, keine Strings.
+For LLM-generated templates: the minimal example is a valid starting point; all
+required fields and allowed values are listed in the tables below. Copy property
+names and casing verbatim. Numeric values such as label dimensions must be JSON
+numbers, not strings.
 
-Dateien als UTF-8 und gültiges JSON speichern: doppelte Anführungszeichen,
-keine Kommentare, keine abschließenden Kommas, Zahlen ohne Anführungszeichen
-und Dezimalpunkt statt Dezimalkomma. Ein UTF-8-BOM am Dateianfang ist erlaubt.
+Save files as UTF-8 and valid JSON: double quotes, no comments, no trailing
+commas, unquoted numbers, and decimal points instead of commas. A leading
+UTF-8 BOM is allowed.
 
-## Vorlagenformat
+## Template Format
 
-### Vollständiges Beispiel
+### Full Example
 
-Als `vorlage.json` speichern. Es zeigt alle unterstützten Elementtypen und
-passt zu den Beispieldatensätzen weiter unten:
+Save as `template.json`. It demonstrates all supported element types and matches
+the sample records further below:
 
 ```json
 {
@@ -184,232 +185,228 @@ passt zu den Beispieldatensätzen weiter unten:
 }
 ```
 
-### Grundregeln
+### General Rules
 
-- Die Wurzel muss ein Objekt sein. Die Eigenschaften heißen exakt wie in den
-  Tabellen; Groß- und Kleinschreibung ist wichtig.
-- **Pflicht** bedeutet: Die Eigenschaft muss vorhanden sein. **Standard**
-  bedeutet: Der Wert wird nur beim Weglassen eingesetzt; `null` ist kein
-  Ersatz dafür, außer bei `groupId`.
-- Zahlen müssen endliche JSON-Zahlen sein; Ganzzahlen dürfen keine Nachkommastellen
-  haben. Längen und Koordinaten sind in Millimetern, Schriftgrößen in Punkt (pt).
-- Nicht aufgeführte Eigenschaften werden beim Import verworfen. Es gibt keine
-  weiteren Elementtypen wie Rasterbild, EAN oder ein eigenes Gruppenobjekt.
-  Für Vektorgrafiken und Symbole steht ausschließlich `svg` zur Verfügung.
-- Die Prüfung sammelt Fehler mit Feldpfaden und lehnt die gesamte Vorlage ab.
-  Sie prüft nicht, ob Elemente im Etikett liegen oder Codes tatsächlich lesbar
-  sind. Vorschau und Probedruck prüfen.
+- The root value must be an object. Property names must match the tables exactly;
+  keys are case-sensitive.
+- **Required** means the property must be present. **Default** means the value
+  is filled in only when omitted; `null` is not a substitute for defaults except
+  for `groupId`.
+- Numbers must be finite JSON numbers; integers must have no fractional part.
+  Lengths and coordinates are in millimeters, and font sizes are in points (pt).
+- Unlisted properties are discarded on import. There are no other element types
+  such as raster images, EAN, or separate group objects. Only `svg` is used for
+  vector graphics and symbols.
+- Validation collects errors with field paths and rejects the entire template.
+  It does not check whether elements stay inside the label bounds or whether
+  codes are physically scannable. Verify in preview and with a test print.
 
-### Wurzelobjekt
+### Root Object
 
-| Feld | Pflicht / Standard | Typ und Bedeutung |
+| Field | Required / Default | Type and meaning |
 | --- | --- | --- |
-| `version` | Pflicht | Ausschließlich Ganzzahl `3`; fehlende und andere Versionen werden abgelehnt. |
-| `label` | Pflicht | Objekt mit Etikettenmaßen und Rändern. |
-| `print` | optional, siehe unten | Objekt mit Druckeinstellungen. |
-| `elements` | Pflicht | Array von Elementobjekten; `[]` ist erlaubt. Die Reihenfolge ist die Zeichenreihenfolge: spätere Elemente liegen über früheren. |
-| `layout` | optional | Mehrfachanordnung mit Trägermaßen und Raster; Standard ist `mode: "single"`. |
+| `version` | Required | Integer `3` only; missing or other versions are rejected. |
+| `label` | Required | Object with label dimensions and margins. |
+| `print` | optional, see below | Object with print settings. |
+| `elements` | Required | Array of element objects; `[]` is allowed. Order is draw order: later elements render above earlier ones. |
+| `layout` | optional | Multi-label layout with carrier size and grid; defaults to `mode: "single"`. |
 
 ### `layout`
 
-Für die normale Einzettel-Druckseite bleibt `layout` auf
-`{ "mode": "single" }`. Mehrere Etiketten pro Trägerfläche werden mit
-`mode: "multiple"` angegeben:
+For a normal single-label print page, keep `layout` at `{ "mode": "single" }`.
+Multiple labels per carrier sheet use `mode: "multiple"`:
 
-| Feld | Pflicht / Standard | Typ und Bedeutung |
+| Field | Required / Default | Type and meaning |
 | --- | --- | --- |
-| `carrierWidthMm` | `50` | Trägerbreite in Millimetern. |
-| `carrierHeightMm` | `30` | Trägerhöhe in Millimetern. |
-| `rows` | `1` | Ganzzahl 1–100 der Rasterreihen. |
-| `columns` | `1` | Ganzzahl 1–100 der Rasterspalten. |
-| `rotationDeg` | `0` | Entwurfsausrichtung: `0` oder `90`. |
-| `gapXmm` | `0` | Horizontaler Abstand zwischen Platzkanten. |
-| `gapYmm` | `0` | Vertikaler Abstand zwischen Platzkanten. |
-| `margin` | Alle Seiten `0` | Objekt mit `top`, `right`, `bottom` und `left`. |
-| `fillOrder` | `row-major` | `row-major` oder `column-major` für das Befüllen der Plätze. |
-| `showGuides` | `false` | Trennlinien nur in der Vorschau anzeigen. |
+| `carrierWidthMm` | `50` | Carrier width in millimeters. |
+| `carrierHeightMm` | `30` | Carrier height in millimeters. |
+| `rows` | `1` | Integer 1–100 grid rows. |
+| `columns` | `1` | Integer 1–100 grid columns. |
+| `rotationDeg` | `0` | Design orientation: `0` or `90`. |
+| `gapXmm` | `0` | Horizontal gap between slot edges. |
+| `gapYmm` | `0` | Vertical gap between slot edges. |
+| `margin` | All sides `0` | Object with `top`, `right`, `bottom`, and `left`. |
+| `fillOrder` | `row-major` | `row-major` or `column-major` slot fill order. |
+| `showGuides` | `false` | Show divider lines in preview only. |
 
-Die Vorlage enthält nur das endgültige kleine Etikett. Der Import prüft die
-Rastergeometrie und lehnt Überläufe ab; er führt keine automatische
-Entwurfsverkleinerung aus. Vor dem Druck werden die aktiven Datenzeilen in die
-Trägerplätze gefüllt und leere Plätze am Ende bleiben leer. Die
-Kalibrierung wird im Mehrfachmodus nach Trägergröße statt nach
-kleinem Etikett gespeichert.
+The template stores only the final small label. Import validates grid geometry
+and rejects overflows; it does not automatically downscale the design. Before
+printing, active records fill the carrier slots and unused trailing slots stay
+empty. In multiple mode, calibration is stored by carrier size rather than by
+small label size.
 
 ### `label`
 
-| Feld | Pflicht / Standard | Typ und Bedeutung |
+| Field | Required / Default | Type and meaning |
 | --- | --- | --- |
-| `widthMm` | Pflicht | Zahl > 0 und ≤ 500; Etikettenbreite. |
-| `heightMm` | Pflicht | Zahl > 0 und ≤ 500; Etikettenhöhe. |
-| `cornerRadiusMm` | `0` | Zahl ≥ 0; Eckenradius der Etikettendarstellung. Er beschneidet den Druckinhalt nicht automatisch. |
-| `dpi` | `203` | Ganzzahl 1–1200; Zielauflösung. |
-| `marginsMm` | Pflicht | Objekt mit allen vier folgenden Randwerten. |
-| `marginsMm.top` | Pflicht | Zahl ≥ 0; oberer Rand. |
-| `marginsMm.right` | Pflicht | Zahl ≥ 0; rechter Rand. |
-| `marginsMm.bottom` | Pflicht | Zahl ≥ 0; unterer Rand. |
-| `marginsMm.left` | Pflicht | Zahl ≥ 0; linker Rand. |
+| `widthMm` | Required | Number > 0 and ≤ 500; label width. |
+| `heightMm` | Required | Number > 0 and ≤ 500; label height. |
+| `cornerRadiusMm` | `0` | Number ≥ 0; corner radius for label display. Does not auto-clip print output. |
+| `dpi` | `203` | Integer 1–1200; target resolution. |
+| `marginsMm` | Required | Object containing all four margin fields below. |
+| `marginsMm.top` | Required | Number ≥ 0; top margin. |
+| `marginsMm.right` | Required | Number ≥ 0; right margin. |
+| `marginsMm.bottom` | Required | Number ≥ 0; bottom margin. |
+| `marginsMm.left` | Required | Number ≥ 0; left margin. |
 
-Ränder dienen als Hilfslinien bzw. für die Drucksimulation; sie verschieben oder
-beschneiden Elemente nicht automatisch. Sinnvolle Werte passend zum verwendeten
-Etikett wählen. Die Eingabefelder im Editor können strengere Grenzen als der
-Dateiimport haben.
+Margins act as guides and simulation aids; they do not automatically shift or
+clip elements. Choose sensible values matching your label stock. Editor inputs
+may enforce stricter bounds than file import.
 
 ### `print`
 
-`print` darf fehlen; dann gelten beide Standardwerte. Ist es vorhanden, muss es
-ein Objekt sein. Einzelne Eigenschaften dürfen ebenfalls fehlen.
+`print` may be omitted, in which case both defaults apply. If present, it must
+be an object. Individual properties may also be omitted.
 
-| Feld | Pflicht / Standard | Typ und Bedeutung |
+| Field | Required / Default | Type and meaning |
 | --- | --- | --- |
-| `density` | `3` | Ganzzahl 1–5; Druckdichte. Beim Drucken zusätzlich auf den vom Modell unterstützten Bereich begrenzt. |
-| `threshold` | `128` | Ganzzahl 1–254; Helligkeitsschwelle für die Schwarz-Weiß-Umwandlung. Dunklere Pixel werden schwarz. |
+| `density` | `3` | Integer 1–5; print density. Additionally clamped to the printer model’s supported range when printing. |
+| `threshold` | `128` | Integer 1–254; brightness cutoff for black-and-white conversion. Darker pixels become black. |
 
-### Gemeinsame Elementfelder
+### Common Element Fields
 
-Jeder Eintrag in `elements` muss ein Objekt sein:
+Every entry in `elements` must be an object:
 
-| Feld | Pflicht / Standard | Typ und Bedeutung |
+| Field | Required / Default | Type and meaning |
 | --- | --- | --- |
-| `id` | Pflicht | Nichtleerer String, innerhalb der Vorlage eindeutig; nur Leerzeichen reichen nicht. |
-| `type` | Pflicht | Exakt `text`, `rect`, `ellipse`, `line`, `qr`, `barcode` oder `svg`. |
-| `groupId` | `null` | String oder `null`; Elemente mit derselben nichtleeren Gruppen-ID bilden im Editor eine Gruppe. Kein separates Gruppenobjekt nötig. |
-| `locked` | `false` | Boolean; sperrt das Verschieben und Skalieren im Editor. |
-| `rotationDeg` | `0` | Ganzzahl `0`, `90`, `180` oder `270`; dreht das Element im Uhrzeigersinn um die Mitte seiner ursprünglichen Box. |
-| `name` | `""` | String für die Ebenenliste; bei leerem Namen wird die technische `id` angezeigt. |
+| `id` | Required | Non-empty string, unique within the template; whitespace alone is not valid. |
+| `type` | Required | Exactly `text`, `rect`, `ellipse`, `line`, `qr`, `barcode`, or `svg`. |
+| `groupId` | `null` | String or `null`; elements sharing a non-empty group ID form a group in the editor. No separate group object is needed. |
+| `locked` | `false` | Boolean; prevents moving and resizing in the editor. |
+| `rotationDeg` | `0` | Integer `0`, `90`, `180`, or `270`; rotates clockwise around the center of the element’s unrotated box. |
+| `name` | `""` | String for the layer list; when empty, the technical `id` is displayed. |
 
-Für `text`, `rect`, `ellipse`, `qr`, `barcode` und `svg` sind zusätzlich diese Boxfelder Pflicht:
+For `text`, `rect`, `ellipse`, `qr`, `barcode`, and `svg`, these box fields are
+also required:
 
-| Feld | Typ und Bedeutung |
+| Field | Type and meaning |
 | --- | --- |
-| `x`, `y` | Endliche Zahlen; linke obere Ecke relativ zur linken oberen Etikettenecke. X wächst nach rechts, Y nach unten. Negative Werte sind beim Import erlaubt. |
-| `w`, `h` | Zahlen > 0; Breite und Höhe der Box. |
+| `x`, `y` | Finite numbers; top-left corner relative to the label’s top-left corner. X increases right, Y increases down. Negative values are allowed on import. |
+| `w`, `h` | Numbers > 0; box width and height. |
 
-Koordinaten und Abmessungen werden bei der Darstellung auf Zielpixel umgerechnet
-und gerundet. Außerhalb liegende Inhalte können abgeschnitten werden; die
-Validierung erzwingt keine Einhaltung der Etiketten- oder Randgrenzen.
+Coordinates and sizes are converted to target pixels and rounded when rendering.
+Content outside label bounds may be clipped; validation does not enforce label
+or margin boundaries.
 
 ### `text`
 
-Neben den gemeinsamen Feldern und Boxfeldern:
+In addition to common fields and box fields:
 
-| Feld | Pflicht / Standard | Typ und Bedeutung |
+| Field | Required / Default | Type and meaning |
 | --- | --- | --- |
-| `value` | Pflicht | String, auch leer; Text und optionale Platzhalter. Zeilenumbruch in JSON als `\n`. |
-| `fontSizePt` | Pflicht | Zahl > 0; Schriftgröße in pt. |
-| `fontFamily` | Pflicht | Nichtleerer String mit CSS-Schriftfamilie, z. B. `Arial, Helvetica, sans-serif`. Die Schrift muss im Browser verfügbar sein. |
-| `fontWeight` | `"normal"` | `normal` oder `bold`. |
-| `fontStyle` | `"normal"` | `normal` oder `italic`. |
-| `underline` | `false` | Boolean; unterstreicht den Text. |
-| `textTransform` | `"none"` | `none`, `uppercase` oder `lowercase`; wird auf den aufgelösten Text vor Umbruch und Messung angewendet. |
-| `letterSpacingMm` | `0` | Zahl von 0 bis 5 mm; Zeichenabstand, der bei Umbruch und Verkleinern mitgemessen wird. |
-| `align` | Pflicht | `left`, `center` oder `right`; horizontale Ausrichtung. |
-| `verticalAlign` | `"top"` | `top`, `middle` oder `bottom`; vertikale Ausrichtung. |
-| `lineHeight` | `1.2` | Zahl ≥ 0.8; Faktor relativ zur Schriftgröße. |
-| `overflow` | Pflicht | `clip`, `wrap`, `shrink` oder `warn`; siehe unten. |
-| `inverted` | `false` | Boolean; rendert den Text weiß auf einer schwarzen Fläche. |
-| `paddingMm` | `0.5` | Zahl ≥ 0; erweitert bei invertiertem Text nur die schwarze Fläche, nicht die Textbox. |
+| `value` | Required | String (may be empty); text and optional placeholders. Use `\n` for line breaks in JSON. |
+| `fontSizePt` | Required | Number > 0; font size in pt. |
+| `fontFamily` | Required | Non-empty CSS font family string, e.g. `Arial, Helvetica, sans-serif`. Font must be available in the browser. |
+| `fontWeight` | `"normal"` | `normal` or `bold`. |
+| `fontStyle` | `"normal"` | `normal` or `italic`. |
+| `underline` | `false` | Boolean; underlines the text. |
+| `textTransform` | `"none"` | `none`, `uppercase`, or `lowercase`; applied to resolved text before wrapping and measurement. |
+| `letterSpacingMm` | `0` | Number from 0 to 5 mm; character spacing included in wrapping and shrinking measurements. |
+| `align` | Required | `left`, `center`, or `right`; horizontal alignment. |
+| `verticalAlign` | `"top"` | `top`, `middle`, or `bottom`; vertical alignment. |
+| `lineHeight` | `1.2` | Number ≥ 0.8; multiplier relative to font size. |
+| `overflow` | Required | `clip`, `wrap`, `shrink`, or `warn`; see below. |
+| `inverted` | `false` | Boolean; renders white text on a black rectangle. |
+| `paddingMm` | `0.5` | Number ≥ 0; expands only the black background rectangle for inverted text, not the text box. |
 
-- `clip`: kein automatischer Zeilenumbruch; Inhalt wird an der Box beschnitten.
-- `wrap`: automatischer Umbruch, zu lange Wörter werden aufgeteilt; überzählige
-  Zeilen werden abgeschnitten.
-- `shrink`: Umbruch und bei Bedarf kleinere Schrift, in 0,5-pt-Schritten bis
-  4 pt bzw. bis zur ursprünglichen Größe, falls diese unter 4 pt liegt. Wenn
-  der Text trotzdem nicht passt, erscheint eine Warnung.
-- `warn`: automatischer Umbruch; bei Überlauf erscheint eine Warnung. Auch
-  hier bleibt die Darstellung auf die Box begrenzt.
+- `clip`: no automatic wrapping; content is clipped at the box edge.
+- `wrap`: automatic wrapping with long words split across lines; excess lines are
+  clipped.
+- `shrink`: wraps and reduces font size in 0.5 pt steps down to 4 pt (or the
+  original size if already below 4 pt). Shows a warning if it still does not fit.
+- `warn`: automatic wrapping; shows a warning on overflow while still clipping
+  rendering to the box.
 
 ### `rect`
 
-Neben den gemeinsamen Feldern und Boxfeldern:
+In addition to common fields and box fields:
 
-| Feld | Pflicht / Standard | Typ und Bedeutung |
+| Field | Required / Default | Type and meaning |
 | --- | --- | --- |
-| `cornerRadiusMm` | `0` | Zahl ≥ 0; Radius der Rechteckecken. Bei der Darstellung auf die halbe kleinere Seitenlänge begrenzt. |
-| `strokeWidthMm` | Pflicht | Zahl ≥ 0; Breite des schwarzen Rahmens. `0` bedeutet kein Rahmen. |
-| `strokeAlign` | Pflicht | `center`, `inside` oder `outside`; Lage des Rahmens zur Boxkante. |
-| `fill` | Pflicht | `none` für transparent, `black` für Schwarz, `white` für Weiß. |
-| `lineStyle` | `"solid"` | `solid`, `dashed` oder `dotted`; Muster des Rechteckrahmens. |
+| `cornerRadiusMm` | `0` | Number ≥ 0; rectangle corner radius. Clamped to half the shorter side when rendering. |
+| `strokeWidthMm` | Required | Number ≥ 0; black border width. `0` means no border. |
+| `strokeAlign` | Required | `center`, `inside`, or `outside`; border position relative to the box edge. |
+| `fill` | Required | `none` (transparent), `black`, or `white`. |
+| `lineStyle` | `"solid"` | `solid`, `dashed`, or `dotted`; border stroke pattern. |
 
 ### `line`
 
-Linien verwenden **keine Boxfelder**, sondern zwei Endpunkte:
+Lines do **not** use box fields; they use two endpoints:
 
-| Feld | Pflicht / Standard | Typ und Bedeutung |
+| Field | Required / Default | Type and meaning |
 | --- | --- | --- |
-| `x1`, `y1` | Pflicht | Endliche Zahlen; Anfangspunkt in mm. |
-| `x2`, `y2` | Pflicht | Endliche Zahlen; Endpunkt in mm. |
-| `strokeWidthMm` | Pflicht | Zahl > 0; schwarze Linienbreite in mm. |
-| `lineStyle` | `"solid"` | `solid`, `dashed` oder `dotted`; festes Pixelmuster der Linie. |
+| `x1`, `y1` | Required | Finite numbers; start point in mm. |
+| `x2`, `y2` | Required | Finite numbers; end point in mm. |
+| `strokeWidthMm` | Required | Number > 0; black stroke width in mm. |
+| `lineStyle` | `"solid"` | `solid`, `dashed`, or `dotted`; fixed pixel dash pattern. |
 
 ### `ellipse`
 
-Ellipse verwendet Boxfelder und kann mit gleicher Breite und Höhe als Kreis
-angelegt werden:
+Ellipses use box fields and form a circle when width equals height:
 
-| Feld | Pflicht / Standard | Typ und Bedeutung |
+| Field | Required / Default | Type and meaning |
 | --- | --- | --- |
-| `strokeWidthMm` | `0.35` | Zahl ≥ 0; Breite der schwarzen Kontur. `0` blendet die Kontur aus. |
-| `strokeAlign` | `"inside"` | `center`, `inside` oder `outside`; Lage der Kontur zur Boxkante. |
-| `fill` | `"none"` | `none` für transparent, `black` für Schwarz, `white` für Weiß. |
-| `lineStyle` | `"solid"` | `solid`, `dashed` oder `dotted`; Muster der Ellipsenkontur. |
+| `strokeWidthMm` | `0.35` | Number ≥ 0; black outline width. `0` hides the outline. |
+| `strokeAlign` | `"inside"` | `center`, `inside`, or `outside`; outline position relative to the box edge. |
+| `fill` | `"none"` | `none` (transparent), `black`, or `white`. |
+| `lineStyle` | `"solid"` | `solid`, `dashed`, or `dotted`; outline stroke pattern. |
 
 ### `qr`
 
-Neben den gemeinsamen Feldern und Boxfeldern:
+In addition to common fields and box fields:
 
-| Feld | Pflicht / Standard | Typ und Bedeutung |
+| Field | Required / Default | Type and meaning |
 | --- | --- | --- |
-| `value` | Pflicht | String, auch leer; Inhalt oder Platzhalter. Leerer Inhalt erzeugt keinen Code. |
-| `errorCorrection` | `"M"` | `L`, `M`, `Q` oder `H`; QR-Fehlerkorrektur. |
-| `quietZoneModules` | `2` | Ganzzahl ≥ 0; weiße Ruhezone rund um den Code, in Modulen. |
+| `value` | Required | String (may be empty); content or placeholders. Empty content renders no code. |
+| `errorCorrection` | `"M"` | `L`, `M`, `Q`, or `H`; QR error correction level. |
+| `quietZoneModules` | `2` | Integer ≥ 0; white quiet zone around the code, in modules. |
 
-Der QR-Code wird quadratisch innerhalb der Box zentriert und als UTF-8-Bytes
-kodiert. Längerer Inhalt oder mehr Fehlerkorrektur benötigt meist mehr Platz.
+QR codes are centered as a square inside the box and encoded as UTF-8 bytes.
+Longer content or higher error correction typically requires more space.
 
 ### `barcode`
 
-Neben den gemeinsamen Feldern und Boxfeldern:
+In addition to common fields and box fields:
 
-| Feld | Pflicht / Standard | Typ und Bedeutung |
+| Field | Required / Default | Type and meaning |
 | --- | --- | --- |
-| `value` | Pflicht | String, auch leer; Inhalt oder Platzhalter. Leerer Inhalt erzeugt keinen Code. |
-| `symbology` | Pflicht | Nur `code128`. |
-| `quietZoneModules` | `10` | Ganzzahl ≥ 0; weiße Ruhezone links und rechts, in Modulen. |
-| `showText` | `true` | Boolean; zeigt den Inhalt unter dem Strichcode an und benötigt dafür einen Teil der Boxhöhe. |
+| `value` | Required | String (may be empty); content or placeholders. Empty content renders no code. |
+| `symbology` | Required | Only `code128`. |
+| `quietZoneModules` | `10` | Integer ≥ 0; white quiet zone on left and right, in modules. |
+| `showText` | `true` | Boolean; renders readable text beneath the bars, consuming part of the box height. |
 
-Code 128 unterstützt hier nur ASCII-Zeichen, keine Umlaute oder sonstigen
-Unicode-Zeichen. Nummern mit führenden Nullen als JSON-Strings übergeben.
+Code 128 supports ASCII characters only (no umlauts or other non-ASCII Unicode
+characters). Pass numbers with leading zeros as JSON strings.
 
-Bei QR und Barcode können gültige JSON-Werte dennoch nicht darstellbar oder für
-die Box und DPI zu groß sein. Module müssen mindestens ein Zielpixel breit sein;
-die App warnt bei zu kleinen oder nicht kodierbaren Codes. Lesbarkeit immer mit
-dem tatsächlichen Drucker und Scanner prüfen.
+Valid JSON values for QR codes and barcodes can still be unencodable or too
+dense for the box size and DPI. Modules must be at least one target pixel wide;
+the app warns when codes are too small or unencodable. Always verify scanability
+with the physical printer and a scanner.
 
 ### `svg`
 
-Neben den gemeinsamen Feldern und Boxfeldern:
+In addition to common fields and box fields:
 
-| Feld | Pflicht / Standard | Typ und Bedeutung |
+| Field | Required / Default | Type and meaning |
 | --- | --- | --- |
-| `svgData` | Pflicht | Nichtleerer String mit sicherem Vektor-SVG (wird beim Import und Laden erneut bereinigt). |
-| `mode` | `"threshold"` | Ausschließlich `"threshold"` (1-Bit-Schwellenwertverfahren). |
-| `threshold` | `128` | Ganzzahl 1–254; Helligkeitsschwelle für die Schwarz-Weiß-Umrechnung. |
-| `invert` | `false` | Boolean; tauscht Schwarz und Weiß nach der Schwellenwertumrechnung. |
+| `svgData` | Required | Non-empty string with safe vector SVG (re-sanitized on import and load). |
+| `mode` | `"threshold"` | Only `"threshold"` (1-bit threshold rasterization). |
+| `threshold` | `128` | Integer 1–254; brightness cutoff for black-and-white conversion. |
+| `invert` | `false` | Boolean; swaps black and white after thresholding. |
 
-Sicherheits- und Formatgrenzen für `svgData`:
+Security and format limits for `svgData`:
 
-- Erlaubt sind nur `svg`, `g`, `path`, `rect`, `circle`, `ellipse`, `line`, `polyline`, `polygon`, `defs`, `clipPath` und `use` (nur lokale `#id`-Verweise ohne Zyklen).
-- Abgelehnt werden u. a. `<script>`, `<foreignObject>`, `<iframe>`, `<object>`, `<embed>`, `<style>`, `<text>`/`<tspan>` (Texte vorab in Pfade umwandeln), `<image>`, `<filter>`/`<fe*>`, Animationen, `<a>`, `on*`-Attribute, Inline-`style`, `DOCTYPE`/`ENTITY`, `xml-stylesheet` und externe URLs (`http:`, `https:`, `data:`, `javascript:`, `vbscript:`).
-- Erlaubte `transform`-Funktionen: nur `translate`, `scale` und `rotate`.
-- Grenzwerte: max. 2 MB Dateigröße, max. 100.000 Zeichen, gültige `viewBox` (oder numerische `width`/`height`) bis max. 5.000 Einheiten pro Achse, max. 1.500 Elemente.
-- Das gemeinsame 1-Bit-Rasterbild für Vorschau, Simulation, PNG-Export und Druck ist auf max. 600 px auf der längsten Kante begrenzt.
+- Allowed elements: `svg`, `g`, `path`, `rect`, `circle`, `ellipse`, `line`, `polyline`, `polygon`, `defs`, `clipPath`, and `use` (local `#id` references only, no cycles).
+- Rejected: `<script>`, `<foreignObject>`, `<iframe>`, `<object>`, `<embed>`, `<style>`, `<text>`/`<tspan>` (convert text to paths first), `<image>`, `<filter>`/`<fe*>`, animations, `<a>`, `on*` attributes, inline `style`, `DOCTYPE`/`ENTITY`, `xml-stylesheet`, and external URLs (`http:`, `https:`, `data:`, `javascript:`, `vbscript:`).
+- Allowed `transform` functions: `translate`, `scale`, and `rotate` only.
+- Limits: max. 2 MB file size, max. 100,000 characters, valid `viewBox` (or numeric `width`/`height`) up to 5,000 units per axis, max. 1,500 elements.
+- The shared 1-bit raster used for preview, simulation, PNG export, and printing is capped at 600 px on its longest edge.
 
-## Datensatzformat und Platzhalter
+## Record Format and Placeholders
 
-### Beispiel
+### Example
 
-Als `daten.json` speichern und in **Serie** importieren:
+Save as `data.json` and import under **Batch**:
 
 ```json
 [
@@ -418,54 +415,49 @@ Als `daten.json` speichern und in **Serie** importieren:
 ]
 ```
 
-Jeder Array-Eintrag muss ein Objekt sein; `[]` ist erlaubt. Andere Einträge
-wie Strings, Zahlen, `null` oder Arrays werden abgelehnt. Jeder Eintrag ist ein
-Datensatz; zusätzliche Felder sind erlaubt.
+Every array item must be an object; `[]` is allowed. Other items such as
+strings, numbers, `null`, or arrays are rejected. Each item represents one
+record; extra fields are allowed.
 
-In `value` von `text`, `qr` und `barcode` wird `{{feldname}}` durch den
-gleichnamigen eigenen Schlüssel des aktuellen Datensatzes ersetzt. Die Namen
-sind exakt und unterscheiden Groß- und Kleinschreibung; Leerraum direkt
-innerhalb der Klammern wird ignoriert: `{{ titel }}` verwendet `titel`.
-Mehrere Platzhalter und fester Text sind kombinierbar, z. B.
-`"Artikel: {{titel}} ({{nr}})"`. Schlüssel mit Punkten sind wörtliche Namen,
-keine Pfade in verschachtelte Objekte.
+Inside `value` of `text`, `qr`, and `barcode` elements, `{{fieldname}}` is
+replaced by the matching own property of the active record. Names are exact and
+case-sensitive; whitespace immediately inside the braces is ignored:
+`{{ titel }}` resolves `titel`. Multiple placeholders and static text can be
+combined, e.g. `"Item: {{titel}} ({{nr}})"`. Keys containing dots are treated
+as literal names, not nested paths.
 
-- Fehlende Schlüssel und `null` werden zu leerem Text und als fehlend gemeldet.
-- Strings bleiben unverändert; Zahlen und Booleans werden in Text umgewandelt
-  (`0` → `0`, `false` → `false`). Ein leerer String ist nicht fehlend.
-- Objekte und Arrays sind zulässig, werden aber als JSON-Text eingesetzt, nicht
-  als verschachtelte Felder ausgewertet. Für vorhersehbare Ergebnisse flache
-  Datensätze mit Strings verwenden.
-- Platzhalter werden nur einmal ersetzt; Platzhaltertext innerhalb eines
-  Datensatzwerts wird nicht erneut ausgewertet. Leere Platzhalter wie `{{}}`
-  nicht verwenden.
+- Missing keys and `null` become empty strings and are reported as missing.
+- Strings stay unchanged; numbers and booleans convert to strings (`0` → `0`,
+  `false` → `false`). Empty strings are not considered missing.
+- Objects and arrays are permitted but serialized as JSON text rather than
+  traversed. Use flat records with string values for predictable results.
+- Placeholders are expanded once only; placeholder syntax inside a record value
+  is not re-evaluated. Do not use empty placeholders like `{{}}`.
 
-### System-Platzhalter für Serien
+### System Placeholders for Batch Runs
 
-Diese sechs Namen sind reserviert und werden in der Serie automatisch befüllt;
-ein gleichnamiges Feld im Datensatz wird ignoriert. Die Nummerierung läuft über
-alle ausgegebenen Etiketten in ihrer Druckreihenfolge. Zusätzliche Kopien
-zählen als eigene Etiketten.
+These six names are reserved and populated automatically during batch runs; any
+record field with the same name is ignored. Numbering runs across all output
+labels in print order, with extra copies counted separately.
 
-| Platzhalter | Bedeutung | Beispiel |
+| Placeholder | Meaning | Example |
 | --- | --- | --- |
-| `{{_nr}}` | Laufende Nummer ab 1, ohne Auffüllung. | `1`, `2`, `3` |
-| `{{_nr04}}` | Laufende Nummer, links mit Nullen auf mindestens vier Stellen aufgefüllt. | `0001`, `0002` |
-| `{{_gesamt}}` | Gesamtzahl der ausgegebenen Etiketten einschließlich Kopien. | `2` |
-| `{{_datum}}` | Datum des Serienlaufs im Format `TT.MM.JJJJ`. | `07.01.2027` |
-| `{{_monat}}` | Monat und Jahr im Format `MM/JJJJ`. | `01/2027` |
-| `{{_jahr}}` | Jahr im Format `JJJJ`. | `2027` |
+| `{{_nr}}` | Sequential number starting at 1, unpadded. | `1`, `2`, `3` |
+| `{{_nr04}}` | Sequential number left-padded with zeros to at least 4 digits. | `0001`, `0002` |
+| `{{_gesamt}}` | Total number of output labels including copies. | `2` |
+| `{{_datum}}` | Batch run date formatted as `DD.MM.YYYY`. | `07.01.2027` |
+| `{{_monat}}` | Month and year formatted as `MM/YYYY`. | `01/2027` |
+| `{{_jahr}}` | Year formatted as `YYYY`. | `2027` |
 
-Zum Beispiel wird `Etikett {{_nr04}} von {{_gesamt}}` für zwei
-Seriendatensätze zu `Etikett 0001 von 2` und `Etikett 0002 von 2`.
+For example, `Label {{_nr04}} of {{_gesamt}}` renders as `Label 0001 of 2` and
+`Label 0002 of 2` for two batch records.
 
-## Checkliste vor dem Import
+## Pre-Import Checklist
 
-1. Das richtige Wurzelformat wählen: Vorlagenobjekt oder Datensatz-Array.
-2. Alle Pflichtfelder und Typen aus den Tabellen einhalten; IDs eindeutig halten.
-3. Für Platzhalter passende Datensatzschlüssel und bei Codes passende Inhalte
-   angeben. Führende Nullen als String erhalten.
-4. Elemente innerhalb der nutzbaren Fläche platzieren; Reihenfolge und
-   Überlappungen beachten.
-5. Importieren und alle Datensätze in Vorschau bzw. Simulation prüfen. Bei
-   Codes zusätzlich einen Probedruck scannen.
+1. Choose the right root shape: template object or record array.
+2. Follow all required fields and types from the tables; keep IDs unique.
+3. Match record keys to placeholders and ensure valid content for codes. Store
+   leading zeros as strings.
+4. Keep elements within the printable area; verify stacking order and overlaps.
+5. Import and check every record in preview and simulation. Scan a test print
+   for QR codes and barcodes.

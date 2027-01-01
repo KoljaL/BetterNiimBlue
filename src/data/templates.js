@@ -1,4 +1,19 @@
 import { normalizeLayout } from '../model/layout.js';
+import { t } from '../i18n/index.js';
+
+export function getTemplateName(entry, locale) {
+  if (!entry) return '';
+  if (entry.nameKey) return t(entry.nameKey, undefined, locale);
+  return t(`templates.names.${entry.id}`, undefined, locale);
+}
+
+const withLocalizedName = (entry) => ({
+  ...entry,
+  nameKey: `templates.names.${entry.id}`,
+  get name() {
+    return getTemplateName(this);
+  },
+});
 
 // Vorlagen hier ergänzen: eindeutige ID, Name, Format ("single"/"double") und Elemente.
 // Alle Koordinaten und Abmessungen sind in Millimetern.
@@ -33,7 +48,7 @@ const barcode = (id, x, y, w, h, value) => ({
 
 export const BUILT_IN_TEMPLATES = [
   {
-    id: 'werkstatt-schild', name: 'Werkstatt – Fabrikschild', format: 'single',
+    id: 'werkstatt-schild', format: 'single',
     elements: [
       frame('rahmen', 1, 1, 48, 28, { cornerRadiusMm: 2, strokeWidthMm: 0.5 }),
       text('kopf', 3, 2.5, 44, 5, 'NORDWERK', 13, { fontFamily: serif, fontWeight: 'bold', align: 'center' }),
@@ -45,7 +60,7 @@ export const BUILT_IN_TEMPLATES = [
     ],
   },
   {
-    id: 'pruefung', name: 'Prüfung – Termin und Anlage', format: 'single',
+    id: 'pruefung', format: 'single',
     elements: [
       frame('rahmen', 1, 1, 48, 28, { strokeWidthMm: 0.55 }),
       text('kopf', 3, 2, 44, 5, 'GEPRÜFT', 15, { fontWeight: 'bold', align: 'center' }),
@@ -59,7 +74,7 @@ export const BUILT_IN_TEMPLATES = [
     ],
   },
   {
-    id: 'lager-barcode', name: 'Lager – Artikel mit Barcode', format: 'single',
+    id: 'lager-barcode', format: 'single',
     elements: [
       text('lager', 2, 1.5, 29, 4, 'ERSATZTEILLAGER', 8, { fontWeight: 'bold' }),
       text('platz', 33, 1.5, 15, 4, 'B-04', 11, { fontWeight: 'bold', align: 'right' }),
@@ -69,7 +84,7 @@ export const BUILT_IN_TEMPLATES = [
     ],
   },
   {
-    id: 'inventar-qr', name: 'Inventar – QR und Gerätenummer', format: 'single',
+    id: 'inventar-qr', format: 'single',
     elements: [
       frame('qr-rahmen', 2, 4, 22, 22, { cornerRadiusMm: 1 }),
       qr('qr', 3, 5, 20, 'INV-2048'),
@@ -81,7 +96,7 @@ export const BUILT_IN_TEMPLATES = [
     ],
   },
   {
-    id: 'materialkarte', name: 'Material – technische Daten', format: 'single',
+    id: 'materialkarte', format: 'single',
     elements: [
       text('kopf', 2, 2, 46, 4, 'MATERIALKARTE', 10, { fontWeight: 'bold' }),
       line('oben', 2, 7, 48, 7, 0.45),
@@ -94,7 +109,7 @@ export const BUILT_IN_TEMPLATES = [
     ],
   },
   {
-    id: 'ablage', name: 'Ablage – große Kennzeichnung', format: 'single',
+    id: 'ablage', format: 'single',
     elements: [
       frame('rahmen', 1.5, 1.5, 47, 27, { cornerRadiusMm: 3, strokeWidthMm: 0.7 }),
       text('rubrik', 4, 3, 42, 4, 'WERKZEUGSCHRANK', 8, { align: 'center' }),
@@ -105,7 +120,7 @@ export const BUILT_IN_TEMPLATES = [
     ],
   },
   {
-    id: 'mini-werkstatt', name: 'Werkstatt – kleine Marke', format: 'double',
+    id: 'mini-werkstatt', format: 'double',
     elements: [
       frame('rahmen', 1, 1, 23, 28, { cornerRadiusMm: 1.5, strokeWidthMm: 0.4 }),
       text('marke', 2, 3, 21, 5, 'NORDWERK', 9, { fontFamily: serif, fontWeight: 'bold', align: 'center' }),
@@ -117,7 +132,7 @@ export const BUILT_IN_TEMPLATES = [
     ],
   },
   {
-    id: 'mini-lager', name: 'Lager – Fachnummer', format: 'double',
+    id: 'mini-lager', format: 'double',
     elements: [
       text('kopf', 1.5, 2, 22, 4, 'LAGERPLATZ', 8, { align: 'center' }),
       line('oben', 2, 7, 23, 7, 0.5),
@@ -128,7 +143,7 @@ export const BUILT_IN_TEMPLATES = [
     ],
   },
   {
-    id: 'mini-qr', name: 'Inventar – kompakter QR', format: 'double',
+    id: 'mini-qr', format: 'double',
     elements: [
       text('kopf', 1, 1, 23, 4, 'INVENTAR', 9, { fontWeight: 'bold', align: 'center' }),
       qr('qr', 4.5, 5.5, 16, 'INV-047'),
@@ -137,7 +152,7 @@ export const BUILT_IN_TEMPLATES = [
     ],
   },
   {
-    id: 'mini-pruefung', name: 'Prüfung – nächste Kontrolle', format: 'double',
+    id: 'mini-pruefung', format: 'double',
     elements: [
       frame('rahmen', 1, 1, 23, 28, { strokeWidthMm: 0.5 }),
       text('kopf', 2, 2, 21, 5, 'GEPRÜFT', 10, { fontWeight: 'bold', align: 'center' }),
@@ -149,7 +164,7 @@ export const BUILT_IN_TEMPLATES = [
     ],
   },
   {
-    id: 'mini-teil', name: 'Teile – technische Kennung', format: 'double',
+    id: 'mini-teil', format: 'double',
     elements: [
       text('kennung', 2, 2, 21, 6, 'M 12', 15, { fontFamily: mono, fontWeight: 'bold' }),
       line('linie', 2, 9, 23, 9, 0.5),
@@ -160,7 +175,7 @@ export const BUILT_IN_TEMPLATES = [
     ],
   },
   {
-    id: 'mini-ablage', name: 'Ablage – Kategorie und Inhalt', format: 'double',
+    id: 'mini-ablage', format: 'double',
     elements: [
       frame('innen', 2, 2, 21, 26, { cornerRadiusMm: 3, strokeWidthMm: 0.35 }),
       text('rubrik', 3, 4, 19, 4, 'WERKZEUG', 7, { align: 'center' }),
@@ -170,7 +185,7 @@ export const BUILT_IN_TEMPLATES = [
       text('detail', 3, 23, 19, 3, 'METALL', 7, { align: 'center' }),
     ],
   },
-];
+].map(withLocalizedName);
 
 export function builtInTemplate(entry) {
   const double = entry.format === 'double';

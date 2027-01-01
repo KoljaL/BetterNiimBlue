@@ -264,7 +264,7 @@ test('fit actions use label margins for boxes and lines and skip locked elements
   assert.equal(fitElementsToMargins(t, ['box', 'line'], 'y'), 2);
   assert.deepEqual([t.elements[0].y, t.elements[0].h], [2, 24]);
   assert.deepEqual([t.elements[1].y1, t.elements[1].y2], [2, 26]);
-  assert.throws(() => fitElementsToMargins(t, ['box'], 'z'), /Einpass-Achse/);
+  assert.throws(() => fitElementsToMargins(t, ['box'], 'z'), /fit axis|Einpass-Achse/i);
 });
 
 test('fit actions align the visible bounds of rotated boxes to label margins', () => {
@@ -335,6 +335,7 @@ test('tooltip settings default, normalize and persist', () => {
     btAutoConnect: false,
     tooltipsEnabled: true,
     tooltipDelayMs: 500,
+    language: null,
   });
   assert.equal(normalizeSettings({ showRulers: false }).showRulers, false);
   assert.equal(normalizeSettings({ tooltipDelayMs: 2000 }).tooltipDelayMs, 2000);
@@ -351,6 +352,7 @@ test('tooltip settings default, normalize and persist', () => {
     btAutoConnect: false,
     tooltipsEnabled: false,
     tooltipDelayMs: 0,
+    language: null,
   });
 });
 

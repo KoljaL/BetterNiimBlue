@@ -5,6 +5,7 @@ import {
   NiimbotAdapter, createJob, createJobControl, pendingEntries, failedEntries,
 } from '../src/printer/niimbotAdapter.js';
 import { fitToPrinthead } from '../src/render/printCanvas.js';
+import { setLocale } from '../src/i18n/index.js';
 import { loadVendor, memoryStorage } from './helpers.js';
 
 loadVendor('niimbluelib.min.js');
@@ -153,10 +154,17 @@ test('canvases wider than the print head are cropped centrally', () => {
 });
 
 test('connect refuses insecure contexts and unsupported transports', async () => {
+  setLocale('en');
   const insecure = new NiimbotAdapter({ getLib: () => lib, env: { isSecureContext: false } });
-  await assert.rejects(insecure.connect('bluetooth'), /Secure Context/);
+  await assert.rejects(insecure.connect('bluetooth'), /secure context/i);
   const unsupported = new NiimbotAdapter({ getLib: () => lib, env: { isSecureContext: true } });
-  await assert.rejects(unsupported.connect('serial'), /nicht unterstützt/);
+  await assert.rejects(unsupported.connect('serial'), /not supported/i);
+  setLocale('de');
+  try {
+    await assert.rejects(unsupported.connect('serial'), /nicht unterstützt/);
+  } finally {
+    setLocale('en');
+  }
 });
 
 function createFakeBluetoothRig({ withGetDevices = true } = {}) {
@@ -377,13 +385,21 @@ test('Bluetooth diagnostics compare saved ID with browser grants without connect
 test('Bluetooth diagnostics distinguish unsupported APIs and reported errors', async () => {
   const rig = createFakeBluetoothRig({ withGetDevices: false });
   const adapter = new NiimbotAdapter({ getLib: () => rig.fakeLib, env: rig.env, storage: memoryStorage() });
-  const unsupported = await adapter.getBluetoothDiagnostics();
-  assert.equal(unsupported.browserFreigaben.status, 'nicht unterstützt');
-  assert.equal(unsupported.bluetoothVerfuegbar.status, 'nicht unterstützt');
+  setLocale('de');
+  try {
+    const unsupported = await adapter.getBluetoothDiagnostics();
+    assert.equal(unsupported.browserFreigaben.status, 'nicht unterstützt');
+    assert.equal(unsupported.bluetoothVerfuegbar.status, 'nicht unterstützt');
 
-  rig.env.navigator.bluetooth.getDevices = async () => { throw new DOMException('Zugriff blockiert', 'SecurityError'); };
-  rig.env.navigator.bluetooth.getAvailability = () => { throw new Error('Bluetooth nicht erreichbar'); };
-  const failed = await adapter.getBluetoothDiagnostics();
-  assert.deepEqual(failed.browserFreigaben, { status: 'fehler', fehler: 'SecurityError: Zugriff blockiert' });
-  assert.deepEqual(failed.bluetoothVerfuegbar, { status: 'fehler', fehler: 'Error: Bluetooth nicht erreichbar' });
+    rig.env.navigator.bluetooth.getDevices = async () => { throw new DOMException('Zugriff blockiert', 'SecurityError'); };
+    rig.env.navigator.bluetooth.getAvailability = () => { throw new Error('Bluetooth nicht erreichbar'); };
+    const failed = await adapter.getBluetoothDiagnostics();
+    assert.deepEqual(failed.browserFreigaben, { status: 'fehler', fehler: 'SecurityError: Zugriff blockiert' });
+    assert.deepEqual(failed.bluetoothVerfuegbar, { status: 'fehler', fehler: 'Error: Bluetooth nicht erreichbar' });
+  } finally {
+    setLocale('en');
+  }
+  const unsupportedEn = await adapter.getBluetoothDiagnostics();
+  assert.equal(unsupportedEn.browserFreigaben.status, 'error');
+  assert.equal(unsupportedEn.bluetoothVerfuegbar.status, 'error');
 });

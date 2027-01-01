@@ -1,20 +1,21 @@
-import { helpSections } from '../data/helpContent.js';
+import { getHelpSections } from '../data/helpContent.js';
+import { getLocale, t } from '../i18n/index.js';
 import { h } from './dom.js';
 
-function renderInline(content) {
+function renderInline(content, locale) {
   return content.map((part) => {
     if (typeof part === 'string') return part;
-    if (part.type === 'action') return h('strong', { class: 'help-action' }, part.text);
-    throw new Error(`Unbekannter Hilfe-Inlinetyp: ${part.type}`);
+    if (part.type === 'action') return h('strong', { class: 'help-action', dataset: part.id ? { helpActionId: part.id } : {} }, part.text);
+    throw new Error(t('help.unknownInline', { type: part.type }, locale));
   });
 }
 
-export function renderHelpBlock(block) {
-  if (block.type === 'paragraph') return h('p', {}, renderInline(block.content));
+export function renderHelpBlock(block, locale = getLocale()) {
+  if (block.type === 'paragraph') return h('p', {}, renderInline(block.content, locale));
   if (block.type === 'list') {
-    return h('ul', {}, block.items.map((item) => h('li', {}, renderInline(item))));
+    return h('ul', {}, block.items.map((item) => h('li', {}, renderInline(item, locale))));
   }
-  throw new Error(`Unbekannter Hilfeblock: ${block.type}`);
+  throw new Error(t('help.unknownBlock', { type: block.type }, locale));
 }
 
 export function initHelp() {
@@ -22,15 +23,24 @@ export function initHelp() {
   const toggle = document.getElementById('help-toggle');
   const content = document.getElementById('help-content');
   const nav = document.getElementById('help-nav');
-  for (const { id, title, blocks } of helpSections) {
-    const section = h('section', { id: `help-${id}`, class: 'help-section' },
-      h('h3', {}, title), blocks.map(renderHelpBlock));
-    content.append(section);
-    nav.append(h('button', {
-      type: 'button', title: `Springt in dieser Anleitung zum Abschnitt „${title}“, ohne die Hilfe zu schließen.`,
-      onclick: () => section.scrollIntoView({ behavior: 'auto', block: 'start' }),
-    }, title));
+
+  function render() {
+    const locale = getLocale();
+    const sections = getHelpSections(locale);
+    content.replaceChildren();
+    nav.replaceChildren();
+    for (const { id, title, blocks } of sections) {
+      const section = h('section', { id: `help-${id}`, class: 'help-section' },
+        h('h3', {}, title), blocks.map((block) => renderHelpBlock(block, locale)));
+      content.append(section);
+      nav.append(h('button', {
+        type: 'button',
+        title: t('help.jumpTitle', { title }, locale),
+        onclick: () => section.scrollIntoView({ behavior: 'auto', block: 'start' }),
+      }, title));
+    }
   }
+
   function close() {
     if (dialog.classList.contains('closing')) return;
     dialog.classList.add('closing');
@@ -46,7 +56,9 @@ export function initHelp() {
       }))).then(finish);
     }
   }
+
   toggle.addEventListener('click', () => {
+    render();
     dialog.showModal();
     toggle.setAttribute('aria-expanded', 'true');
     content.scrollTop = 0;
@@ -68,4 +80,9 @@ export function initHelp() {
     toggle.setAttribute('aria-expanded', 'false');
     toggle.focus();
   });
+
+  render();
+  return {
+    refreshLocale: render,
+  };
 }

@@ -1,4 +1,5 @@
 /** Strict SVG sanitizer and importer using DOMParser with an explicit allowlist. */
+import { formatNumber, t } from '../i18n/index.js';
 
 export const MAX_SVG_BYTES = 2 * 1024 * 1024;
 export const MAX_SVG_CHARS = 100_000;
@@ -11,23 +12,10 @@ const ALLOWED_ELEMENTS = new Set([
   'defs', 'clipPath', 'use',
 ]);
 
-const FORBIDDEN_HINTS = {
-  script: 'Skript-Elemente (<script>) sind in SVG-Dateien nicht erlaubt.',
-  foreignobject: '<foreignObject> ist in SVG-Dateien nicht erlaubt.',
-  iframe: '<iframe> ist in SVG-Dateien nicht erlaubt.',
-  object: '<object> ist in SVG-Dateien nicht erlaubt.',
-  embed: '<embed> ist in SVG-Dateien nicht erlaubt.',
-  style: 'Eingebettete <style>-Blöcke sind nicht erlaubt. Verwende einfache fill-/stroke-Attribute.',
-  text: 'SVG enthält <text>. Bitte Texte vor dem Import in Pfade umwandeln.',
-  tspan: 'SVG enthält <tspan>. Bitte Texte vor dem Import in Pfade umwandeln.',
-  image: 'Eingebettete Rasterbilder (<image>) sind nicht erlaubt. Nur Vektor-SVG wird unterstützt.',
-  filter: 'SVG-Filter (<filter>) sind nicht erlaubt.',
-  animate: 'SVG-Animationen sind nicht erlaubt.',
-  animatetransform: 'SVG-Animationen sind nicht erlaubt.',
-  animatemotion: 'SVG-Animationen sind nicht erlaubt.',
-  set: 'SVG-Animationen (<set>) sind nicht erlaubt.',
-  a: 'Links (<a>) sind in SVG-Dateien nicht erlaubt.',
-};
+const FORBIDDEN_HINT_KEYS = new Set([
+  'script', 'foreignobject', 'iframe', 'object', 'embed', 'style', 'text', 'tspan',
+  'image', 'filter', 'animate', 'animatetransform', 'animatemotion', 'set', 'a',
+]);
 
 const COMMON_ATTRS = new Set([
   'id', 'transform',
@@ -95,10 +83,10 @@ function parseViewBox(raw) {
   if (parts.length !== 4 || !parts.every(Number.isFinite)) return null;
   const [minX, minY, width, height] = parts;
   if (width <= 0 || height <= 0) {
-    throw new SvgImportError('Ungültige SVG-viewBox: Breite und Höhe müssen größer als 0 sein.');
+    throw new SvgImportError(t('errors.svg.invalidViewBox'));
   }
   if (width > MAX_SVG_VIEWBOX || height > MAX_SVG_VIEWBOX) {
-    throw new SvgImportError(`SVG-viewBox überschreitet das Limit von ${MAX_SVG_VIEWBOX} Einheiten pro Achse.`);
+    throw new SvgImportError(t('errors.svg.viewBoxLimit', { max: MAX_SVG_VIEWBOX }));
   }
   return { minX, minY, width, height };
 }
@@ -111,25 +99,25 @@ function validateTransform(value) {
   while (rest.length) {
     const match = fnRe.exec(rest);
     if (!match) {
-      throw new SvgImportError(`Nicht unterstütztes transform-Attribut: „${value}“. Erlaubt sind translate, scale und rotate.`);
+      throw new SvgImportError(t('errors.svg.unsupportedTransform', { value }));
     }
     const fn = match[1];
     const argsRaw = match[2].trim();
     if (!ALLOWED_TRANSFORM_FNS.has(fn)) {
-      throw new SvgImportError(`Nicht unterstützte SVG-Transformation „${fn}()“. Erlaubt sind nur translate, scale und rotate.`);
+      throw new SvgImportError(t('errors.svg.unsupportedTransformFn', { fn }));
     }
     if (!argsRaw) {
-      throw new SvgImportError(`Leere Argumentliste in transform="${fn}()".`);
+      throw new SvgImportError(t('errors.svg.emptyTransformArgs', { fn }));
     }
     const args = argsRaw.split(/[\s,]+/).map(Number);
     if (!args.every(Number.isFinite)) {
-      throw new SvgImportError(`Ungültige Zahlen in transform="${fn}(${argsRaw})".`);
+      throw new SvgImportError(t('errors.svg.invalidTransformArgs', { fn, args: argsRaw }));
     }
     if ((fn === 'translate' || fn === 'scale') && (args.length < 1 || args.length > 2)) {
-      throw new SvgImportError(`transform="${fn}(…)" erwartet 1 oder 2 Zahlen.`);
+      throw new SvgImportError(t('errors.svg.transformArgCount12', { fn }));
     }
     if (fn === 'rotate' && args.length !== 1 && args.length !== 3) {
-      throw new SvgImportError('transform="rotate(…)" erwartet 1 oder 3 Zahlen.');
+      throw new SvgImportError(t('errors.svg.transformArgCountRotate'));
     }
     rest = rest.slice(match[0].length);
   }
@@ -150,7 +138,7 @@ function elementChildren(node) {
   for (const child of Array.from(node.childNodes)) {
     if (child.nodeType === 1) result.push(child);
     else if (child.nodeType === 3 && String(child.nodeValue ?? '').trim() !== '') {
-      throw new SvgImportError('SVG enthält unerwarteten Textinhalt. Bitte Texte in Pfade umwandeln.');
+      throw new SvgImportError(t('errors.svg.unexpectedText'));
     }
   }
   return result;
@@ -181,37 +169,37 @@ function checkAttribute(tag, rawName, rawValue, localRefs) {
   const name = normalizeAttrName(rawName);
   const lowerName = name.toLowerCase();
   if (lowerName.startsWith('on')) {
-    throw new SvgImportError(`Ereignisattribut „${rawName}“ ist in SVG-Dateien nicht erlaubt.`);
+    throw new SvgImportError(t('errors.svg.eventAttrForbidden', { name: rawName }));
   }
   if (lowerName === 'style') {
-    throw new SvgImportError('Inline-style-Attribute sind nicht erlaubt. Verwende direkte fill-/stroke-Attribute.');
+    throw new SvgImportError(t('errors.svg.inlineStyleForbidden'));
   }
   if (lowerName.startsWith('xmlns:')) {
     if (lowerName === 'xmlns:xlink' && rawValue === 'http://www.w3.org/1999/xlink') {
       return null;
     }
-    throw new SvgImportError(`Nicht erlaubter XML-Namespace „${rawName}“.`);
+    throw new SvgImportError(t('errors.svg.namespaceForbidden', { name: rawName }));
   }
   if (name === 'xmlns') {
     if (tag === 'svg' && rawValue === 'http://www.w3.org/2000/svg') return ['xmlns', rawValue];
-    throw new SvgImportError(`Nicht erlaubter xmlns-Wert „${rawValue}“.`);
+    throw new SvgImportError(t('errors.svg.xmlnsForbidden', { value: rawValue }));
   }
 
   const allowed = ELEMENT_ATTRS[tag];
   if (!allowed || !allowed.has(name)) {
-    throw new SvgImportError(`Attribut „${rawName}“ ist auf <${tag}> nicht erlaubt.`);
+    throw new SvgImportError(t('errors.svg.attrForbidden', { name: rawName, tag }));
   }
 
   const value = rawValue.trim();
   if (UNSAFE_VALUE_PATTERN.test(value)) {
-    throw new SvgImportError(`Unsicherer Verweis oder Ausdruck in ${rawName}="${value}".`);
+    throw new SvgImportError(t('errors.svg.unsafeValue', { name: rawName, value }));
   }
 
   if (name === 'transform') return [name, validateTransform(value)];
   if (name === 'href' || name === 'xlink:href') {
     const match = LOCAL_ID_REF_PATTERN.exec(value);
     if (!match) {
-      throw new SvgImportError(`Externe oder ungültige Referenz in ${rawName}="${value}". Nur lokale #id-Verweise sind erlaubt.`);
+      throw new SvgImportError(t('errors.svg.externalRefForbidden', { name: rawName, value }));
     }
     localRefs.uses.push(match[1]);
     return ['href', value];
@@ -220,33 +208,33 @@ function checkAttribute(tag, rawName, rawValue, localRefs) {
     if (value === 'none') return [name, value];
     const match = LOCAL_URL_PATTERN.exec(value);
     if (!match) {
-      throw new SvgImportError(`Ungültiger clip-path „${value}“. Nur lokale url(#id)-Verweise sind erlaubt.`);
+      throw new SvgImportError(t('errors.svg.invalidClipPath', { value }));
     }
     localRefs.clips.push(match[1]);
     return [name, `url(#${match[1]})`];
   }
   if (name === 'fill' || name === 'stroke') {
     if (!SAFE_COLOR_PATTERN.test(value)) {
-      throw new SvgImportError(`Nicht unterstützter Farbwert ${name}="${value}".`);
+      throw new SvgImportError(t('errors.svg.unsupportedColor', { name, value }));
     }
     return [name, value];
   }
   if (name === 'opacity' || name === 'fill-opacity' || name === 'stroke-opacity') {
     const num = Number(value);
     if (!Number.isFinite(num) || num < 0 || num > 1) {
-      throw new SvgImportError(`Ungültiger Wert für ${name}="${value}" (erwartet 0..1).`);
+      throw new SvgImportError(t('errors.svg.invalidOpacity', { name, value }));
     }
     return [name, String(num)];
   }
   if (name === 'stroke-width' || name === 'stroke-miterlimit' || name === 'stroke-dashoffset') {
     if (!SIMPLE_LENGTH_PATTERN.test(value)) {
-      throw new SvgImportError(`Ungültiger Wert für ${name}="${value}".`);
+      throw new SvgImportError(t('errors.svg.invalidLength', { name, value }));
     }
     return [name, value];
   }
   if (name === 'id') {
     if (!/^[A-Za-z_][A-Za-z0-9_.:-]*$/.test(value)) {
-      throw new SvgImportError(`Ungültige SVG-id „${value}“.`);
+      throw new SvgImportError(t('errors.svg.invalidId', { value }));
     }
     localRefs.ids.set(value, tag);
     return [name, value];
@@ -261,21 +249,23 @@ function serializeNode(node, isRoot, state, localRefs) {
 
   if (!ALLOWED_ELEMENTS.has(tag)) {
     if (lowerTag.startsWith('fe')) {
-      throw new SvgImportError(`SVG-Filterelement <${rawTag}> ist nicht erlaubt.`);
+      throw new SvgImportError(t('errors.svg.filterElementForbidden', { tag: rawTag }));
     }
-    const hint = FORBIDDEN_HINTS[lowerTag];
-    throw new SvgImportError(hint ?? `Nicht unterstütztes SVG-Element <${rawTag}>.`);
+    if (FORBIDDEN_HINT_KEYS.has(lowerTag)) {
+      throw new SvgImportError(t(`errors.svg.forbidden.${lowerTag}`));
+    }
+    throw new SvgImportError(t('errors.svg.unsupportedElement', { tag: rawTag }));
   }
   if (isRoot && tag !== 'svg') {
-    throw new SvgImportError('Die Wurzel der Datei muss ein <svg>-Element sein.');
+    throw new SvgImportError(t('errors.svg.rootMustBeSvg'));
   }
   if (!isRoot && tag === 'svg') {
-    throw new SvgImportError('Verschachtelte <svg>-Elemente werden nicht unterstützt.');
+    throw new SvgImportError(t('errors.svg.nestedSvgForbidden'));
   }
 
   state.count += 1;
   if (state.count > MAX_SVG_ELEMENTS) {
-    throw new SvgImportError(`SVG enthält mehr als ${MAX_SVG_ELEMENTS} Elemente.`);
+    throw new SvgImportError(t('errors.svg.elementLimit', { max: MAX_SVG_ELEMENTS }));
   }
 
   const attrs = [];
@@ -308,12 +298,12 @@ function setAttr(node, name, value) {
 function validateReferences(localRefs, rootNode) {
   for (const clipId of localRefs.clips) {
     if (localRefs.ids.get(clipId) !== 'clipPath') {
-      throw new SvgImportError(`clip-path="url(#${clipId})" verweist nicht auf ein lokales <clipPath>-Element.`);
+      throw new SvgImportError(t('errors.svg.invalidClipTarget', { id: clipId }));
     }
   }
   for (const useId of localRefs.uses) {
     if (!localRefs.ids.has(useId)) {
-      throw new SvgImportError(`<use href="#${useId}"> verweist auf eine fehlende lokale ID.`);
+      throw new SvgImportError(t('errors.svg.missingUseTarget', { id: useId }));
     }
   }
   // Detect cyclic <use> chains.
@@ -325,7 +315,7 @@ function validateReferences(localRefs, rootNode) {
       if (id && ref) {
         if (!useEdges.has(id)) useEdges.set(id, []);
         useEdges.get(id).push(ref);
-        if (id === ref) throw new SvgImportError(`Zyklische <use>-Referenz auf #${ref}.`);
+        if (id === ref) throw new SvgImportError(t('errors.svg.cyclicUse', { id: ref }));
       }
     }
     node.children.forEach((child) => walk(child, id));
@@ -334,7 +324,7 @@ function validateReferences(localRefs, rootNode) {
   const visiting = new Set();
   const visited = new Set();
   const visit = (id) => {
-    if (visiting.has(id)) throw new SvgImportError(`Zyklische <use>-Referenz erkannt (#${id}).`);
+    if (visiting.has(id)) throw new SvgImportError(t('errors.svg.cyclicUseDetected', { id }));
     if (visited.has(id)) return;
     visiting.add(id);
     for (const next of useEdges.get(id) ?? []) visit(next);
@@ -358,40 +348,40 @@ export function isSvgFile(file) {
 
 /**
  * Sanitizes an SVG string via DOMParser and returns normalized SVG markup + viewBox.
- * Throws SvgImportError with a clear German message on any invalid or unsafe input.
+ * Throws SvgImportError with a localized message on any invalid or unsafe input.
  */
 export function sanitizeSvg(raw, { parser = null } = {}) {
   if (typeof raw !== 'string') {
-    throw new SvgImportError('SVG-Inhalt muss ein Textstring sein.');
+    throw new SvgImportError(t('errors.svg.mustBeString'));
   }
   const trimmed = raw.replace(/^\uFEFF/, '').trim();
   if (!trimmed) {
-    throw new SvgImportError('Die SVG-Datei ist leer.');
+    throw new SvgImportError(t('errors.svg.emptyFile'));
   }
   if (byteLength(trimmed) > MAX_SVG_BYTES) {
-    throw new SvgImportError('SVG-Datei ist größer als das Limit von 2 MB.');
+    throw new SvgImportError(t('errors.svg.bytesLimit'));
   }
   if (trimmed.length > MAX_SVG_CHARS) {
-    throw new SvgImportError(`SVG-Datei überschreitet das Limit von ${MAX_SVG_CHARS.toLocaleString('de-DE')} Zeichen.`);
+    throw new SvgImportError(t('errors.svg.charsLimit', { max: formatNumber(MAX_SVG_CHARS) }));
   }
   if (/<!DOCTYPE|<!ENTITY/i.test(trimmed)) {
-    throw new SvgImportError('DOCTYPE- und ENTITY-Deklarationen sind in SVG-Dateien nicht erlaubt.');
+    throw new SvgImportError(t('errors.svg.doctypeForbidden'));
   }
   if (/<\?xml-stylesheet/i.test(trimmed)) {
-    throw new SvgImportError('Externe XML-Stylesheets sind in SVG-Dateien nicht erlaubt.');
+    throw new SvgImportError(t('errors.svg.stylesheetForbidden'));
   }
 
   const ParserCtor = parser ?? globalThis.DOMParser;
   if (typeof ParserCtor !== 'function') {
-    throw new SvgImportError('DOMParser ist in dieser Umgebung nicht verfügbar.');
+    throw new SvgImportError(t('errors.svg.domParserMissing'));
   }
   const doc = new ParserCtor().parseFromString(trimmed, 'image/svg+xml');
   if (doc.querySelector?.('parsererror')) {
-    throw new SvgImportError('Die SVG-Datei enthält ungültiges XML.');
+    throw new SvgImportError(t('errors.svg.invalidXml'));
   }
   const root = doc.documentElement;
   if (!root || findTagName(root).toLowerCase() !== 'svg') {
-    throw new SvgImportError('Die Datei enthält kein gültiges <svg>-Wurzelelement.');
+    throw new SvgImportError(t('errors.svg.noSvgRoot'));
   }
 
   const state = { count: 0 };
@@ -408,13 +398,13 @@ export function sanitizeSvg(raw, { parser = null } = {}) {
     const h = parseNumericLength(getAttr(tree, 'height'));
     if (w && h && w > 0 && h > 0) {
       if (w > MAX_SVG_VIEWBOX || h > MAX_SVG_VIEWBOX) {
-        throw new SvgImportError(`SVG-Abmessungen überschreiten das Limit von ${MAX_SVG_VIEWBOX} Einheiten pro Achse.`);
+        throw new SvgImportError(t('errors.svg.dimensionsLimit', { max: MAX_SVG_VIEWBOX }));
       }
       viewBox = { minX: 0, minY: 0, width: w, height: h };
     }
   }
   if (!viewBox) {
-    throw new SvgImportError('SVG benötigt eine gültige viewBox oder numerische width-/height-Attribute.');
+    throw new SvgImportError(t('errors.svg.missingViewBox'));
   }
 
   setAttr(tree, 'xmlns', 'http://www.w3.org/2000/svg');
