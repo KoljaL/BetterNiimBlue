@@ -33,9 +33,17 @@ import { isSvgFile, sanitizeSvg, MAX_SVG_BYTES } from './render/svgImport.js';
 
 const $ = (selector) => document.querySelector(selector);
 
+let initialLanguage = null;
+try {
+  const rawSettings = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null');
+  if (rawSettings?.language === 'en' || rawSettings?.language === 'de') initialLanguage = rawSettings.language;
+} catch {
+  // Ignore malformed settings or unavailable storage; fall back to browser locale.
+}
+// Resolve initial locale before createStore() so validation errors on reload use the active language.
+setLocale(resolveLocale(initialLanguage));
+
 const store = createStore();
-// Resolve initial locale without overwriting settings.language when null (system/browser mode).
-setLocale(resolveLocale(store.state.settings.language));
 
 const adapter = new NiimbotAdapter();
 let view = 'edit';

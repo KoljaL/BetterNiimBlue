@@ -1,13 +1,20 @@
 {
-  "version": 3,
   "label": {
     "widthMm": 80,
     "heightMm": 36,
     "cornerRadiusMm": 2,
     "dpi": 203,
-    "marginsMm": { "top": 1, "right": 1, "bottom": 1, "left": 1 }
+    "marginsMm": {
+      "top": 1,
+      "right": 1,
+      "bottom": 1,
+      "left": 1
+    }
   },
-  "print": { "density": 3, "threshold": 128 },
+  "print": {
+    "density": 3,
+    "threshold": 128
+  },
   "elements": [
     {
       "id": "bg-outer",
@@ -21,6 +28,7 @@
       "cornerRadiusMm": 2,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "white",
       "lineStyle": "solid",
       "locked": true
@@ -30,13 +38,14 @@
       "type": "rect",
       "rotationDeg": 0,
       "name": "Schwarze Innenfläche",
-      "x": 1.0,
-      "y": 1.0,
-      "w": 78.0,
-      "h": 34.0,
+      "x": 1,
+      "y": 1,
+      "w": 78,
+      "h": 34,
       "cornerRadiusMm": 1.6,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "black",
       "lineStyle": "solid",
       "locked": true
@@ -52,6 +61,7 @@
       "h": 1.8,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "white",
       "lineStyle": "solid",
       "locked": true
@@ -67,6 +77,7 @@
       "h": 1.8,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "white",
       "lineStyle": "solid",
       "locked": true
@@ -78,10 +89,10 @@
       "name": "Hersteller SUZUKI",
       "x": 5.2,
       "y": 2.4,
-      "w": 39.0,
-      "h": 4.0,
+      "w": 39,
+      "h": 4,
       "value": "SUZUKI MOTOR CO., LTD.",
-      "fontSizePt": 8.0,
+      "fontSizePt": 8,
       "fontFamily": "Roboto, sans-serif",
       "fontWeight": "bold",
       "fontStyle": "normal",
@@ -90,9 +101,10 @@
       "letterSpacingMm": 0,
       "align": "left",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": true,
+      "textColor": "white",
+      "background": "black",
       "paddingMm": 0
     },
     {
@@ -102,8 +114,8 @@
       "name": "Ort HAMAMATSU. JAPAN",
       "x": 45.2,
       "y": 2.4,
-      "w": 30.0,
-      "h": 4.0,
+      "w": 30,
+      "h": 4,
       "value": "HAMAMATSU. JAPAN",
       "fontSizePt": 7.2,
       "fontFamily": "Roboto, sans-serif",
@@ -114,9 +126,10 @@
       "letterSpacingMm": 0,
       "align": "right",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": true,
+      "textColor": "white",
+      "background": "black",
       "paddingMm": 0
     },
     {
@@ -124,9 +137,9 @@
       "type": "text",
       "rotationDeg": 0,
       "name": "Beschriftung Type / Typ",
-      "x": 3.0,
+      "x": 3,
       "y": 7.4,
-      "w": 8.0,
+      "w": 8,
       "h": 5.4,
       "value": "Type\nTyp",
       "fontSizePt": 6.2,
@@ -140,7 +153,8 @@
       "verticalAlign": "middle",
       "lineHeight": 1.1,
       "overflow": "shrink",
-      "inverted": true,
+      "textColor": "white",
+      "background": "black",
       "paddingMm": 0
     },
     {
@@ -150,11 +164,12 @@
       "name": "Feldfläche Type / Typ",
       "x": 11.4,
       "y": 7.5,
-      "w": 14.0,
+      "w": 14,
       "h": 5.2,
       "cornerRadiusMm": 0,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "white",
       "lineStyle": "solid"
     },
@@ -165,7 +180,7 @@
       "name": "Wert Type / Typ",
       "x": 11.9,
       "y": 7.8,
-      "w": 13.0,
+      "w": 13,
       "h": 4.6,
       "value": "",
       "fontSizePt": 7.5,
@@ -177,9 +192,10 @@
       "letterSpacingMm": 0,
       "align": "center",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": false,
+      "textColor": "black",
+      "background": "none",
       "paddingMm": 0
     },
     {
@@ -189,7 +205,7 @@
       "name": "Beschriftung Nº de série / Fz.I.Nr.",
       "x": 27.2,
       "y": 7.4,
-      "w": 14.0,
+      "w": 14,
       "h": 5.4,
       "value": "Nº de série\nFz.I.Nr.",
       "fontSizePt": 6.2,
@@ -203,7 +219,8 @@
       "verticalAlign": "middle",
       "lineHeight": 1.1,
       "overflow": "shrink",
-      "inverted": true,
+      "textColor": "white",
+      "background": "black",
       "paddingMm": 0
     },
     {
@@ -218,6 +235,7 @@
       "cornerRadiusMm": 0,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "white",
       "lineStyle": "solid"
     },
@@ -240,9 +258,10 @@
       "letterSpacingMm": 0,
       "align": "left",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": false,
+      "textColor": "black",
+      "background": "none",
       "paddingMm": 0
     },
     {
@@ -250,7 +269,7 @@
       "type": "text",
       "rotationDeg": 0,
       "name": "Beschriftung Genre",
-      "x": 6.0,
+      "x": 6,
       "y": 14.3,
       "w": 10.6,
       "h": 5.2,
@@ -264,9 +283,10 @@
       "letterSpacingMm": 0,
       "align": "right",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": true,
+      "textColor": "white",
+      "background": "black",
       "paddingMm": 0
     },
     {
@@ -281,6 +301,7 @@
       "cornerRadiusMm": 0,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "white",
       "lineStyle": "solid"
     },
@@ -303,9 +324,10 @@
       "letterSpacingMm": 0,
       "align": "center",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": false,
+      "textColor": "black",
+      "background": "none",
       "paddingMm": 0
     },
     {
@@ -329,7 +351,8 @@
       "verticalAlign": "middle",
       "lineHeight": 1.1,
       "overflow": "shrink",
-      "inverted": true,
+      "textColor": "white",
+      "background": "black",
       "paddingMm": 0
     },
     {
@@ -344,6 +367,7 @@
       "cornerRadiusMm": 0,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "white",
       "lineStyle": "solid"
     },
@@ -366,9 +390,10 @@
       "letterSpacingMm": 0,
       "align": "center",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": false,
+      "textColor": "black",
+      "background": "none",
       "paddingMm": 0
     },
     {
@@ -378,7 +403,7 @@
       "name": "Einheit kg",
       "x": 69.2,
       "y": 14.3,
-      "w": 5.0,
+      "w": 5,
       "h": 5.2,
       "value": "kg",
       "fontSizePt": 6.8,
@@ -390,9 +415,10 @@
       "letterSpacingMm": 0,
       "align": "left",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": true,
+      "textColor": "white",
+      "background": "black",
       "paddingMm": 0
     },
     {
@@ -401,7 +427,7 @@
       "rotationDeg": 0,
       "name": "Beschriftung Cylindrée",
       "x": 3.4,
-      "y": 21.0,
+      "y": 21,
       "w": 14.2,
       "h": 5.2,
       "value": "Cylindrée",
@@ -414,9 +440,10 @@
       "letterSpacingMm": 0,
       "align": "right",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": true,
+      "textColor": "white",
+      "background": "black",
       "paddingMm": 0
     },
     {
@@ -425,12 +452,13 @@
       "rotationDeg": 0,
       "name": "Feldfläche Cylindrée",
       "x": 18.4,
-      "y": 21.0,
+      "y": 21,
       "w": 12.2,
       "h": 5.2,
       "cornerRadiusMm": 0,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "white",
       "lineStyle": "solid"
     },
@@ -453,9 +481,10 @@
       "letterSpacingMm": 0,
       "align": "center",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": false,
+      "textColor": "black",
+      "background": "none",
       "paddingMm": 0
     },
     {
@@ -464,7 +493,7 @@
       "rotationDeg": 0,
       "name": "Einheit cm³",
       "x": 31.2,
-      "y": 21.0,
+      "y": 21,
       "w": 6.8,
       "h": 5.2,
       "value": "cm³",
@@ -477,9 +506,10 @@
       "letterSpacingMm": 0,
       "align": "left",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": true,
+      "textColor": "white",
+      "background": "black",
       "paddingMm": 0
     },
     {
@@ -488,7 +518,7 @@
       "rotationDeg": 0,
       "name": "Beschriftung PVA No.",
       "x": 39.2,
-      "y": 21.0,
+      "y": 21,
       "w": 12.6,
       "h": 5.2,
       "value": "PVA No.",
@@ -501,9 +531,10 @@
       "letterSpacingMm": 0,
       "align": "right",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": true,
+      "textColor": "white",
+      "background": "black",
       "paddingMm": 0
     },
     {
@@ -512,12 +543,13 @@
       "rotationDeg": 0,
       "name": "Feldfläche PVA No.",
       "x": 52.6,
-      "y": 21.0,
+      "y": 21,
       "w": 23.8,
       "h": 5.2,
       "cornerRadiusMm": 0,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "white",
       "lineStyle": "solid"
     },
@@ -540,9 +572,10 @@
       "letterSpacingMm": 0,
       "align": "center",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": false,
+      "textColor": "black",
+      "background": "none",
       "paddingMm": 0
     },
     {
@@ -564,9 +597,10 @@
       "letterSpacingMm": 0,
       "align": "right",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": true,
+      "textColor": "white",
+      "background": "black",
       "paddingMm": 0
     },
     {
@@ -581,6 +615,7 @@
       "cornerRadiusMm": 0,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "white",
       "lineStyle": "solid"
     },
@@ -603,9 +638,10 @@
       "letterSpacingMm": 0,
       "align": "center",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": false,
+      "textColor": "black",
+      "background": "none",
       "paddingMm": 0
     },
     {
@@ -613,7 +649,7 @@
       "type": "text",
       "rotationDeg": 0,
       "name": "Beschriftung OM",
-      "x": 26.0,
+      "x": 26,
       "y": 27.6,
       "w": 5.8,
       "h": 5.2,
@@ -627,9 +663,10 @@
       "letterSpacingMm": 0,
       "align": "left",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": true,
+      "textColor": "white",
+      "background": "black",
       "paddingMm": 0
     },
     {
@@ -639,10 +676,10 @@
       "name": "Beschriftung Nº de homologacion",
       "x": 32.8,
       "y": 27.6,
-      "w": 25.0,
+      "w": 25,
       "h": 5.2,
       "value": "Nº de homologacion",
-      "fontSizePt": 6.0,
+      "fontSizePt": 6,
       "fontFamily": "Roboto, sans-serif",
       "fontWeight": "bold",
       "fontStyle": "normal",
@@ -651,9 +688,10 @@
       "letterSpacingMm": 0,
       "align": "right",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": true,
+      "textColor": "white",
+      "background": "black",
       "paddingMm": 0
     },
     {
@@ -668,6 +706,7 @@
       "cornerRadiusMm": 0,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "white",
       "lineStyle": "solid"
     },
@@ -690,9 +729,10 @@
       "letterSpacingMm": 0,
       "align": "center",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": false,
+      "textColor": "black",
+      "background": "none",
       "paddingMm": 0
     }
   ]

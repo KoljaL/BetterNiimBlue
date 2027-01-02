@@ -58,9 +58,18 @@ test('template and records persist; a corrupt template falls back to the preset'
   const reloaded = createStore({ storage });
   assert.equal(reloaded.state.template.label.widthMm, 45);
   assert.deepEqual(reloaded.state.records, [{ titel: 'x' }]);
-  const broken = createStore({ storage: memoryStorage({ 'bnb.template': '{"version":1}' }) });
+  const brokenStorage = memoryStorage({
+    'bnb.template': '{"version":3}',
+    'bnb.activeDraft': JSON.stringify({ source: { kind: 'user', templateId: 'old' }, name: 'Old', dirty: true }),
+  });
+  const broken = createStore({ storage: brokenStorage });
   assert.ok(broken.state.loadError);
   assert.equal(broken.state.template.label.widthMm, 50);
+  assert.equal(broken.isDirtySinceExplicitSave, false);
+  assert.equal(broken.activeDraftMeta.source.kind, 'free');
+  // Subsequent reload does not repeat the error for the already-cleared invalid template.
+  const nextReload = createStore({ storage: brokenStorage });
+  assert.equal(nextReload.state.loadError, null);
 });
 
 test('locked elements stay put and groups with a locked member do not split', () => {

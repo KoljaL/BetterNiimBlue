@@ -46,7 +46,6 @@ This valid minimal example is enough for a simple template. Save it as
 
 ```json
 {
-  "version": 3,
   "label": {
     "widthMm": 50,
     "heightMm": 30,
@@ -64,7 +63,9 @@ This valid minimal example is enough for a simple template. Save it as
       "fontSizePt": 11,
       "fontFamily": "Arial, Helvetica, sans-serif",
       "align": "left",
-      "overflow": "shrink"
+      "overflow": "shrink",
+      "textColor": "black",
+      "background": "none"
     }
   ]
 }
@@ -104,7 +105,6 @@ the sample records further below:
 
 ```json
 {
-  "version": 3,
   "label": {
     "widthMm": 50,
     "heightMm": 30,
@@ -123,6 +123,7 @@ the sample records further below:
       "cornerRadiusMm": 1.5,
       "strokeWidthMm": 0.35,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "none",
       "lineStyle": "solid",
       "locked": true
@@ -146,7 +147,8 @@ the sample records further below:
       "verticalAlign": "middle",
       "lineHeight": 1.2,
       "overflow": "shrink",
-      "inverted": false,
+      "textColor": "black",
+      "background": "none",
       "paddingMm": 0.5
     },
     {
@@ -156,6 +158,7 @@ the sample records further below:
       "name": "",
       "x1": 3, "y1": 12, "x2": 47, "y2": 12,
       "strokeWidthMm": 0.25,
+      "strokeColor": "black",
       "lineStyle": "solid"
     },
     {
@@ -198,6 +201,9 @@ the sample records further below:
   such as raster images, EAN, or separate group objects. Only `svg` is used for
   vector graphics and symbols.
 - Validation collects errors with field paths and rejects the entire template.
+  It intentionally does **not** migrate legacy templates: any template with a
+  `version` field or a text element containing `inverted` is rejected with an
+  error message, and required color/background fields must be stated explicitly.
   It does not check whether elements stay inside the label bounds or whether
   codes are physically scannable. Verify in preview and with a test print.
 
@@ -205,11 +211,14 @@ the sample records further below:
 
 | Field | Required / Default | Type and meaning |
 | --- | --- | --- |
-| `version` | Required | Integer `3` only; missing or other versions are rejected. |
 | `label` | Required | Object with label dimensions and margins. |
 | `print` | optional, see below | Object with print settings. |
 | `elements` | Required | Array of element objects; `[]` is allowed. Order is draw order: later elements render above earlier ones. |
 | `layout` | optional | Multi-label layout with carrier size and grid; defaults to `mode: "single"`. |
+
+> **Breaking change:** The root `version` field has been removed. There is only
+> one template format with no automatic migration or legacy raster mode. Old
+> template files containing `version` or text `inverted` are rejected on import.
 
 ### `layout`
 
@@ -306,8 +315,12 @@ In addition to common fields and box fields:
 | `verticalAlign` | `"top"` | `top`, `middle`, or `bottom`; vertical alignment. |
 | `lineHeight` | `1.2` | Number ≥ 0.8; multiplier relative to font size. |
 | `overflow` | Required | `clip`, `wrap`, `shrink`, or `warn`; see below. |
-| `inverted` | `false` | Boolean; renders white text on a black rectangle. |
-| `paddingMm` | `0.5` | Number ≥ 0; expands only the black background rectangle for inverted text, not the text box. |
+| `textColor` | Required | `black` or `white`; text color including underline. White is unprinted on thermal stock. |
+| `background` | Required | `none` (shown as “Transparent”), `white`, or `black`; text box background. White covers underlying layers; `none` lets them show through. |
+| `paddingMm` | `0.5` | Number ≥ 0; expands only the background rectangle when `background` is `black` or `white`, not the text box. |
+
+The legacy text field `inverted` is no longer supported and is rejected on
+import. White-on-white and black-on-black combinations are permitted.
 
 - `clip`: no automatic wrapping; content is clipped at the box edge.
 - `wrap`: automatic wrapping with long words split across lines; excess lines are
@@ -324,9 +337,10 @@ In addition to common fields and box fields:
 | Field | Required / Default | Type and meaning |
 | --- | --- | --- |
 | `cornerRadiusMm` | `0` | Number ≥ 0; rectangle corner radius. Clamped to half the shorter side when rendering. |
-| `strokeWidthMm` | Required | Number ≥ 0; black border width. `0` means no border. |
+| `strokeWidthMm` | Required | Number ≥ 0; border width. `0` means no border. |
 | `strokeAlign` | Required | `center`, `inside`, or `outside`; border position relative to the box edge. |
-| `fill` | Required | `none` (transparent), `black`, or `white`. |
+| `strokeColor` | Required | `black` or `white`; outline color (independent of `fill`). |
+| `fill` | Required | `none` (shown as “Transparent”), `white`, or `black`; interior background. |
 | `lineStyle` | `"solid"` | `solid`, `dashed`, or `dotted`; border stroke pattern. |
 
 ### `line`
@@ -337,7 +351,8 @@ Lines do **not** use box fields; they use two endpoints:
 | --- | --- | --- |
 | `x1`, `y1` | Required | Finite numbers; start point in mm. |
 | `x2`, `y2` | Required | Finite numbers; end point in mm. |
-| `strokeWidthMm` | Required | Number > 0; black stroke width in mm. |
+| `strokeWidthMm` | Required | Number > 0; stroke width in mm. |
+| `strokeColor` | Required | `black` or `white`; line color. |
 | `lineStyle` | `"solid"` | `solid`, `dashed`, or `dotted`; fixed pixel dash pattern. |
 
 ### `ellipse`
@@ -346,9 +361,10 @@ Ellipses use box fields and form a circle when width equals height:
 
 | Field | Required / Default | Type and meaning |
 | --- | --- | --- |
-| `strokeWidthMm` | `0.35` | Number ≥ 0; black outline width. `0` hides the outline. |
+| `strokeWidthMm` | `0.35` | Number ≥ 0; outline width. `0` hides the outline. |
 | `strokeAlign` | `"inside"` | `center`, `inside`, or `outside`; outline position relative to the box edge. |
-| `fill` | `"none"` | `none` (transparent), `black`, or `white`. |
+| `strokeColor` | Required | `black` or `white`; outline color (independent of `fill`). |
+| `fill` | Required | `none` (shown as “Transparent”), `white`, or `black`; interior background. |
 | `lineStyle` | `"solid"` | `solid`, `dashed`, or `dotted`; outline stroke pattern. |
 
 ### `qr`
@@ -392,7 +408,15 @@ In addition to common fields and box fields:
 | `svgData` | Required | Non-empty string with safe vector SVG (re-sanitized on import and load). |
 | `mode` | `"threshold"` | Only `"threshold"` (1-bit threshold rasterization). |
 | `threshold` | `128` | Integer 1–254; brightness cutoff for black-and-white conversion. |
-| `invert` | `false` | Boolean; swaps black and white after thresholding. |
+| `background` | Required | `none` (shown as “Transparent”), `white`, or `black`; element box background drawn separately beneath the graphic. New elements default to `"white"`. |
+| `invert` | `false` | Boolean; swaps opaque black and white graphic pixels only. Transparent pixels and `background` stay unchanged. |
+
+Rasterization rules:
+
+- The SVG is rendered onto a **transparent** canvas before thresholding.
+- Deterministic 1-bit alpha cutoff: alpha `< 128` becomes transparent; alpha `>= 128` becomes opaque black or white (semi-transparent edges are approximated at this cutoff).
+- Explicit white regions inside the SVG remain opaque white and cover layers beneath them even when `background` is `"none"`.
+- If rasterization fails, PNG export and printing abort with an error message instead of outputting an incomplete image.
 
 Security and format limits for `svgData`:
 

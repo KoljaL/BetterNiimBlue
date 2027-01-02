@@ -1,5 +1,4 @@
 {
-  "version": 3,
   "label": {
     "widthMm": 23,
     "heightMm": 13,
@@ -49,6 +48,7 @@
       "cornerRadiusMm": 0.8,
       "strokeWidthMm": 0.3,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "none",
       "lineStyle": "solid"
     },
@@ -75,7 +75,8 @@
       "verticalAlign": "middle",
       "lineHeight": 1.2,
       "overflow": "shrink",
-      "inverted": false,
+      "textColor": "black",
+      "background": "none",
       "paddingMm": 0.5
     },
     {
@@ -90,6 +91,7 @@
       "x2": 21.5,
       "y2": 4.9,
       "strokeWidthMm": 0.2,
+      "strokeColor": "black",
       "lineStyle": "solid"
     },
     {
@@ -115,7 +117,8 @@
       "verticalAlign": "middle",
       "lineHeight": 1.2,
       "overflow": "shrink",
-      "inverted": false,
+      "textColor": "black",
+      "background": "none",
       "paddingMm": 0.5
     },
     {
@@ -141,7 +144,8 @@
       "verticalAlign": "middle",
       "lineHeight": 1.2,
       "overflow": "shrink",
-      "inverted": false,
+      "textColor": "black",
+      "background": "none",
       "paddingMm": 0.5
     }
   ]

@@ -1,5 +1,4 @@
 {
-  "version": 3,
   "label": {
     "widthMm": 50,
     "heightMm": 30,
@@ -49,6 +48,7 @@
       "cornerRadiusMm": 2,
       "strokeWidthMm": 0.4,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "none",
       "lineStyle": "solid"
     },
@@ -75,7 +75,8 @@
       "verticalAlign": "middle",
       "lineHeight": 1.2,
       "overflow": "shrink",
-      "inverted": false,
+      "textColor": "black",
+      "background": "none",
       "paddingMm": 0.5
     },
     {
@@ -90,6 +91,7 @@
       "x2": 47,
       "y2": 7.6,
       "strokeWidthMm": 0.25,
+      "strokeColor": "black",
       "lineStyle": "solid"
     },
     {
@@ -115,7 +117,8 @@
       "verticalAlign": "middle",
       "lineHeight": 1.2,
       "overflow": "shrink",
-      "inverted": false,
+      "textColor": "black",
+      "background": "none",
       "paddingMm": 0.5
     },
     {
@@ -141,7 +144,8 @@
       "verticalAlign": "middle",
       "lineHeight": 1.2,
       "overflow": "shrink",
-      "inverted": false,
+      "textColor": "black",
+      "background": "none",
       "paddingMm": 0.5
     },
     {
@@ -167,7 +171,8 @@
       "verticalAlign": "middle",
       "lineHeight": 1.2,
       "overflow": "shrink",
-      "inverted": false,
+      "textColor": "black",
+      "background": "none",
       "paddingMm": 0.5
     },
     {
@@ -193,7 +198,8 @@
       "verticalAlign": "middle",
       "lineHeight": 1.2,
       "overflow": "shrink",
-      "inverted": false,
+      "textColor": "black",
+      "background": "none",
       "paddingMm": 0.5
     },
     {

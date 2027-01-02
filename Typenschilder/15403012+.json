@@ -1,13 +1,20 @@
 {
-  "version": 3,
   "label": {
     "widthMm": 70,
     "heightMm": 40,
     "cornerRadiusMm": 2,
     "dpi": 203,
-    "marginsMm": { "top": 1.5, "right": 1.5, "bottom": 1.5, "left": 1.5 }
+    "marginsMm": {
+      "top": 1.5,
+      "right": 1.5,
+      "bottom": 1.5,
+      "left": 1.5
+    }
   },
-  "print": { "density": 3, "threshold": 128 },
+  "print": {
+    "density": 3,
+    "threshold": 128
+  },
   "elements": [
     {
       "id": "bg-outer",
@@ -21,6 +28,7 @@
       "cornerRadiusMm": 2,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "white",
       "lineStyle": "solid",
       "locked": true
@@ -37,6 +45,7 @@
       "cornerRadiusMm": 2.8,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "black",
       "lineStyle": "solid",
       "locked": true
@@ -46,12 +55,13 @@
       "type": "ellipse",
       "rotationDeg": 0,
       "name": "Bohrung oben links",
-      "x": 1.0,
-      "y": 1.0,
+      "x": 1,
+      "y": 1,
       "w": 1.4,
       "h": 1.4,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "black",
       "lineStyle": "solid",
       "locked": true
@@ -62,11 +72,12 @@
       "rotationDeg": 0,
       "name": "Bohrung oben rechts",
       "x": 67.6,
-      "y": 1.0,
+      "y": 1,
       "w": 1.4,
       "h": 1.4,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "black",
       "lineStyle": "solid",
       "locked": true
@@ -76,12 +87,13 @@
       "type": "ellipse",
       "rotationDeg": 0,
       "name": "Bohrung unten links",
-      "x": 1.0,
+      "x": 1,
       "y": 37.6,
       "w": 1.4,
       "h": 1.4,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "black",
       "lineStyle": "solid",
       "locked": true
@@ -97,6 +109,7 @@
       "h": 1.4,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "black",
       "lineStyle": "solid",
       "locked": true
@@ -112,6 +125,7 @@
       "h": 9.8,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "white",
       "lineStyle": "solid"
     },
@@ -126,6 +140,7 @@
       "h": 9.8,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "white",
       "lineStyle": "solid"
     },
@@ -148,9 +163,10 @@
       "letterSpacingMm": 0,
       "align": "right",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": true,
+      "textColor": "white",
+      "background": "black",
       "paddingMm": 0
     },
     {
@@ -158,9 +174,9 @@
       "type": "text",
       "rotationDeg": 0,
       "name": "Überschrift Kramer",
-      "x": 24.0,
-      "y": 3.0,
-      "w": 22.0,
+      "x": 24,
+      "y": 3,
+      "w": 22,
       "h": 9.2,
       "value": "Kramer",
       "fontSizePt": 22,
@@ -172,9 +188,10 @@
       "letterSpacingMm": 0,
       "align": "center",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": true,
+      "textColor": "white",
+      "background": "black",
       "paddingMm": 0
     },
     {
@@ -196,9 +213,10 @@
       "letterSpacingMm": 0,
       "align": "left",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": true,
+      "textColor": "white",
+      "background": "black",
       "paddingMm": 0
     },
     {
@@ -208,7 +226,7 @@
       "name": "Werksangabe",
       "x": 13.5,
       "y": 12.9,
-      "w": 43.0,
+      "w": 43,
       "h": 3.8,
       "value": "Werk Gutmadingen/Baden Werk Überlingen/Bodensee",
       "fontSizePt": 6.2,
@@ -220,9 +238,10 @@
       "letterSpacingMm": 0,
       "align": "center",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": true,
+      "textColor": "white",
+      "background": "black",
       "paddingMm": 0
     },
     {
@@ -232,7 +251,7 @@
       "name": "Beschriftung TYPE",
       "x": 4.8,
       "y": 21.4,
-      "w": 14.0,
+      "w": 14,
       "h": 3.6,
       "value": "TYPE",
       "fontSizePt": 7.2,
@@ -244,9 +263,10 @@
       "letterSpacingMm": 0,
       "align": "left",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": true,
+      "textColor": "white",
+      "background": "black",
       "paddingMm": 0
     },
     {
@@ -261,6 +281,7 @@
       "cornerRadiusMm": 0,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "white",
       "lineStyle": "solid"
     },
@@ -283,9 +304,10 @@
       "letterSpacingMm": 0,
       "align": "left",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": false,
+      "textColor": "black",
+      "background": "none",
       "paddingMm": 0
     },
     {
@@ -295,7 +317,7 @@
       "name": "Beschriftung BAUJAHR",
       "x": 4.8,
       "y": 26.4,
-      "w": 14.0,
+      "w": 14,
       "h": 3.6,
       "value": "BAUJAHR",
       "fontSizePt": 7.2,
@@ -307,9 +329,10 @@
       "letterSpacingMm": 0,
       "align": "left",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": true,
+      "textColor": "white",
+      "background": "black",
       "paddingMm": 0
     },
     {
@@ -324,6 +347,7 @@
       "cornerRadiusMm": 0,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "white",
       "lineStyle": "solid"
     },
@@ -346,9 +370,10 @@
       "letterSpacingMm": 0,
       "align": "left",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": false,
+      "textColor": "black",
+      "background": "none",
       "paddingMm": 0
     },
     {
@@ -370,9 +395,10 @@
       "letterSpacingMm": 0,
       "align": "left",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": true,
+      "textColor": "white",
+      "background": "black",
       "paddingMm": 0
     },
     {
@@ -387,6 +413,7 @@
       "cornerRadiusMm": 0,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "white",
       "lineStyle": "solid"
     },
@@ -409,9 +436,10 @@
       "letterSpacingMm": 0,
       "align": "left",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": false,
+      "textColor": "black",
+      "background": "none",
       "paddingMm": 0
     },
     {
@@ -419,7 +447,7 @@
       "type": "text",
       "rotationDeg": 0,
       "name": "Beschriftung ACHSDR. v/h",
-      "x": 37.0,
+      "x": 37,
       "y": 21.4,
       "w": 13.8,
       "h": 3.6,
@@ -433,9 +461,10 @@
       "letterSpacingMm": 0,
       "align": "left",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": true,
+      "textColor": "white",
+      "background": "black",
       "paddingMm": 0
     },
     {
@@ -450,6 +479,7 @@
       "cornerRadiusMm": 0,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "white",
       "lineStyle": "solid"
     },
@@ -472,9 +502,10 @@
       "letterSpacingMm": 0,
       "align": "left",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": false,
+      "textColor": "black",
+      "background": "none",
       "paddingMm": 0
     },
     {
@@ -482,7 +513,7 @@
       "type": "text",
       "rotationDeg": 0,
       "name": "Beschriftung ZUL. GES. GEW.",
-      "x": 37.0,
+      "x": 37,
       "y": 26.4,
       "w": 13.8,
       "h": 3.6,
@@ -496,9 +527,10 @@
       "letterSpacingMm": 0,
       "align": "left",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": true,
+      "textColor": "white",
+      "background": "black",
       "paddingMm": 0
     },
     {
@@ -513,6 +545,7 @@
       "cornerRadiusMm": 0,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "white",
       "lineStyle": "solid"
     },
@@ -535,9 +568,10 @@
       "letterSpacingMm": 0,
       "align": "left",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": false,
+      "textColor": "black",
+      "background": "none",
       "paddingMm": 0
     },
     {
@@ -545,7 +579,7 @@
       "type": "text",
       "rotationDeg": 0,
       "name": "Beschriftung PS",
-      "x": 37.0,
+      "x": 37,
       "y": 31.4,
       "w": 13.8,
       "h": 3.6,
@@ -559,9 +593,10 @@
       "letterSpacingMm": 0,
       "align": "left",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": true,
+      "textColor": "white",
+      "background": "black",
       "paddingMm": 0
     },
     {
@@ -576,6 +611,7 @@
       "cornerRadiusMm": 0,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "white",
       "lineStyle": "solid"
     },
@@ -598,9 +634,10 @@
       "letterSpacingMm": 0,
       "align": "left",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": false,
+      "textColor": "black",
+      "background": "none",
       "paddingMm": 0
     }
   ]

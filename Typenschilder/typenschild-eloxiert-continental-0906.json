@@ -1,13 +1,20 @@
 {
-  "version": 3,
   "label": {
     "widthMm": 70,
     "heightMm": 40,
     "cornerRadiusMm": 2.5,
     "dpi": 203,
-    "marginsMm": { "top": 1.5, "right": 1.5, "bottom": 1.5, "left": 1.5 }
+    "marginsMm": {
+      "top": 1.5,
+      "right": 1.5,
+      "bottom": 1.5,
+      "left": 1.5
+    }
   },
-  "print": { "density": 3, "threshold": 128 },
+  "print": {
+    "density": 3,
+    "threshold": 128
+  },
   "elements": [
     {
       "id": "bg-outer",
@@ -21,6 +28,7 @@
       "cornerRadiusMm": 2.5,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "white",
       "lineStyle": "solid",
       "locked": true
@@ -37,6 +45,7 @@
       "cornerRadiusMm": 1.8,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "black",
       "lineStyle": "solid",
       "locked": true
@@ -52,6 +61,7 @@
       "h": 2.6,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "white",
       "lineStyle": "solid",
       "locked": true
@@ -67,6 +77,7 @@
       "h": 1.2,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "black",
       "lineStyle": "solid",
       "locked": true
@@ -82,6 +93,7 @@
       "h": 2.6,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "white",
       "lineStyle": "solid",
       "locked": true
@@ -97,6 +109,7 @@
       "h": 1.2,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "black",
       "lineStyle": "solid",
       "locked": true
@@ -112,6 +125,7 @@
       "h": 2.6,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "white",
       "lineStyle": "solid",
       "locked": true
@@ -127,6 +141,7 @@
       "h": 1.2,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "black",
       "lineStyle": "solid",
       "locked": true
@@ -142,6 +157,7 @@
       "h": 2.6,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "white",
       "lineStyle": "solid",
       "locked": true
@@ -157,6 +173,7 @@
       "h": 1.2,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "black",
       "lineStyle": "solid",
       "locked": true
@@ -180,9 +197,10 @@
       "letterSpacingMm": 0,
       "align": "right",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": true,
+      "textColor": "white",
+      "background": "black",
       "paddingMm": 0
     },
     {
@@ -196,6 +214,7 @@
       "h": 5.2,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "white",
       "lineStyle": "solid"
     },
@@ -218,9 +237,10 @@
       "letterSpacingMm": 0,
       "align": "center",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": true,
+      "textColor": "white",
+      "background": "black",
       "paddingMm": 0
     },
     {
@@ -235,6 +255,7 @@
       "cornerRadiusMm": 0,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "white",
       "lineStyle": "solid"
     },
@@ -257,9 +278,10 @@
       "letterSpacingMm": 0,
       "align": "left",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": false,
+      "textColor": "black",
+      "background": "none",
       "paddingMm": 0
     },
     {
@@ -281,9 +303,10 @@
       "letterSpacingMm": 0,
       "align": "left",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": false,
+      "textColor": "black",
+      "background": "none",
       "paddingMm": 0
     },
     {
@@ -293,7 +316,7 @@
       "name": "Wert Type",
       "x": 32.8,
       "y": 17.6,
-      "w": 30.0,
+      "w": 30,
       "h": 3.8,
       "value": "",
       "fontSizePt": 7.6,
@@ -305,9 +328,10 @@
       "letterSpacingMm": 0,
       "align": "left",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": false,
+      "textColor": "black",
+      "background": "none",
       "paddingMm": 0
     },
     {
@@ -322,6 +346,7 @@
       "cornerRadiusMm": 0,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "white",
       "lineStyle": "solid"
     },
@@ -344,9 +369,10 @@
       "letterSpacingMm": 0,
       "align": "left",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": false,
+      "textColor": "black",
+      "background": "none",
       "paddingMm": 0
     },
     {
@@ -368,9 +394,10 @@
       "letterSpacingMm": 0,
       "align": "left",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": false,
+      "textColor": "black",
+      "background": "none",
       "paddingMm": 0
     },
     {
@@ -380,11 +407,12 @@
       "name": "Feldfläche Baujahr",
       "x": 6.2,
       "y": 27.6,
-      "w": 23.0,
+      "w": 23,
       "h": 4.2,
       "cornerRadiusMm": 0,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "white",
       "lineStyle": "solid"
     },
@@ -407,9 +435,10 @@
       "letterSpacingMm": 0,
       "align": "left",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": false,
+      "textColor": "black",
+      "background": "none",
       "paddingMm": 0
     },
     {
@@ -417,7 +446,7 @@
       "type": "text",
       "rotationDeg": 0,
       "name": "Wert Baujahr",
-      "x": 21.0,
+      "x": 21,
       "y": 27.8,
       "w": 7.4,
       "h": 3.8,
@@ -431,9 +460,10 @@
       "letterSpacingMm": 0,
       "align": "left",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": false,
+      "textColor": "black",
+      "background": "none",
       "paddingMm": 0
     },
     {
@@ -448,6 +478,7 @@
       "cornerRadiusMm": 0,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "white",
       "lineStyle": "solid"
     },
@@ -470,9 +501,10 @@
       "letterSpacingMm": 0,
       "align": "left",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": false,
+      "textColor": "black",
+      "background": "none",
       "paddingMm": 0
     },
     {
@@ -480,7 +512,7 @@
       "type": "text",
       "rotationDeg": 0,
       "name": "Wert Projekt-Nr.",
-      "x": 49.0,
+      "x": 49,
       "y": 27.8,
       "w": 13.8,
       "h": 3.8,
@@ -494,9 +526,10 @@
       "letterSpacingMm": 0,
       "align": "left",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": false,
+      "textColor": "black",
+      "background": "none",
       "paddingMm": 0
     },
     {
@@ -511,6 +544,7 @@
       "cornerRadiusMm": 0,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "white",
       "lineStyle": "solid"
     },
@@ -533,9 +567,10 @@
       "letterSpacingMm": 0,
       "align": "left",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": false,
+      "textColor": "black",
+      "background": "none",
       "paddingMm": 0
     },
     {
@@ -543,7 +578,7 @@
       "type": "text",
       "rotationDeg": 0,
       "name": "Wert Ident.-Nr.",
-      "x": 24.0,
+      "x": 24,
       "y": 32.9,
       "w": 38.8,
       "h": 3.8,
@@ -557,9 +592,10 @@
       "letterSpacingMm": 0,
       "align": "left",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": false,
+      "textColor": "black",
+      "background": "none",
       "paddingMm": 0
     }
   ]

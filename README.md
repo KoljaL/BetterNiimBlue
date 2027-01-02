@@ -91,13 +91,13 @@ BetterNiimBlue designs labels for NIIMBOT printers directly in the browser. Open
 
 Opening the HTML file directly (file://) does not work because of ES modules. Safari and Firefox do not support the required printer interfaces.
 
-Choose a label size at the top and click **New ▾**. The size is applied when creating the starter template with sample elements; the current template is replaced, but you can restore it with **Undo**.
+Click **New ▾** to create a blank template in a preset format or reopen one of your recent drafts. Creating a new template replaces the current draft (after confirmation if there are unsaved changes).
 
 Adjust the sample elements or add text, rectangles, ellipses, lines, QR codes, Code 128 barcodes, symbols, or SVG graphics.
 
-Click **Templates** in the header (or **Template Gallery …** in the menu) to open the Template Gallery with live previews, format filters (**All**, “50 × 30”, “2 × 25 × 30”, “Custom”), and the option to save the current template locally in the browser.
+Click **Templates** in the header to browse your custom templates and built-in system templates with live previews and format filters (**All**, “50 × 30”, “2 × 25 × 30”, “Custom”). Custom templates appear above system templates and are stored locally in this browser.
 
-Existing names can be overwritten after confirmation; individual custom templates can be deleted directly inside the gallery.
+Custom templates can be renamed inline, overwritten after confirmation, deleted (along with linked recent drafts), or imported as JSON files (single or multi-select).
 
 Double templates use multiple mode: set copies to 2 for two identical labels, or print two records. A single label leaves the second slot empty.
 
@@ -117,19 +117,19 @@ The light/dark icon saves your appearance locally without changing the label or 
 
 ### Templates, Records & Safe Storage
 
-**Open** opens a file picker for a JSON label template. **Save** downloads the current template as a JSON file, without records or calibration.
+**Open** lets you pick one or more JSON label template files. A single file is saved as a custom template and opened in the editor; multiple files are imported directly into Custom templates without replacing your current working draft. Duplicate names receive a unique suffix instead of overwriting existing templates.
 
-Export important templates regularly as backups; Ctrl/Cmd+S runs the same export.
+**Save ▾** offers **Save as custom template (browser)** (local browser storage) and **Export as JSON** (downloads a JSON backup file without records or calibration; Ctrl/Cmd+S).
 
-You can drag a template JSON, a record file (.json, .csv, .tsv, .txt), or a vector SVG file (.svg) into the window. A JSON object is treated as a template, and a JSON array as a record list.
+You can drag template JSON files, a record file (.json, .csv, .tsv, .txt), or a vector SVG file (.svg) into the window. A JSON object is treated as a template, and a JSON array as a record list.
 
-Raster images such as PNG, JPG, GIF, WebP, BMP, or TIFF are rejected on import. Invalid contents are rejected with an error message.
+Raster images such as PNG, JPG, GIF, WebP, BMP, or TIFF are rejected on import. Legacy templates containing “version” or text “inverted” are intentionally rejected with an error message.
 
 The full template and record format with examples is documented in JSON-Import.md in the repository.
 
-Your template, custom gallery templates, records, settings, calibration, and last paired Bluetooth device are stored in this browser’s LocalStorage. This is not an external backup: clearing browser data deletes it, and other browsers or devices do not share it.
+Your active draft, recent drafts, custom templates, records, settings, calibration, and last paired Bluetooth device are stored in this browser’s LocalStorage. Autosave keeps your draft locally and updates the status indicator, but it does not replace an explicit save or export backup. When leaving a modified draft, you can choose to save it as a custom template, discard changes, or cancel.
 
-If storage is blocked or full, a warning appears. Custom gallery templates store only the template JSON, not records, calibration, or print history.
+If storage is blocked or full, a warning appears. Custom templates store only the template JSON, not records, calibration, or print history.
 
 ### Settings, Language & Tooltips
 
@@ -212,13 +212,13 @@ Resolution in dpi controls pixel conversion and should match the printer. Margin
 
 With a selection, you can set a readable **Name** for the layer list and rotate the element via **Rotation** in 90° steps (0°, 90°, 180°, 270°) around its center. X and Y position from the top-left corner; Width and Height define the element box.
 
-Lines use their two endpoint coordinates instead. Rectangles support corner radius, stroke width, stroke alignment, fill, and solid, dashed, or dotted outlines.
+Lines use their two endpoint coordinates and support **Line color** (Black or White) plus solid, dashed, or dotted styles. Rectangles support corner radius, stroke width (0 hides the stroke), stroke alignment, **Stroke color**, **Background**, and solid, dashed, or dotted outlines.
 
-Ellipses use width and height as ovals or circles and support stroke alignment, fill, and solid, dashed, or dotted outlines. Lines likewise support solid, dashed, and dotted styles.
+Ellipses use width and height as ovals or circles and support stroke width (0 hides the stroke), stroke alignment, **Stroke color**, **Background**, and solid, dashed, or dotted outlines.
 
-**None** fill lets the background show through; White covers elements behind it.
+**Transparent** background lets underlying layers show through; White means unprinted on thermal stock and covers layers underneath. White-on-white and black-on-black are allowed.
 
-Text provides content, font size in points, font family, normal or bold weight, plus optional italic, underline, and **Inverted (white on black)** (white text on a black box with configurable padding). Case transform can convert text to uppercase or lowercase after placeholder substitution.
+Text provides content, font size in points, font family, normal or bold weight, italic, underline, **Text color** (including underline), **Background** (Transparent, White, or Black with configurable padding), and case transform.
 
 Letter spacing is configurable from 0 to 5 mm and is accounted for during measurement and wrapping. Horizontal/vertical alignment and line height control placement.
 
@@ -238,13 +238,13 @@ Date, month, and year use the print run date. These system fields do not require
 
 Missing standard fields trigger a warning. Record arrows at the bottom change the preview without altering the template.
 
-**\+ Symbol** opens the built-in royalty-free pictogram library with search and a toggle between white and black preview backgrounds. Clicking inserts the symbol centered as an SVG element; on a black background it is automatically inverted.
+**\+ Symbol** opens the built-in royalty-free pictogram library with search and a toggle between white and black preview backgrounds. Clicking inserts the symbol as an SVG element matching the chosen preview (white preview = white background without swap; black preview = black background with swap enabled). Both settings remain independently editable afterward.
 
 **\+ SVG** (or dragging a .svg file) imports local vector logos. The app validates every SVG via a strict allowlist: scripts, event attributes, inline styles, embedded raster images (&lt;image&gt;), external references, filters, animations, and &lt;text&gt; elements are rejected.
 
 Convert text to paths before importing. Maximum size is 2 MB, 100,000 characters, and a viewBox up to 5,000 units per axis.
 
-Preview, Print simulation, PNG export, and printing all share the same 1-bit raster image (longest edge max. 600 px) with configurable threshold (1–254) and invert option.
+Preview, Print simulation, PNG export, and printing all share the same deterministic 1-bit raster image (longest edge max. 600 px) with configurable threshold (1–254), **Background** (Transparent, White, or Black), and **Swap black and white**. Pixels with alpha &lt; 128 become transparent; alpha &gt;= 128 become opaque black or white. Color swap affects only opaque graphic pixels, never transparency or the chosen background. If an SVG fails to rasterize, PNG export and printing abort with an error message.
 
 Invalid numeric entries are highlighted in red and ignored. Leaving the field restores the last valid value.
 

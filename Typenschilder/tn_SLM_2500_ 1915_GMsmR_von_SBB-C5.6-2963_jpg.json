@@ -1,13 +1,20 @@
 {
-  "version": 3,
   "label": {
     "widthMm": 90,
     "heightMm": 38,
     "cornerRadiusMm": 2,
     "dpi": 203,
-    "marginsMm": { "top": 1.5, "right": 1.5, "bottom": 1.5, "left": 1.5 }
+    "marginsMm": {
+      "top": 1.5,
+      "right": 1.5,
+      "bottom": 1.5,
+      "left": 1.5
+    }
   },
-  "print": { "density": 3, "threshold": 128 },
+  "print": {
+    "density": 3,
+    "threshold": 128
+  },
   "elements": [
     {
       "id": "bg-outer",
@@ -21,6 +28,7 @@
       "cornerRadiusMm": 2,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "white",
       "lineStyle": "solid",
       "locked": true
@@ -37,6 +45,7 @@
       "cornerRadiusMm": 4.2,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "black",
       "lineStyle": "solid",
       "locked": true
@@ -52,6 +61,7 @@
       "h": 1.8,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "black",
       "lineStyle": "solid",
       "locked": true
@@ -67,6 +77,7 @@
       "h": 1.8,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "black",
       "lineStyle": "solid",
       "locked": true
@@ -82,6 +93,7 @@
       "h": 1.8,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "black",
       "lineStyle": "solid",
       "locked": true
@@ -97,6 +109,7 @@
       "h": 1.8,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "black",
       "lineStyle": "solid",
       "locked": true
@@ -106,9 +119,9 @@
       "type": "text",
       "rotationDeg": 0,
       "name": "Zeile 1 SCHWEIZERISCHE",
-      "x": 8.0,
+      "x": 8,
       "y": 3.4,
-      "w": 74.0,
+      "w": 74,
       "h": 8.6,
       "value": "SCHWEIZERISCHE",
       "fontSizePt": 18.5,
@@ -120,9 +133,10 @@
       "letterSpacingMm": 0.4,
       "align": "center",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": true,
+      "textColor": "white",
+      "background": "black",
       "paddingMm": 0
     },
     {
@@ -131,7 +145,7 @@
       "rotationDeg": 0,
       "name": "Zeile 2 LOCOMOTIV- & MASCHINEN-FABRIK",
       "x": 4.2,
-      "y": 13.0,
+      "y": 13,
       "w": 81.6,
       "h": 8.2,
       "value": "LOCOMOTIV- & MASCHINEN-FABRIK",
@@ -144,9 +158,10 @@
       "letterSpacingMm": 0.1,
       "align": "center",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": true,
+      "textColor": "white",
+      "background": "black",
       "paddingMm": 0
     },
     {
@@ -168,9 +183,10 @@
       "letterSpacingMm": 0,
       "align": "left",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": true,
+      "textColor": "white",
+      "background": "black",
       "paddingMm": 0
     },
     {
@@ -192,9 +208,10 @@
       "letterSpacingMm": 0.1,
       "align": "center",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": true,
+      "textColor": "white",
+      "background": "black",
       "paddingMm": 0
     },
     {
@@ -216,9 +233,10 @@
       "letterSpacingMm": 0.2,
       "align": "right",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": true,
+      "textColor": "white",
+      "background": "black",
       "paddingMm": 0
     }
   ]

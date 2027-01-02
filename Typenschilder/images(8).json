@@ -1,13 +1,20 @@
 {
-  "version": 3,
   "label": {
     "widthMm": 84,
     "heightMm": 40,
     "cornerRadiusMm": 2.5,
     "dpi": 203,
-    "marginsMm": { "top": 2, "right": 2, "bottom": 2, "left": 2 }
+    "marginsMm": {
+      "top": 2,
+      "right": 2,
+      "bottom": 2,
+      "left": 2
+    }
   },
-  "print": { "density": 3, "threshold": 128 },
+  "print": {
+    "density": 3,
+    "threshold": 128
+  },
   "elements": [
     {
       "id": "bg-outer",
@@ -21,6 +28,7 @@
       "cornerRadiusMm": 2.5,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "white",
       "lineStyle": "solid",
       "locked": true
@@ -37,6 +45,7 @@
       "cornerRadiusMm": 1.8,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "black",
       "lineStyle": "solid",
       "locked": true
@@ -46,13 +55,14 @@
       "type": "rect",
       "rotationDeg": 0,
       "name": "Weiße Trennlinie Mitte",
-      "x": 52.0,
+      "x": 52,
       "y": 2.4,
       "w": 0.9,
       "h": 35.2,
       "cornerRadiusMm": 0,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "white",
       "lineStyle": "solid",
       "locked": true
@@ -76,9 +86,10 @@
       "letterSpacingMm": 0,
       "align": "left",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": true,
+      "textColor": "white",
+      "background": "black",
       "paddingMm": 0
     },
     {
@@ -93,6 +104,7 @@
       "cornerRadiusMm": 0,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "white",
       "lineStyle": "solid"
     },
@@ -115,9 +127,10 @@
       "letterSpacingMm": 0,
       "align": "left",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": false,
+      "textColor": "black",
+      "background": "none",
       "paddingMm": 0
     },
     {
@@ -139,9 +152,10 @@
       "letterSpacingMm": 0,
       "align": "left",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": true,
+      "textColor": "white",
+      "background": "black",
       "paddingMm": 0
     },
     {
@@ -156,6 +170,7 @@
       "cornerRadiusMm": 0,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "white",
       "lineStyle": "solid"
     },
@@ -178,9 +193,10 @@
       "letterSpacingMm": 0,
       "align": "left",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": false,
+      "textColor": "black",
+      "background": "none",
       "paddingMm": 0
     },
     {
@@ -193,7 +209,7 @@
       "w": 21.8,
       "h": 5.4,
       "value": "Geschwindigkeit:",
-      "fontSizePt": 8.0,
+      "fontSizePt": 8,
       "fontFamily": "Oswald, sans-serif",
       "fontWeight": "normal",
       "fontStyle": "normal",
@@ -202,9 +218,10 @@
       "letterSpacingMm": 0,
       "align": "left",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": true,
+      "textColor": "white",
+      "background": "black",
       "paddingMm": 0
     },
     {
@@ -219,6 +236,7 @@
       "cornerRadiusMm": 0,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "white",
       "lineStyle": "solid"
     },
@@ -241,9 +259,10 @@
       "letterSpacingMm": 0,
       "align": "left",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": false,
+      "textColor": "black",
+      "background": "none",
       "paddingMm": 0
     },
     {
@@ -265,9 +284,10 @@
       "letterSpacingMm": 0,
       "align": "left",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": true,
+      "textColor": "white",
+      "background": "black",
       "paddingMm": 0
     },
     {
@@ -282,6 +302,7 @@
       "cornerRadiusMm": 0,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "white",
       "lineStyle": "solid"
     },
@@ -304,9 +325,10 @@
       "letterSpacingMm": 0,
       "align": "left",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": false,
+      "textColor": "black",
+      "background": "none",
       "paddingMm": 0
     },
     {
@@ -328,9 +350,10 @@
       "letterSpacingMm": 0,
       "align": "left",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": true,
+      "textColor": "white",
+      "background": "black",
       "paddingMm": 0
     },
     {
@@ -345,6 +368,7 @@
       "cornerRadiusMm": 0,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "white",
       "lineStyle": "solid"
     },
@@ -367,9 +391,10 @@
       "letterSpacingMm": 0,
       "align": "left",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": false,
+      "textColor": "black",
+      "background": "none",
       "paddingMm": 0
     },
     {
@@ -379,11 +404,12 @@
       "name": "Logo MBK-Raute",
       "x": 59.8,
       "y": 6.2,
-      "w": 15.0,
-      "h": 15.0,
+      "w": 15,
+      "h": 15,
       "cornerRadiusMm": 1.2,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "white",
       "lineStyle": "solid"
     },
@@ -392,7 +418,7 @@
       "type": "text",
       "rotationDeg": 0,
       "name": "Firmenname Maschinenbau Kaschuppke",
-      "x": 54.0,
+      "x": 54,
       "y": 23.6,
       "w": 26.6,
       "h": 11.4,
@@ -408,7 +434,8 @@
       "verticalAlign": "middle",
       "lineHeight": 1.15,
       "overflow": "shrink",
-      "inverted": true,
+      "textColor": "white",
+      "background": "black",
       "paddingMm": 0
     }
   ]

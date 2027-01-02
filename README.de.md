@@ -91,13 +91,13 @@ BetterNiimBlue gestaltet Etiketten für NIIMBOT-Drucker direkt im Browser. Öffn
 
 Eine direkt geöffnete HTML-Datei (file://) funktioniert wegen der ES-Module nicht. Safari und Firefox unterstützen die benötigten Druckerschnittstellen nicht.
 
-Wähle oben eine Etikettengröße und klicke auf **Neu ▾**. Die Größe wird erst beim Anlegen der Startvorlage mit Beispielelementen angewendet; die aktuelle Vorlage wird ersetzt, lässt sich aber mit **Rückgängig** zurückholen.
+Klicke auf **Neu ▾**, um eine leere Vorlage im gewünschten Format anzulegen oder einen zuletzt bearbeiteten Entwurf fortzusetzen. Bei ungespeicherten Änderungen fragt die App vorher nach.
 
 Passe die Beispiele an oder füge Text, Rechtecke, Ellipsen, Linien, QR-Codes, Code-128-Barcodes, Symbole oder SVG-Grafiken hinzu.
 
-Über **Vorlagen** in der Kopfleiste (oder **Vorlagen-Galerie …** im Menü) öffnest du die Vorlagen-Galerie mit Live-Vorschauen, Formatfiltern (**Alle**, „50 × 30“, „2 × 25 × 30“, „Eigene“) und der Möglichkeit, die aktuelle Vorlage lokal im Browser zu speichern.
+Über **Vorlagen** in der Kopfleiste öffnest du deine eigenen Vorlagen und die Systemvorlagen mit Live-Vorschauen und Formatfiltern (**Alle**, „50 × 30“, „2 × 25 × 30“, „Eigene“). Eigene Vorlagen stehen getrennt über den Systemvorlagen und werden lokal im Browser gespeichert.
 
-Vorhandene Namen lassen sich nach Rückfrage überschreiben; einzelne eigene Vorlagen können direkt in der Galerie gelöscht werden.
+Eigene Vorlagen lassen sich direkt umbenennen, nach Rückfrage überschreiben, samt zugehörigen Entwürfen löschen oder per JSON (einzeln oder mehrfach) importieren.
 
 Die Doppelvorlagen verwenden den Mehrfachmodus: Für zwei gleiche Etiketten die Kopienzahl auf 2 setzen; alternativ zwei Datensätze drucken. Ein einzelnes Etikett lässt den zweiten Platz leer.
 
@@ -117,19 +117,19 @@ Das Hell-/Dunkel-Symbol speichert die Darstellung lokal, verändert aber weder E
 
 ### Vorlagen, Datensätze und sichere Speicherung
 
-**Öffnen** öffnet eine Dateiauswahl für eine Etikettenvorlage im JSON-Format. **Speichern** lädt die aktuelle Vorlage als JSON-Datei herunter, nicht die Datensätze oder Kalibrierung.
+**Öffnen** erlaubt die Auswahl einer oder mehrerer JSON-Vorlagen. Eine einzelne Datei wird als eigene Vorlage gespeichert und im Editor geöffnet; mehrere Dateien werden direkt unter „Eigene Vorlagen“ importiert, ohne den aktuellen Arbeitsentwurf zu ersetzen. Bereits vergebene Namen erhalten automatisch eine eindeutige Nummer statt stillschweigend zu überschreiben.
 
-Exportiere wichtige Vorlagen regelmäßig als Sicherung; Strg/Cmd+S löst denselben Export aus.
+**Speichern ▾** bietet **Als eigene Vorlage speichern (Browser)** (lokal im Browser) sowie **Als JSON exportieren** (lädt eine JSON-Sicherung ohne Datensätze und Kalibrierung herunter; Strg/Cmd+S).
 
-Du kannst eine Vorlagen-JSON, eine Datensatzdatei (.json, .csv, .tsv, .txt) oder eine Vektor-SVG-Datei (.svg) ins Fenster ziehen. Ein JSON-Objekt wird als Vorlage behandelt, ein JSON-Array als Datensatzliste.
+Du kannst Vorlagen-JSON-Dateien, eine Datensatzdatei (.json, .csv, .tsv, .txt) oder eine Vektor-SVG-Datei (.svg) ins Fenster ziehen. Ein JSON-Objekt wird als Vorlage behandelt, ein JSON-Array als Datensatzliste.
 
-Rasterbilder wie PNG, JPG, GIF, WebP, BMP oder TIFF werden beim Import abgelehnt. Ungültige Inhalte werden mit einer Fehlermeldung abgelehnt.
+Rasterbilder wie PNG, JPG, GIF, WebP, BMP oder TIFF werden beim Import abgelehnt. Alte Vorlagenformate mit „version“ oder Text-„inverted“ werden bewusst mit einer Fehlermeldung abgelehnt.
 
 Das vollständige Vorlagen- und Datensatzformat mit Beispielen steht in JSON-Import.de.md im Repository.
 
-Vorlage, eigene Vorlagen aus der Galerie, Datensätze, Einstellungen, Kalibrierung und das zuletzt gekoppelte Bluetooth-Gerät werden im LocalStorage dieses Browsers gespeichert. Das ist keine externe Sicherung: Beim Löschen der Browserdaten gehen diese Daten verloren, andere Browser und Geräte teilen sie nicht.
+Arbeitsentwurf, zuletzt bearbeitete Entwürfe, eigene Vorlagen, Datensätze, Einstellungen, Kalibrierung und das zuletzt gekoppelte Bluetooth-Gerät werden im LocalStorage dieses Browsers gespeichert. Automatisches Speichern sichert den Entwurf lokal und zeigt den Status an, ersetzt aber kein ausdrückliches Speichern oder einen JSON-Export. Beim Verlassen eines geänderten Entwurfs kannst du speichern, verwerfen oder abbrechen.
 
-Bei gesperrtem oder vollem Speicher erscheint eine Warnung. Eigene Galerie-Vorlagen speichern nur das Vorlagen-JSON, keine Datensätze, Kalibrierung oder Druckverläufe.
+Bei gesperrtem oder vollem Speicher erscheint eine Warnung. Eigene Vorlagen speichern nur das Vorlagen-JSON, keine Datensätze, Kalibrierung oder Druckverläufe.
 
 ### Einstellungen, Sprache und Tooltips
 
@@ -212,13 +212,13 @@ Die Auflösung in dpi bestimmt die Umrechnung in Druckpixel und sollte zum Druck
 
 Bei einer Auswahl kannst du optional einen lesbaren **Name** für die Ebenenliste vergeben und das Element über **Drehung** in 90°-Schritten (0°, 90°, 180°, 270°) um seine Mitte drehen. X und Y bestimmen die Position ab der linken oberen Etikettenecke; Breite und Höhe den Elementbereich.
 
-Linien nutzen stattdessen die Koordinaten ihrer beiden Endpunkte. Rechtecke bieten Eckenradius, Linienbreite, Linienlage, Füllung und durchgezogene, gestrichelte oder gepunktete Konturen.
+Linien nutzen die Koordinaten ihrer beiden Endpunkte sowie **Linienfarbe** (Schwarz oder Weiß) und durchgezogene, gestrichelte oder gepunktete Linienarten. Rechtecke bieten Eckenradius, Linienbreite (0 blendet die Kontur aus), Linienlage, **Konturfarbe**, **Hintergrund** und durchgezogene, gestrichelte oder gepunktete Konturen.
 
-Ellipsen verwenden Breite und Höhe als Oval oder Kreis und unterstützen Linienlage, Füllung sowie ebenfalls durchgezogene, gestrichelte oder gepunktete Konturen. Linien können genauso durchgezogen, gestrichelt oder gepunktet sein.
+Ellipsen verwenden Breite und Höhe als Oval oder Kreis und unterstützen Linienbreite (0 blendet die Kontur aus), Linienlage, **Konturfarbe**, **Hintergrund** sowie durchgezogene, gestrichelte oder gepunktete Konturen.
 
-**Keine** Füllung lässt den Hintergrund durchscheinen; Weiß kann dahinterliegende Inhalte verdecken.
+**Transparent** als Hintergrund lässt darunterliegende Ebenen durchscheinen; Weiß bedeutet im Druckbild unbedruckt und überdeckt darunterliegende Inhalte. Weiß auf Weiß und Schwarz auf Schwarz sind erlaubt.
 
-Text bietet Inhalt, Schriftgröße in Punkt, Schriftart, normalen oder fetten Schnitt sowie optional Kursivschrift, Unterstreichung und **Invertiert (weiß auf schwarz)** (weiße Schrift auf schwarzer Fläche mit einstellbarem Innenabstand). Die Schreibweise kann nach Auflösung der Platzhalter in Groß- oder Kleinbuchstaben umgewandelt werden.
+Text bietet Inhalt, Schriftgröße in Punkt, Schriftart, normalen oder fetten Schnitt, Kursivschrift, Unterstreichung, **Textfarbe** (inklusive Unterstreichung), **Hintergrund** (Transparent, Weiß oder Schwarz mit einstellbarem Innenabstand) und Schreibweise.
 
 Der Buchstabenabstand ist von 0 bis 5 mm einstellbar und wird bei Messung und Umbruch berücksichtigt. Horizontale und vertikale Ausrichtung sowie Zeilenhöhe steuern die Position.
 
@@ -238,13 +238,13 @@ Datum, Monat und Jahr verwenden das Druckdatum. Diese Systemfelder benötigen ke
 
 Fehlende normale Felder werden als Warnung angezeigt. Die Datensatzpfeile unten wechseln die Vorschau, ändern aber nicht die Vorlage.
 
-Mit **\+ Symbol** öffnest du die eingebaute, lizenzfreie Piktogramm-Bibliothek mit Suchfeld und Umschalter zwischen weißem und schwarzem Vorschau-Hintergrund. Ein Klick fügt das Symbol mittig als SVG-Element ein; bei schwarzem Hintergrund wird es automatisch invertiert.
+Mit **\+ Symbol** öffnest du die eingebaute, lizenzfreie Piktogramm-Bibliothek mit Suchfeld und Umschalter zwischen weißem und schwarzem Vorschau-Hintergrund. Ein Klick fügt das Symbol als SVG-Element passend zur Vorschau ein (weiße Vorschau = weißer Hintergrund ohne Farbtausch; schwarze Vorschau = schwarzer Hintergrund mit Farbtausch). Beide Einstellungen lassen sich anschließend unabhängig ändern.
 
 Mit **\+ SVG** (oder per Drag-and-Drop einer .svg-Datei) importierst du lokale Vektor-Logos. Die App prüft jede SVG-Datei streng per Allowlist: Skripte, Ereignisattribute, Inline-Styles, eingebettete Rasterbilder (&lt;image&gt;), externe Referenzen, Filter, Animationen sowie &lt;text&gt;-Elemente werden abgelehnt.
 
 Texte bitte vor dem Import in Pfade umwandeln. Zulässig sind Dateien bis 2 MB, maximal 100.000 Zeichen und eine viewBox bis 5.000 Einheiten pro Achse.
 
-Vorschau, Drucksimulation, PNG-Export und Druck verwenden dasselbe 1-Bit-Rasterbild (längste Kante max. 600 px) mit einstellbarer Schwelle (1–254) und Invertierung.
+Vorschau, Drucksimulation, PNG-Export und Druck verwenden dasselbe deterministische 1-Bit-Rasterbild (längste Kante max. 600 px) mit einstellbarer Schwelle (1–254), **Hintergrund** (Transparent, Weiß oder Schwarz) und **Schwarz und Weiß tauschen**. Pixel mit Alpha &lt; 128 werden transparent, ab Alpha &gt;= 128 deckend schwarz oder weiß. Der Farbtausch wirkt nur auf deckende Grafikpixel, nicht auf Transparenz oder den Elementhintergrund. Schlägt das Rastern fehl, brechen PNG-Export und Druck mit einer Fehlermeldung ab.
 
 Ungültige Zahleneingaben werden rot markiert und nicht übernommen. Beim Verlassen des Feldes wird wieder der gültige Wert angezeigt.
 

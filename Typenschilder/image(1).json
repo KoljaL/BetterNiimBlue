@@ -1,13 +1,20 @@
 {
-  "version": 3,
   "label": {
     "widthMm": 85,
     "heightMm": 30,
     "cornerRadiusMm": 0,
     "dpi": 203,
-    "marginsMm": { "top": 1, "right": 1, "bottom": 1, "left": 1 }
+    "marginsMm": {
+      "top": 1,
+      "right": 1,
+      "bottom": 1,
+      "left": 1
+    }
   },
-  "print": { "density": 3, "threshold": 128 },
+  "print": {
+    "density": 3,
+    "threshold": 128
+  },
   "elements": [
     {
       "id": "bg-black",
@@ -21,6 +28,7 @@
       "cornerRadiusMm": 0,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "black",
       "lineStyle": "solid",
       "locked": true
@@ -37,6 +45,7 @@
       "cornerRadiusMm": 0,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "white",
       "lineStyle": "solid"
     },
@@ -45,9 +54,9 @@
       "type": "text",
       "rotationDeg": 0,
       "name": "Hersteller",
-      "x": 7.0,
+      "x": 7,
       "y": 2.5,
-      "w": 71.0,
+      "w": 71,
       "h": 5.1,
       "value": "STANDARD MOTOR CORPORATION",
       "fontSizePt": 11.2,
@@ -59,9 +68,10 @@
       "letterSpacingMm": 0,
       "align": "center",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": false,
+      "textColor": "black",
+      "background": "none",
       "paddingMm": 0
     },
     {
@@ -76,6 +86,7 @@
       "cornerRadiusMm": 0,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "white",
       "lineStyle": "solid"
     },
@@ -98,9 +109,10 @@
       "letterSpacingMm": 0,
       "align": "center",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": false,
+      "textColor": "black",
+      "background": "none",
       "paddingMm": 0
     },
     {
@@ -115,6 +127,7 @@
       "cornerRadiusMm": 0,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "white",
       "lineStyle": "solid"
     },
@@ -125,7 +138,7 @@
       "name": "Fahrzeug-Identnummer",
       "x": 9.8,
       "y": 15.7,
-      "w": 68.0,
+      "w": 68,
       "h": 5.1,
       "value": "RFRSMFKOY5M",
       "fontSizePt": 12.2,
@@ -137,9 +150,10 @@
       "letterSpacingMm": 0,
       "align": "left",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": false,
+      "textColor": "black",
+      "background": "none",
       "paddingMm": 0
     },
     {
@@ -154,6 +168,7 @@
       "cornerRadiusMm": 0,
       "strokeWidthMm": 0,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "white",
       "lineStyle": "solid"
     },
@@ -176,9 +191,10 @@
       "letterSpacingMm": 0,
       "align": "center",
       "verticalAlign": "middle",
-      "lineHeight": 1.0,
+      "lineHeight": 1,
       "overflow": "shrink",
-      "inverted": false,
+      "textColor": "black",
+      "background": "none",
       "paddingMm": 0
     }
   ]

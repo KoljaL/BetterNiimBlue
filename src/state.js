@@ -633,11 +633,24 @@ export function createStore({ storage = globalThis.localStorage } = {}) {
     }
   }
   template ??= createDefaultTemplate(settings.preset);
+  if (loadError) {
+    try {
+      if (typeof storage?.removeItem === 'function') {
+        storage.removeItem(TEMPLATE_KEY);
+        storage.removeItem(ACTIVE_DRAFT_KEY);
+      } else {
+        storage?.setItem?.(TEMPLATE_KEY, '');
+        storage?.setItem?.(ACTIVE_DRAFT_KEY, '');
+      }
+    } catch {
+      // Ignore storage removal errors; in-memory fallback still applies.
+    }
+  }
 
   const storedRecords = readJson(storage, RECORDS_KEY);
   const records = Array.isArray(storedRecords) ? storedRecords : structuredClone(SAMPLE_RECORDS);
 
-  const storedMeta = readJson(storage, ACTIVE_DRAFT_KEY);
+  const storedMeta = loadError ? null : readJson(storage, ACTIVE_DRAFT_KEY);
   let activeSource = normalizeSource(storedMeta?.source);
   let activeDraftName = typeof storedMeta?.name === 'string' ? storedMeta.name : '';
   let activeDraftId = typeof storedMeta?.draftId === 'string' && storedMeta.draftId.trim() ? storedMeta.draftId.trim() : null;
