@@ -586,38 +586,34 @@ test('store tracks autosave status and explicit save dirty state', () => {
   assert.equal(errStore.draftSaveStatus, 'error');
 });
 
-test('exportLocalStorage returns raw 1:1 entries and clearLocalStorage removes all entries', () => {
+test('exportLocalStorage and clearLocalStorage only touch BetterNiimBlue bnb.* entries', () => {
   const data = new Map([
     ['bnb.settings', '{"language":"de"}'],
     ['bnb.theme', 'dark'],
+    ['bnb.cal.B1.50x30', '{"offsetXMm":1}'],
+    ['other.app', 'keep-me'],
     ['custom.raw', 'not-json-{abc'],
   ]);
-  let cleared = false;
-  const storageWithClear = {
+  let clearCalled = false;
+  const storage = {
     get length() { return data.size; },
     key: (i) => [...data.keys()][i] ?? null,
     getItem: (k) => data.get(k) ?? null,
     removeItem: (k) => data.delete(k),
-    clear: () => { cleared = true; data.clear(); },
+    clear: () => { clearCalled = true; data.clear(); },
   };
-  assert.deepEqual(exportLocalStorage(storageWithClear), {
+  const exported = exportLocalStorage(storage);
+  assert.deepEqual(exported, {
+    'bnb.cal.B1.50x30': '{"offsetXMm":1}',
     'bnb.settings': '{"language":"de"}',
     'bnb.theme': 'dark',
-    'custom.raw': 'not-json-{abc',
   });
-  assert.deepEqual(Object.keys(exportLocalStorage(storageWithClear)), ['bnb.settings', 'bnb.theme', 'custom.raw']);
-  clearLocalStorage(storageWithClear);
-  assert.equal(cleared, true);
-  assert.equal(data.size, 0);
+  assert.deepEqual(Object.keys(exported), ['bnb.cal.B1.50x30', 'bnb.settings', 'bnb.theme']);
 
-  // Fallback clearing when .clear() is absent.
-  const fallbackMap = new Map([['a', '1'], ['b', '2']]);
-  const storageNoClear = {
-    get length() { return fallbackMap.size; },
-    key: (i) => [...fallbackMap.keys()][i] ?? null,
-    getItem: (k) => fallbackMap.get(k) ?? null,
-    removeItem: (k) => fallbackMap.delete(k),
-  };
-  clearLocalStorage(storageNoClear);
-  assert.equal(fallbackMap.size, 0);
+  clearLocalStorage(storage);
+  assert.equal(clearCalled, false);
+  assert.deepEqual([...data.entries()], [
+    ['other.app', 'keep-me'],
+    ['custom.raw', 'not-json-{abc'],
+  ]);
 });

@@ -402,39 +402,36 @@ export function clearBluetoothDevice(storage) {
   }
 }
 
-export function exportLocalStorage(storage = globalThis.localStorage) {
-  if (!storage || typeof storage.key !== 'function' || typeof storage.getItem !== 'function') {
-    throw new Error('LocalStorage is unavailable');
-  }
+export const APP_STORAGE_PREFIX = 'bnb.';
+
+function getAppStorageKeys(storage, prefix = APP_STORAGE_PREFIX) {
   const keys = [];
   for (let i = 0; i < storage.length; i += 1) {
     const key = storage.key(i);
-    if (key !== null) keys.push(key);
+    if (key !== null && key.startsWith(prefix)) keys.push(key);
   }
   keys.sort();
+  return keys;
+}
+
+export function exportLocalStorage(storage = globalThis.localStorage, prefix = APP_STORAGE_PREFIX) {
+  if (!storage || typeof storage.key !== 'function' || typeof storage.getItem !== 'function') {
+    throw new Error('LocalStorage is unavailable');
+  }
   const snapshot = {};
-  for (const key of keys) {
+  for (const key of getAppStorageKeys(storage, prefix)) {
     snapshot[key] = storage.getItem(key);
   }
   return snapshot;
 }
 
-export function clearLocalStorage(storage = globalThis.localStorage) {
-  if (!storage) throw new Error('LocalStorage is unavailable');
-  if (typeof storage.clear === 'function') {
-    storage.clear();
-    return;
+export function clearLocalStorage(storage = globalThis.localStorage, prefix = APP_STORAGE_PREFIX) {
+  if (!storage || typeof storage.key !== 'function' || typeof storage.removeItem !== 'function') {
+    throw new Error('LocalStorage cannot be cleared');
   }
-  if (typeof storage.key === 'function' && typeof storage.removeItem === 'function') {
-    const keys = [];
-    for (let i = 0; i < storage.length; i += 1) {
-      const key = storage.key(i);
-      if (key !== null) keys.push(key);
-    }
-    for (const key of keys) storage.removeItem(key);
-    return;
+  for (const key of getAppStorageKeys(storage, prefix)) {
+    storage.removeItem(key);
   }
-  throw new Error('LocalStorage cannot be cleared');
 }
 
 export const USER_TEMPLATES_KEY = 'bnb.userTemplates';

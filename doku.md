@@ -92,7 +92,7 @@ Invalid delay values are marked as input errors and ignored. The last valid valu
 
 Settings are saved locally in the browser; storage problems trigger the existing storage warning.
 
-Under Browser data, **Export JSON** downloads all LocalStorage keys and raw string values 1:1 as a JSON backup. **Delete all data** deletes all LocalStorage entries for this site after confirmation and reloads the app.
+Under Browser data, **Export JSON** downloads all BetterNiimBlue LocalStorage keys (bnb.\*) and raw string values 1:1 as a JSON backup. **Delete all data** deletes only BetterNiimBlue LocalStorage entries (bnb.\*) after confirmation and reloads the app, leaving other apps’ entries untouched.
 
 ### Install as App
 

@@ -150,7 +150,7 @@ const RAW_SECTIONS = {
         { type: 'paragraph', content: ['Keyboard focus and mouse hover use the same delay.'] },
         { type: 'paragraph', content: ['Invalid delay values are marked as input errors and ignored. The last valid value is kept.'] },
         { type: 'paragraph', content: ['Settings are saved locally in the browser; storage problems trigger the existing storage warning.'] },
-        { type: 'paragraph', content: ['Under Browser data, ', act('exportStorage'), ' downloads all LocalStorage keys and raw string values 1:1 as a JSON backup. ', act('clearStorage'), ' deletes all LocalStorage entries for this site after confirmation and reloads the app.'] },
+        { type: 'paragraph', content: ['Under Browser data, ', act('exportStorage'), ' downloads all BetterNiimBlue LocalStorage keys (bnb.*) and raw string values 1:1 as a JSON backup. ', act('clearStorage'), ' deletes only BetterNiimBlue LocalStorage entries (bnb.*) after confirmation and reloads the app, leaving other apps’ entries untouched.'] },
       ],
     },
     {
@@ -372,7 +372,7 @@ const RAW_SECTIONS = {
         { type: 'paragraph', content: ['Bei Tastaturfokus und Mauszeiger gilt dieselbe Verzögerung.'] },
         { type: 'paragraph', content: ['Ungültige Verzögerungswerte werden als Eingabefehler markiert und nicht übernommen. Der letzte gültige Wert bleibt erhalten.'] },
         { type: 'paragraph', content: ['Einstellungen werden lokal im Browser gespeichert; bei Speicherproblemen erscheint die vorhandene Speicherwarnung.'] },
-        { type: 'paragraph', content: ['Unter Browserdaten lädt ', act('exportStorage'), ' alle LocalStorage-Schlüssel und -Rohwerte 1:1 als JSON-Sicherung herunter. ', act('clearStorage'), ' löscht nach Rückfrage alle LocalStorage-Einträge dieser Seite und lädt die App neu.'] },
+        { type: 'paragraph', content: ['Unter Browserdaten lädt ', act('exportStorage'), ' alle BetterNiimBlue-Einträge (bnb.*) mit ihren Rohwerten 1:1 als JSON-Sicherung herunter. ', act('clearStorage'), ' löscht nach Rückfrage nur die BetterNiimBlue-Einträge (bnb.*) im LocalStorage und lädt die App neu; Einträge anderer Apps bleiben unberührt.'] },
       ],
     },
     {

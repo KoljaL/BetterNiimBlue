@@ -149,7 +149,7 @@ Ungültige Verzögerungswerte werden als Eingabefehler markiert und nicht übern
 
 Einstellungen werden lokal im Browser gespeichert; bei Speicherproblemen erscheint die vorhandene Speicherwarnung.
 
-Unter Browserdaten lädt **JSON exportieren** alle LocalStorage-Schlüssel und -Rohwerte 1:1 als JSON-Sicherung herunter. **Alles löschen** löscht nach Rückfrage alle LocalStorage-Einträge dieser Seite und lädt die App neu.
+Unter Browserdaten lädt **JSON exportieren** alle BetterNiimBlue-Einträge (bnb.\*) mit ihren Rohwerten 1:1 als JSON-Sicherung herunter. **Alles löschen** löscht nach Rückfrage nur die BetterNiimBlue-Einträge (bnb.\*) im LocalStorage und lädt die App neu; Einträge anderer Apps bleiben unberührt.
 
 ### Als App installieren
 

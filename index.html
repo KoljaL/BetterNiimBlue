@@ -205,7 +205,7 @@
           <div id="printer-overrides-host" class="panel-section-plain"></div>
           <div id="diagnostics-host" class="panel-section-plain"></div>
           <h3 data-i18n="settings.browserDataHeading">Browser data</h3>
-          <p class="help" data-i18n="settings.browserDataHelp">Export all LocalStorage entries 1:1 as JSON or delete all locally saved data for this app in this browser.</p>
+          <p class="help" data-i18n="settings.browserDataHelp">Export all BetterNiimBlue LocalStorage entries (bnb.*) 1:1 as JSON or delete only this app’s locally saved data.</p>
           <div class="buttons">
             <button type="button" id="export-storage-btn" data-action="export-storage" data-i18n="settings.exportStorageBtn" data-tooltip-key="actions.export-storage">Export JSON</button>
             <button type="button" id="clear-storage-btn" class="danger" data-action="clear-storage" data-i18n="settings.clearStorageBtn" data-tooltip-key="actions.clear-storage">Delete all data</button>
@@ -264,8 +264,8 @@
       </div>
     </dialog>
     <dialog id="clear-storage-dialog" class="confirm-dialog" aria-labelledby="clear-storage-title">
-      <h2 id="clear-storage-title" data-i18n="settings.clearConfirmTitle">Delete all browser data?</h2>
-      <p id="clear-storage-message" data-i18n="settings.clearConfirmMessage">This permanently deletes all LocalStorage entries for this site in this browser, including custom templates, recent drafts, active draft, records, calibration, printer overrides, theme, and language settings. The page will reload afterward.</p>
+      <h2 id="clear-storage-title" data-i18n="settings.clearConfirmTitle">Delete all BetterNiimBlue data?</h2>
+      <p id="clear-storage-message" data-i18n="settings.clearConfirmMessage">This permanently deletes all BetterNiimBlue LocalStorage entries (bnb.*) in this browser, including custom templates, recent drafts, active draft, records, calibration, printer overrides, theme, and language settings. Other sites’ data on this domain stays untouched. The page will reload afterward.</p>
       <div class="dialog-actions">
         <button type="button" id="clear-storage-confirm" class="danger" data-i18n="settings.clearConfirmAction">Delete all data</button>
         <button type="button" id="clear-storage-cancel" data-i18n="common.cancel">Cancel</button>
