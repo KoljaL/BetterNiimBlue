@@ -25,6 +25,7 @@ const KNOWN_ACTION_KEYS = new Set([
   'zoom-in', 'zoom-out', 'zoom-fit', 'zoom-cycle', 'record-prev', 'record-next',
   'open-printer', 'quick-print', 'open-gallery', 'more-gallery', 'more-import', 'more-save-custom',
   'more-export', 'more-printer', 'more-install', 'more-help', 'open-symbols', 'import-svg',
+  'export-storage', 'clear-storage',
 ]);
 
 const KNOWN_ADD_KEYS = new Set(['text', 'rect', 'ellipse', 'line', 'qr', 'barcode']);

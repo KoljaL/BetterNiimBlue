@@ -139,6 +139,16 @@ export const deMessages = {
     tooltipDelay: 'Tooltip-Verzögerung',
     tooltipDelayHelp: '0 ms bedeutet ohne Wartezeit.',
     tooltipDelayError: 'Bitte einen ganzzahligen Wert von 0 bis 2000 ms eingeben.',
+    browserDataHeading: 'Browserdaten',
+    browserDataHelp: 'Exportiert alle LocalStorage-Einträge 1:1 als JSON oder löscht sämtliche lokal gespeicherten Daten dieser App in diesem Browser.',
+    exportStorageBtn: 'JSON exportieren',
+    clearStorageBtn: 'Alles löschen',
+    clearConfirmTitle: 'Alle Browserdaten löschen?',
+    clearConfirmMessage: 'Dadurch werden alle LocalStorage-Einträge dieser Seite in diesem Browser dauerhaft gelöscht – einschließlich eigener Vorlagen, zuletzt bearbeiteter Entwürfe, des aktiven Entwurfs, Datensätzen, Kalibrierung, Drucker-Vorgaben sowie Farb- und Spracheinstellungen. Die Seite wird anschließend neu geladen.',
+    clearConfirmAction: 'Alle Daten löschen',
+    exportStorageToast: '{{count}} LocalStorage-Eintrag/-Einträge exportiert',
+    exportStorageError: 'LocalStorage konnte nicht exportiert werden: {{error}}',
+    clearStorageError: 'LocalStorage konnte nicht gelöscht werden: {{error}}',
   },
   warnings: {
     overflow: 'Text läuft über',
@@ -791,6 +801,8 @@ export const deMessages = {
       'gallery-open-trigger': 'Öffnet Vorlagen mit Live-Vorschauen, Formatfiltern und eigenen Vorlagen.',
       'symbol-open-trigger': 'Öffnet die Piktogramm- und Symbolbibliothek, um ein monochromes Symbol einzufügen.',
       'svg-open-trigger': 'Öffnet die Dateiauswahl für eine lokale Vektor-SVG-Datei (.svg). Rasterbilder werden nicht unterstützt.',
+      'export-storage': 'Lädt alle LocalStorage-Einträge 1:1 unverändert als JSON-Datei herunter.',
+      'clear-storage': 'Öffnet eine Sicherheitsabfrage, um alle LocalStorage-Daten dieser App in diesem Browser dauerhaft zu löschen.',
     },
     add: {
       text: 'Fügt ein Textelement zur Vorlage hinzu und wählt das Element aus. Rechts kannst du seine Eigenschaften bearbeiten.',
@@ -809,7 +821,7 @@ export const deMessages = {
       element: 'Zeigt die Eigenschaften des ausgewählten Elements sowie Ebenen-Aktionen.',
       label: 'Öffnet Etikettengröße, Ränder, Auflösung, Presets und die Trägeranordnung für Mehrfachetiketten.',
       printer: 'Öffnet Druckerverbindung, Druckaktionen, Dichte/Schwelle, Job-Protokoll und Kalibrierung.',
-      settings: 'Öffnet Sprache, Darstellung, Tooltips sowie Hardware-Vorgaben und Bluetooth-Diagnose.',
+      settings: 'Öffnet Sprache, Darstellung, Tooltips, Hardware-Vorgaben, Bluetooth-Diagnose und Browserdaten.',
     },
     mobile: {
       canvas: 'Zeigt die Etiketten-Arbeitsfläche.',
@@ -817,7 +829,7 @@ export const deMessages = {
       label: 'Öffnet Etikettengröße, Ränder, Auflösung und Trägeranordnung.',
       printer: 'Öffnet Druckerverbindung, Druckaktionen und Kalibrierung.',
       batch: 'Öffnet Datenimport, Serienvorschau und Kontaktbogen.',
-      settings: 'Öffnet Sprache, Darstellung, Tooltips und Diagnose.',
+      settings: 'Öffnet Sprache, Darstellung, Tooltips, Diagnose und Browserdaten.',
     },
     galleryFilters: {
       all: 'Zeigt alle Standard- und eigenen Vorlagen an.',

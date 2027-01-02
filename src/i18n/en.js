@@ -139,6 +139,16 @@ export const enMessages = {
     tooltipDelay: 'Tooltip delay',
     tooltipDelayHelp: '0 ms shows tooltips immediately without waiting.',
     tooltipDelayError: 'Please enter a whole number between 0 and 2000 ms.',
+    browserDataHeading: 'Browser data',
+    browserDataHelp: 'Export all LocalStorage entries 1:1 as JSON or delete all locally saved data for this app in this browser.',
+    exportStorageBtn: 'Export JSON',
+    clearStorageBtn: 'Delete all data',
+    clearConfirmTitle: 'Delete all browser data?',
+    clearConfirmMessage: 'This permanently deletes all LocalStorage entries for this site in this browser, including custom templates, recent drafts, active draft, records, calibration, printer overrides, theme, and language settings. The page will reload afterward.',
+    clearConfirmAction: 'Delete all data',
+    exportStorageToast: 'Exported {{count}} LocalStorage entry(s)',
+    exportStorageError: 'Could not export LocalStorage: {{error}}',
+    clearStorageError: 'Could not clear LocalStorage: {{error}}',
   },
   warnings: {
     overflow: 'Text overflows',
@@ -791,6 +801,8 @@ export const enMessages = {
       'gallery-open-trigger': 'Opens Templates with live previews, format filters, and custom templates.',
       'symbol-open-trigger': 'Opens the pictogram and symbol library to insert a monochrome symbol.',
       'svg-open-trigger': 'Opens the file picker for a local vector SVG file (.svg). Raster images are not supported.',
+      'export-storage': 'Downloads all LocalStorage entries 1:1 as a raw JSON file without modifying any values.',
+      'clear-storage': 'Opens a confirmation dialog to permanently delete all LocalStorage data for this app in this browser.',
     },
     add: {
       text: 'Adds a text element to the template and selects it. Edit its properties on the right.',
@@ -809,7 +821,7 @@ export const enMessages = {
       element: 'Shows properties and layer actions for the selected element.',
       label: 'Opens label size, margins, resolution, presets, and multi-label carrier layout.',
       printer: 'Opens printer connection, print actions, density/threshold, job log, and calibration.',
-      settings: 'Opens language, appearance, tooltips, hardware overrides, and Bluetooth diagnostics.',
+      settings: 'Opens language, appearance, tooltips, hardware overrides, Bluetooth diagnostics, and browser data.',
     },
     mobile: {
       canvas: 'Shows the label workspace.',
@@ -817,7 +829,7 @@ export const enMessages = {
       label: 'Opens label size, margins, resolution, and carrier layout.',
       printer: 'Opens printer connection, print actions, and calibration.',
       batch: 'Opens data import, batch preview, and contact sheet.',
-      settings: 'Opens language, appearance, tooltips, and diagnostics.',
+      settings: 'Opens language, appearance, tooltips, diagnostics, and browser data.',
     },
     galleryFilters: {
       all: 'Shows all built-in and custom templates.',

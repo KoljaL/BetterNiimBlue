@@ -8,6 +8,7 @@ import {
   loadUserTemplates, saveUserTemplates, upsertUserTemplate, renameUserTemplate, deleteUserTemplate,
   makeUniqueTemplateName, loadRecentDrafts, saveRecentDrafts, upsertRecentDraft,
   removeDraftsForTemplate, countModifiedDraftsForTemplate, renameDraftsForTemplate, resolveRecentDraft,
+  exportLocalStorage, clearLocalStorage,
 } from '../src/state.js';
 import { createDefaultTemplate, createElement } from '../src/model/schema.js';
 import { snapAxis, resizeBox } from '../src/ui/editorCanvas.js';
@@ -583,4 +584,40 @@ test('store tracks autosave status and explicit save dirty state', () => {
   const errStore = createStore({ storage: failingStorage });
   errStore.update((t) => { t.elements[0].value = 'Fail'; });
   assert.equal(errStore.draftSaveStatus, 'error');
+});
+
+test('exportLocalStorage returns raw 1:1 entries and clearLocalStorage removes all entries', () => {
+  const data = new Map([
+    ['bnb.settings', '{"language":"de"}'],
+    ['bnb.theme', 'dark'],
+    ['custom.raw', 'not-json-{abc'],
+  ]);
+  let cleared = false;
+  const storageWithClear = {
+    get length() { return data.size; },
+    key: (i) => [...data.keys()][i] ?? null,
+    getItem: (k) => data.get(k) ?? null,
+    removeItem: (k) => data.delete(k),
+    clear: () => { cleared = true; data.clear(); },
+  };
+  assert.deepEqual(exportLocalStorage(storageWithClear), {
+    'bnb.settings': '{"language":"de"}',
+    'bnb.theme': 'dark',
+    'custom.raw': 'not-json-{abc',
+  });
+  assert.deepEqual(Object.keys(exportLocalStorage(storageWithClear)), ['bnb.settings', 'bnb.theme', 'custom.raw']);
+  clearLocalStorage(storageWithClear);
+  assert.equal(cleared, true);
+  assert.equal(data.size, 0);
+
+  // Fallback clearing when .clear() is absent.
+  const fallbackMap = new Map([['a', '1'], ['b', '2']]);
+  const storageNoClear = {
+    get length() { return fallbackMap.size; },
+    key: (i) => [...fallbackMap.keys()][i] ?? null,
+    getItem: (k) => fallbackMap.get(k) ?? null,
+    removeItem: (k) => fallbackMap.delete(k),
+  };
+  clearLocalStorage(storageNoClear);
+  assert.equal(fallbackMap.size, 0);
 });

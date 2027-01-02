@@ -402,6 +402,41 @@ export function clearBluetoothDevice(storage) {
   }
 }
 
+export function exportLocalStorage(storage = globalThis.localStorage) {
+  if (!storage || typeof storage.key !== 'function' || typeof storage.getItem !== 'function') {
+    throw new Error('LocalStorage is unavailable');
+  }
+  const keys = [];
+  for (let i = 0; i < storage.length; i += 1) {
+    const key = storage.key(i);
+    if (key !== null) keys.push(key);
+  }
+  keys.sort();
+  const snapshot = {};
+  for (const key of keys) {
+    snapshot[key] = storage.getItem(key);
+  }
+  return snapshot;
+}
+
+export function clearLocalStorage(storage = globalThis.localStorage) {
+  if (!storage) throw new Error('LocalStorage is unavailable');
+  if (typeof storage.clear === 'function') {
+    storage.clear();
+    return;
+  }
+  if (typeof storage.key === 'function' && typeof storage.removeItem === 'function') {
+    const keys = [];
+    for (let i = 0; i < storage.length; i += 1) {
+      const key = storage.key(i);
+      if (key !== null) keys.push(key);
+    }
+    for (const key of keys) storage.removeItem(key);
+    return;
+  }
+  throw new Error('LocalStorage cannot be cleared');
+}
+
 export const USER_TEMPLATES_KEY = 'bnb.userTemplates';
 export const RECENT_DRAFTS_KEY = 'bnb.recentDrafts';
 export const ACTIVE_DRAFT_KEY = 'bnb.activeDraft';

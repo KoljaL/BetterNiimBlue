@@ -149,6 +149,8 @@ Ungültige Verzögerungswerte werden als Eingabefehler markiert und nicht übern
 
 Einstellungen werden lokal im Browser gespeichert; bei Speicherproblemen erscheint die vorhandene Speicherwarnung.
 
+Unter Browserdaten lädt **JSON exportieren** alle LocalStorage-Schlüssel und -Rohwerte 1:1 als JSON-Sicherung herunter. **Alles löschen** löscht nach Rückfrage alle LocalStorage-Einträge dieser Seite und lädt die App neu.
+
 ### Als App installieren
 
 Klicke oben auf **Installieren**. Unterstützte Chromium-Browser öffnen dann den nativen Installationsdialog.

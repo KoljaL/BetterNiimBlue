@@ -1,6 +1,8 @@
 /** App initialisation and wiring of header, 4-tab sidebar, editor, batch and printer panels. */
 import {
+  clearLocalStorage,
   createStore,
+  exportLocalStorage,
   loadRecentDrafts,
   loadUserTemplates,
   makeUniqueTemplateName,
@@ -1013,6 +1015,44 @@ function cycleZoom() {
   }
 }
 
+function exportBrowserStorage() {
+  try {
+    const snapshot = exportLocalStorage(localStorage);
+    const json = JSON.stringify(snapshot, null, 2);
+    const stamp = new Date().toISOString().slice(0, 10);
+    downloadBlob(new Blob([json], { type: 'application/json' }), `betterniimblue-localstorage-${stamp}.json`);
+    toast(t('settings.exportStorageToast', { count: Object.keys(snapshot).length }));
+  } catch (e) {
+    toast(t('settings.exportStorageError', { error: e?.message ?? String(e) }), 'error');
+  }
+}
+
+const clearStorageDialog = $('#clear-storage-dialog');
+const clearStorageConfirm = $('#clear-storage-confirm');
+const clearStorageCancel = $('#clear-storage-cancel');
+
+function openClearStorageDialog() {
+  if (!clearStorageDialog) return;
+  if (!clearStorageDialog.open) clearStorageDialog.showModal();
+  clearStorageCancel?.focus();
+}
+
+clearStorageCancel?.addEventListener('click', () => clearStorageDialog?.close());
+clearStorageConfirm?.addEventListener('click', () => {
+  clearStorageDialog?.close();
+  try {
+    clearTimeout(draftSyncTimer);
+    draftSyncTimer = null;
+    clearLocalStorage(localStorage);
+    window.location.reload();
+  } catch (e) {
+    toast(t('settings.clearStorageError', { error: e?.message ?? String(e) }), 'error');
+  }
+});
+clearStorageDialog?.addEventListener('click', (event) => {
+  if (event.target === clearStorageDialog) clearStorageDialog.close();
+});
+
 const actions = {
   import: () => fileInput.click(),
   export: () => { closeSaveMenu(); exportTemplate(); },
@@ -1020,6 +1060,8 @@ const actions = {
   'open-gallery': () => templateGallery.open(),
   'open-symbols': () => symbolPicker.open(),
   'import-svg': () => svgFileInput?.click(),
+  'export-storage': () => exportBrowserStorage(),
+  'clear-storage': () => openClearStorageDialog(),
   'open-printer': () => showSidebar('printer', { focusMobile: true }),
   'quick-print': () => {
     showSidebar('printer', { focusMobile: true });
