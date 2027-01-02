@@ -14,7 +14,8 @@ import {
   sanitizeSvg, isSvgFile, SvgImportError, MAX_SVG_CHARS, MAX_SVG_VIEWBOX, SVG_RASTER_MAX_PX,
 } from '../src/render/svgImport.js';
 import {
-  binarizeSvgPixels, svgRasterSize, ensureSvgRaster, clearSvgRasterCache,
+  binarizeSvgPixels, svgRasterSize, ensureSvgRaster, ensureTemplateSvgRasters,
+  getSvgRasterError, clearSvgRasterCache,
 } from '../src/render/svgRaster.js';
 import { SYMBOL_LIBRARY, searchSymbols } from '../src/data/symbols.js';
 import { setLocale } from '../src/i18n/index.js';
@@ -259,18 +260,18 @@ test('rectangle geometry follows strokeAlign and clamps the radius', () => {
 test('line patterns and ellipse geometry are shared by SVG and print canvas', () => {
   const template = createDefaultTemplate('50x30');
   template.elements = [
-    { id: 'dashed-line', type: 'line', x1: 2, y1: 3, x2: 20, y2: 5, strokeWidthMm: 0.3, lineStyle: 'dashed' },
+    { id: 'dashed-line', type: 'line', x1: 2, y1: 3, x2: 20, y2: 5, strokeWidthMm: 0.3, strokeColor: 'black', lineStyle: 'dashed' },
     {
       id: 'dotted-rect', type: 'rect', x: 4, y: 5, w: 12, h: 8,
-      cornerRadiusMm: 1, strokeWidthMm: 0.35, strokeAlign: 'inside', fill: 'white', lineStyle: 'dotted',
+      cornerRadiusMm: 1, strokeWidthMm: 0.35, strokeAlign: 'inside', strokeColor: 'black', fill: 'white', lineStyle: 'dotted',
     },
     {
       id: 'oval', type: 'ellipse', x: 20, y: 6, w: 14, h: 8,
-      strokeWidthMm: 0.4, strokeAlign: 'inside', fill: 'black',
+      strokeWidthMm: 0.4, strokeAlign: 'inside', strokeColor: 'black', fill: 'black',
     },
     {
       id: 'circle', type: 'ellipse', x: 2, y: 14, w: 6, h: 6,
-      strokeWidthMm: 0, strokeAlign: 'inside', fill: 'none',
+      strokeWidthMm: 0, strokeAlign: 'inside', strokeColor: 'black', fill: 'none',
     },
   ];
   const scene = buildScene(template, {}, services);
@@ -335,24 +336,25 @@ test('scene resolves numbered series placeholders with the shared print context'
   assert.deepEqual(scene.missingFields, ['missing']);
 });
 
-test('rotated inverted text shares its transform and background between SVG and print', () => {
+test('rotated text with black background shares its transform and background between SVG and print', () => {
   const template = createDefaultTemplate('50x30');
   template.elements = [{
     ...template.elements[0],
     x: 0, y: 2, w: 10, h: 5, value: 'Rotiert', rotationDeg: 90,
-    inverted: true, paddingMm: 1,
+    textColor: 'white', background: 'black', paddingMm: 1,
   }];
   template.elements.push({
     ...template.elements[0],
     id: 'multiline', x: 12, y: 2, w: 8, h: 6, value: 'Zwei\nZeilen',
-    rotationDeg: 270, inverted: false,
+    rotationDeg: 270, textColor: 'black', background: 'none',
   });
   const scene = buildScene(template, {}, services);
   const item = scene.items[0];
   assert.deepEqual(item.rotationCenter, { x: 40, y: 36 });
   assert.equal(item.text.fill, '#ffffff');
   assert.deepEqual(item.text.clip, item.box);
-  assert.deepEqual(item.invertedBackground, { x: 4, y: 8, w: 84, h: 56 });
+  assert.deepEqual(item.textBackground, { x: 4, y: 8, w: 84, h: 56, color: '#000000' });
+  assert.equal(scene.items[1].textBackground, undefined);
 
   const originalDocument = globalThis.document;
   const makeNode = (tag) => ({
@@ -502,19 +504,33 @@ test('isSvgFile accepts SVG and rejects raster image formats', () => {
   assert.equal(isSvgFile({ name: 'fake.svg', type: 'image/png' }), false);
 });
 
-test('binarizeSvgPixels composites transparency onto white and supports threshold + invert', () => {
-  // pixel 0: transparent black -> white (255); pixel 1: gray 127 -> black at 128; pixel 2: gray 128 -> white at 128
+test('binarizeSvgPixels applies deterministic 1-bit alpha and swaps only opaque pixels', () => {
+  // pixel 0: alpha 0 -> stays transparent [0,0,0,0]
+  // pixel 1: alpha 127 -> becomes transparent [0,0,0,0]
+  // pixel 2: alpha 128 gray 127 -> opaque black [0,0,0,255]
+  // pixel 3: alpha 255 gray 128 -> opaque white [255,255,255,255]
   const data = new Uint8ClampedArray([
-    0, 0, 0, 0,
-    127, 127, 127, 255,
+    255, 255, 255, 0,
+    0, 0, 0, 127,
+    127, 127, 127, 128,
     128, 128, 128, 255,
   ]);
   binarizeSvgPixels(data, 128, false);
-  assert.deepEqual([data[0], data[4], data[8]], [255, 0, 255]);
+  assert.deepEqual([...data.slice(0, 4)], [0, 0, 0, 0]);
+  assert.deepEqual([...data.slice(4, 8)], [0, 0, 0, 0]);
+  assert.deepEqual([...data.slice(8, 12)], [0, 0, 0, 255]);
+  assert.deepEqual([...data.slice(12, 16)], [255, 255, 255, 255]);
 
-  const inverted = new Uint8ClampedArray([0, 0, 0, 0, 0, 0, 0, 255]);
+  // invert=true swaps opaque black/white only; transparent pixels remain transparent.
+  const inverted = new Uint8ClampedArray([
+    255, 255, 255, 127,
+    0, 0, 0, 255,
+    255, 255, 255, 128,
+  ]);
   binarizeSvgPixels(inverted, 128, true);
-  assert.deepEqual([inverted[0], inverted[4]], [0, 255]);
+  assert.deepEqual([...inverted.slice(0, 4)], [0, 0, 0, 0]);
+  assert.deepEqual([...inverted.slice(4, 8)], [255, 255, 255, 255]);
+  assert.deepEqual([...inverted.slice(8, 12)], [0, 0, 0, 255]);
 });
 
 test('svgRasterSize caps longest edge at 600 px and caches shared raster entries', async () => {
@@ -549,15 +565,122 @@ test('symbol library contains 20-40 unique symbols that all pass sanitizeSvg', (
   assert.equal(searchSymbols('nichtvorhandenxyz', 'de').length, 0);
 });
 
-test('rotated inverted text clamps against rotated label edges', () => {
+test('rotated text background clamps against rotated label edges', () => {
   const template = createDefaultTemplate('50x30');
   template.elements = [{
     ...template.elements[0],
     x: 2, y: 12, w: 30, h: 6, rotationDeg: 90,
-    inverted: true, paddingMm: 2,
+    textColor: 'white', background: 'black', paddingMm: 2,
   }];
   const scene = buildScene(template, {}, services);
-  assert.deepEqual(scene.items[0].invertedBackground, { x: 16, y: 80, w: 240, h: 80 });
+  assert.deepEqual(scene.items[0].textBackground, { x: 16, y: 80, w: 240, h: 80, color: '#000000' });
+});
+
+test('white strokes render independently over black fills for lines, rects and ellipses', () => {
+  const template = createDefaultTemplate('50x30');
+  template.elements = [
+    { id: 'wline', type: 'line', x1: 2, y1: 4, x2: 20, y2: 4, strokeWidthMm: 0.5, strokeColor: 'white', lineStyle: 'solid' },
+    {
+      id: 'wrect', type: 'rect', x: 2, y: 6, w: 12, h: 8,
+      cornerRadiusMm: 0, strokeWidthMm: 0.5, strokeAlign: 'inside', strokeColor: 'white', fill: 'black', lineStyle: 'solid',
+    },
+    {
+      id: 'wellipse', type: 'ellipse', x: 18, y: 6, w: 12, h: 8,
+      strokeWidthMm: 0.5, strokeAlign: 'inside', strokeColor: 'white', fill: 'black', lineStyle: 'solid',
+    },
+    {
+      id: 'utext', type: 'text', x: 2, y: 18, w: 20, h: 8, value: 'Hi',
+      fontSizePt: 10, fontFamily: 'Arial', fontWeight: 'normal', fontStyle: 'normal',
+      underline: true, textTransform: 'none', letterSpacingMm: 0, align: 'left',
+      lineHeight: 1.2, overflow: 'clip', textColor: 'black', background: 'white', paddingMm: 0.5,
+    },
+  ];
+  const scene = buildScene(template, {}, services);
+  assert.equal(scene.items[0].line.color, '#ffffff');
+  assert.equal(scene.items[1].strokeColor, '#ffffff');
+  assert.equal(scene.items[2].strokeColor, '#ffffff');
+  assert.equal(scene.items[3].text.fill, '#000000');
+  assert.equal(scene.items[3].textBackground.color, '#ffffff');
+
+  const originalDocument = globalThis.document;
+  const makeNode = (tag) => ({
+    tag, attributes: {}, children: [],
+    setAttribute(name, value) { this.attributes[name] = String(value); },
+    setAttributeNS(_ns, name, value) { this.attributes[name] = String(value); },
+    appendChild(child) { this.children.push(child); return child; },
+  });
+  globalThis.document = { createElementNS: (_ns, tag) => makeNode(tag) };
+  try {
+    const root = makeNode('svg');
+    renderScene(root, scene, template.label, 0);
+    const lineNode = root.children[1].children[0];
+    assert.equal(lineNode.attributes.fill, '#ffffff');
+    const rectChildren = root.children[2].children;
+    assert.equal(rectChildren.length, 2);
+    assert.equal(rectChildren[0].attributes.fill, '#000000');
+    assert.equal(rectChildren[1].attributes.fill, '#ffffff');
+    assert.equal(rectChildren[1].attributes['fill-rule'], 'evenodd');
+    const ellipseChildren = root.children[3].children;
+    assert.equal(ellipseChildren.length, 2);
+    assert.equal(ellipseChildren[0].attributes.fill, '#000000');
+    assert.equal(ellipseChildren[1].attributes.stroke, '#ffffff');
+    const textGroup = root.children[4].children;
+    assert.equal(textGroup[0].attributes.fill, '#ffffff');
+    const textEl = textGroup.find((n) => n.tag === 'text');
+    assert.equal(textEl.attributes.fill, '#000000');
+    assert.equal(textEl.attributes['text-decoration'], 'underline');
+  } finally {
+    globalThis.document = originalDocument;
+  }
+
+  const ops = [];
+  const ctx = {
+    fillStyle: '#000000', strokeStyle: '#000000', lineWidth: 1, letterSpacing: '0px',
+    save() {}, restore() {}, beginPath() {}, rect() {}, clip() {}, moveTo() {}, lineTo() {}, closePath() {},
+    setLineDash() {}, ellipse() {},
+    fill() { ops.push(['fill', this.fillStyle]); },
+    stroke() { ops.push(['stroke', this.strokeStyle]); },
+    fillRect() { ops.push(['fillRect', this.fillStyle]); },
+    fillText() { ops.push(['fillText', this.fillStyle]); },
+  };
+  drawScene(ctx, scene);
+  assert.ok(ops.some(([k, c]) => k === 'fillRect' && c === '#ffffff'));
+  assert.ok(ops.some(([k, c]) => k === 'fill' && c === '#000000'));
+  assert.ok(ops.some(([k, c]) => k === 'fill' && c === '#ffffff'));
+  assert.ok(ops.some(([k, c]) => k === 'stroke' && c === '#ffffff'));
+  assert.ok(ops.some(([k, c]) => k === 'fillText' && c === '#000000'));
+  assert.ok(ops.some(([k, c]) => k === 'stroke' && c === '#000000'));
+});
+
+test('ensureTemplateSvgRasters throws on raster failure, records error and retries successfully', async () => {
+  clearSvgRasterCache();
+  const template = createDefaultTemplate('50x30');
+  const svgEl = {
+    id: 'bad-svg', name: 'Logo', type: 'svg', x: 1, y: 1, w: 10, h: 10,
+    svgData: '<svg viewBox="0 0 10 10"><rect width="10" height="10"/></svg>',
+    mode: 'threshold', threshold: 128, invert: false, background: 'none',
+    groupId: null, locked: false, rotationDeg: 0,
+  };
+  template.elements = [svgEl];
+  const spec = { svgData: svgEl.svgData, width: 80, height: 80, threshold: 128, invert: false };
+
+  await assert.rejects(
+    () => ensureTemplateSvgRasters(template, async () => { throw new Error('boom'); }),
+    /Logo.*boom/,
+  );
+  assert.equal(getSvgRasterError(spec), 'boom');
+
+  const scene = buildScene(template, {}, services);
+  assert.equal(scene.items[0].svg.background, 'none');
+  assert.equal(scene.items[0].svg.error, 'boom');
+  assert.ok(scene.warnings.includes('svgError'));
+  assert.deepEqual(warningElementIds(scene, 'svgError'), ['bad-svg']);
+
+  // Retry succeeds and clears cached error.
+  await ensureTemplateSvgRasters(template, async () => ({
+    canvas: { tag: 'canvas' }, dataUrl: 'data:image/png;base64,AA==', width: 80, height: 80,
+  }));
+  assert.equal(getSvgRasterError(spec), null);
 });
 
 test('ellipse lineStyle renders consistently in SVG and print canvas', () => {

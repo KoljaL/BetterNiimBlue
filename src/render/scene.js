@@ -8,7 +8,7 @@ import { resolveValue, findPlaceholders } from '../data/merge.js';
 import { createCanvasMeasurer, layoutText } from './textLayout.js';
 import { layoutCode } from './barcodeLayout.js';
 import { strokePattern } from './strokes.js';
-import { getCachedSvgRaster, svgDataUrl, svgRasterSize } from './svgRaster.js';
+import { getCachedSvgRaster, getSvgRasterError, svgDataUrl, svgRasterSize } from './svgRaster.js';
 import { t } from '../i18n/index.js';
 
 let defaultServices;
@@ -95,8 +95,8 @@ export function buildElement(el, record, dpi, services, context, labelBounds) {
     case 'text': {
       item.box = boxPx(el, dpi);
       item.text = layoutText({ ...el, value, box: item.box, dpi }, services.measurer);
-      item.text.fill = el.inverted ? '#ffffff' : '#000000';
-      if (el.inverted) {
+      item.text.fill = el.textColor === 'white' ? '#ffffff' : '#000000';
+      if (el.background === 'black' || el.background === 'white') {
         const padding = mmToPx(el.paddingMm ?? 0.5, dpi);
         const corners = [
           [0, 0],
@@ -112,7 +112,12 @@ export function buildElement(el, record, dpi, services, context, labelBounds) {
         const y = Math.max(minY, item.box.y - padding);
         const right = Math.min(maxX, item.box.x + item.box.w + padding);
         const bottom = Math.min(maxY, item.box.y + item.box.h + padding);
-        item.invertedBackground = { x, y, w: Math.max(0, right - x), h: Math.max(0, bottom - y) };
+        item.textBackground = {
+          x, y,
+          w: Math.max(0, right - x),
+          h: Math.max(0, bottom - y),
+          color: el.background === 'white' ? '#ffffff' : '#000000',
+        };
       }
       if (item.text.hasOverflow) item.warnings.push('overflow');
       break;
@@ -121,6 +126,7 @@ export function buildElement(el, record, dpi, services, context, labelBounds) {
       item.box = boxPx(el, dpi);
       Object.assign(item, rectOutline(el, dpi));
       item.fill = el.fill;
+      item.strokeColor = el.strokeColor === 'white' ? '#ffffff' : '#000000';
       item.lineStyle = el.lineStyle ?? 'solid';
       item.strokePath = rectGeometry(el, dpi);
       item.fillShape = {
@@ -140,11 +146,15 @@ export function buildElement(el, record, dpi, services, context, labelBounds) {
         sw: stroke.sw,
       };
       item.fill = el.fill;
+      item.strokeColor = el.strokeColor === 'white' ? '#ffffff' : '#000000';
       item.lineStyle = el.lineStyle ?? 'solid';
       break;
     }
     case 'line':
-      item.line = lineGeometry(el, dpi);
+      item.line = {
+        ...lineGeometry(el, dpi),
+        color: el.strokeColor === 'white' ? '#ffffff' : '#000000',
+      };
       break;
     case 'qr':
     case 'barcode': {
@@ -173,9 +183,13 @@ export function buildElement(el, record, dpi, services, context, labelBounds) {
         invert: Boolean(el.invert),
       };
       const raster = getCachedSvgRaster(rasterSpec, services.svgRasterizer);
+      const error = raster ? null : getSvgRasterError(rasterSpec);
+      if (error) item.warnings.push('svgError');
       item.svg = {
         ...rasterSpec,
+        background: el.background,
         raster,
+        error,
         fallbackHref: svgDataUrl(el.svgData),
       };
       break;
@@ -211,7 +225,7 @@ export function warningElementIds(scene, warningKey) {
     .map((item) => item.id);
 }
 
-export const WARNING_KEYS = Object.freeze(['overflow', 'missingFields', 'quietZone', 'encodeError']);
+export const WARNING_KEYS = Object.freeze(['overflow', 'missingFields', 'quietZone', 'encodeError', 'svgError']);
 
 export function getWarningLabel(key, locale) {
   return t(`warnings.${key}`, undefined, locale);

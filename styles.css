@@ -1055,6 +1055,15 @@ text.hint-error {
   font-size: 12px;
   color: var(--muted);
 }
+.draft-status {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.draft-status.is-error {
+  color: var(--danger);
+  font-weight: 600;
+}
 .status-warnings {
   color: var(--warn-text);
   overflow: hidden;
@@ -1763,13 +1772,38 @@ dialog pre {
   line-height: 1.25;
   color: var(--text);
 }
+.gallery-storage-note {
+  margin: 0;
+  padding: 0 18px 8px;
+}
+.gallery-sections {
+  overflow: auto;
+  min-height: 0;
+  padding: 12px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.gallery-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.gallery-section + .gallery-section {
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.gallery-section-heading {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: 0.01em;
+}
 .gallery-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
   gap: 12px;
-  padding: 12px 18px 18px;
-  overflow: auto;
-  min-height: 0;
 }
 .gallery-card {
   display: flex;
@@ -1812,11 +1846,89 @@ dialog pre {
   font-size: 11px;
   color: var(--muted);
 }
+.gallery-rename-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.gallery-rename-input {
+  width: 100%;
+  min-width: 0;
+}
+.gallery-delete-warning {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--warn-text);
+  background: var(--warn-bg);
+  border: 1px solid color-mix(in srgb, var(--warn-text) 25%, transparent);
+  border-radius: 5px;
+  padding: 6px 8px;
+}
 .gallery-card-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
   margin-top: auto;
+}
+.menu-draft-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  text-align: left;
+  width: 100%;
+}
+.menu-draft-title {
+  font-size: 12.5px;
+  font-weight: 500;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.menu-draft-meta {
+  font-size: 11px;
+  color: var(--muted);
+}
+.menu-empty,
+.menu-note {
+  margin: 4px 10px;
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+.confirm-dialog {
+  width: min(460px, calc(100vw - 24px));
+  max-width: none;
+  padding: 18px;
+}
+.confirm-dialog h2 {
+  margin: 0 0 8px;
+  font-size: 17px;
+}
+.confirm-dialog p {
+  margin: 0 0 12px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text);
+}
+.confirm-dialog .field {
+  margin-bottom: 12px;
+}
+.confirm-dialog .gallery-confirm {
+  margin: 0 0 12px;
+}
+.dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+.dialog-actions button.danger {
+  border-color: var(--danger);
+  color: var(--danger);
 }
 
 /* ---- desktop vs mobile visibility helpers ---------------------------------- */
@@ -2021,10 +2133,13 @@ dialog pre {
     grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
     padding: 10px 12px 14px;
   }
-  .gallery-grid {
-    grid-template-columns: 1fr;
+  .gallery-sections {
     padding: 10px 12px 14px;
   }
+  .gallery-grid {
+    grid-template-columns: 1fr;
+  }
+  .gallery-storage-note,
   .picker-header,
   .picker-controls,
   .gallery-save-bar,
@@ -2036,6 +2151,9 @@ dialog pre {
     padding: 5px 8px;
     gap: 4px 8px;
     justify-content: space-between;
+  }
+  .draft-status {
+    font-size: 11px;
   }
   .status-info {
     display: none;

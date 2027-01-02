@@ -4,7 +4,10 @@ import {
   createStore, getBounds, nudge, movableIds, copyElements, duplicateElements, pasteElements, groupElements, expandGroups, reorderElements,
   alignElements, centerOnLabel, distributeElements, elementsIntersectingBounds, fitElementsToMargins, makeQrSquare,
   loadCalibration, saveCalibration, loadBluetoothDevice, saveBluetoothDevice, clearBluetoothDevice, HISTORY_LIMIT,
-  normalizeSettings, USER_TEMPLATES_KEY, loadUserTemplates, saveUserTemplates, upsertUserTemplate, deleteUserTemplate,
+  normalizeSettings, USER_TEMPLATES_KEY, RECENT_DRAFTS_KEY, RECENT_DRAFTS_LIMIT,
+  loadUserTemplates, saveUserTemplates, upsertUserTemplate, renameUserTemplate, deleteUserTemplate,
+  makeUniqueTemplateName, loadRecentDrafts, saveRecentDrafts, upsertRecentDraft,
+  removeDraftsForTemplate, countModifiedDraftsForTemplate, renameDraftsForTemplate, resolveRecentDraft,
 } from '../src/state.js';
 import { createDefaultTemplate, createElement } from '../src/model/schema.js';
 import { snapAxis, resizeBox } from '../src/ui/editorCanvas.js';
@@ -451,4 +454,124 @@ test('svg element edits are undoable and locked svg elements cannot be moved', (
   assert.equal(store.state.template.elements.find((e) => e.id === svgEl.id).threshold, 128);
   store.undo();
   assert.equal(store.state.template.elements.some((e) => e.id === svgEl.id), false);
+});
+
+test('makeUniqueTemplateName and renameUserTemplate enforce unique non-empty names', () => {
+  const tpl = createDefaultTemplate('50x30');
+  const first = upsertUserTemplate([], 'Etikett', tpl);
+  const second = upsertUserTemplate(first.items, 'Lager', tpl);
+  assert.equal(makeUniqueTemplateName(second.items, 'Etikett'), 'Etikett (2)');
+  const third = upsertUserTemplate(second.items, 'Etikett (2)', tpl);
+  assert.equal(makeUniqueTemplateName(third.items, 'etikett'), 'etikett (3)');
+
+  assert.throws(() => renameUserTemplate(third.items, first.entry.id, '   '), /enter a template name|Vorlagennamen/i);
+  assert.throws(() => renameUserTemplate(third.items, first.entry.id, 'lager'), /already exists|bereits/i);
+  assert.throws(() => renameUserTemplate(third.items, 'missing', 'Neu'), /not found|nicht gefunden/i);
+
+  const renamed = renameUserTemplate(third.items, first.entry.id, 'Werkstatt');
+  assert.equal(renamed.entry.name, 'Werkstatt');
+  assert.equal(renamed.items.find((e) => e.id === first.entry.id).name, 'Werkstatt');
+});
+
+test('recent drafts store refs for unmodified templates, snapshots for modified/free, and handle delete/eviction', () => {
+  const storage = memoryStorage();
+  const tpl = createDefaultTemplate('50x30');
+  const user = upsertUserTemplate([], 'Mein Layout', tpl).items[0];
+  const systemEntry = { id: 'sys-1', name: 'System A' };
+
+  // Unmodified user template stores reference only (no template snapshot).
+  let res = upsertRecentDraft([], { name: 'Mein Layout', source: { kind: 'user', templateId: user.id }, isModified: false });
+  assert.equal(res.entry.template, undefined);
+  assert.equal(res.evicted.length, 0);
+
+  // Modified draft of same user template stores full validated snapshot.
+  const modifiedTpl = structuredClone(tpl);
+  modifiedTpl.label.widthMm = 42;
+  res = upsertRecentDraft(res.items, {
+    name: 'Mein Layout', source: { kind: 'user', templateId: user.id }, isModified: true, template: modifiedTpl,
+  });
+  assert.equal(res.items.length, 2);
+  assert.equal(res.entry.template.label.widthMm, 42);
+
+  // Unmodified system template stores reference only.
+  res = upsertRecentDraft(res.items, { name: 'System A', source: { kind: 'system', templateId: 'sys-1' }, isModified: false });
+  assert.equal(res.entry.template, undefined);
+
+  assert.equal(saveRecentDrafts(storage, res.items), true);
+  const loaded = loadRecentDrafts(storage);
+  assert.equal(loaded.invalidCount, 0);
+  assert.equal(loaded.items.length, 3);
+
+  const resolvedSys = resolveRecentDraft(loaded.items[0], [user], [systemEntry], () => tpl);
+  assert.equal(resolvedSys.mode, 'copy');
+  assert.equal(resolvedSys.isModified, false);
+
+  const resolvedMod = resolveRecentDraft(loaded.items[1], [user], [systemEntry], () => tpl);
+  assert.equal(resolvedMod.mode, 'resume');
+  assert.equal(resolvedMod.template.label.widthMm, 42);
+
+  const resolvedRef = resolveRecentDraft(loaded.items[2], [user], [systemEntry], () => tpl);
+  assert.equal(resolvedRef.mode, 'copy');
+  assert.equal(resolvedRef.name, 'Mein Layout');
+
+  // Renaming template updates unmodified ref draft names only.
+  const renamedDrafts = renameDraftsForTemplate(loaded.items, user.id, 'Umbenannt');
+  assert.equal(renamedDrafts[2].name, 'Umbenannt');
+  assert.equal(renamedDrafts[1].name, 'Mein Layout');
+
+  // Deleting user template warns on modified drafts and removes associated drafts.
+  assert.equal(countModifiedDraftsForTemplate(renamedDrafts, user.id), 1);
+  const afterDelete = removeDraftsForTemplate(renamedDrafts, user.id);
+  assert.equal(afterDelete.length, 1);
+  assert.equal(afterDelete[0].source.kind, 'system');
+
+  // Evicts oldest drafts beyond RECENT_DRAFTS_LIMIT.
+  let list = [];
+  let evictedTotal = 0;
+  for (let i = 0; i < RECENT_DRAFTS_LIMIT + 3; i += 1) {
+    const out = upsertRecentDraft(list, {
+      name: `Draft ${i}`, source: { kind: 'free' }, isModified: true, template: tpl,
+    });
+    list = out.items;
+    evictedTotal += out.evicted.length;
+  }
+  assert.equal(list.length, RECENT_DRAFTS_LIMIT);
+  assert.equal(evictedTotal, 3);
+  assert.equal(list[0].name, `Draft ${RECENT_DRAFTS_LIMIT + 2}`);
+
+  // Invalid draft entry is skipped and counted.
+  storage.setItem(RECENT_DRAFTS_KEY, JSON.stringify([{ id: 'bad', source: { kind: 'free' }, isModified: true, template: { version: 1 } }]));
+  assert.equal(loadRecentDrafts(storage).invalidCount, 1);
+});
+
+test('store tracks autosave status and explicit save dirty state', () => {
+  const storage = memoryStorage();
+  const store = createStore({ storage });
+  assert.equal(store.isDirtySinceExplicitSave, false);
+
+  store.update((t) => { t.elements[0].value = 'Edited'; });
+  assert.equal(store.draftSaveStatus, 'saved');
+  assert.ok(store.draftSavedAt);
+  // Autosave does NOT clear dirty state.
+  assert.equal(store.isDirtySinceExplicitSave, true);
+
+  store.markExplicitlySaved({ source: { kind: 'user', templateId: 'tpl-1' }, name: 'Saved' });
+  assert.equal(store.isDirtySinceExplicitSave, false);
+  assert.equal(store.activeDraftMeta.name, 'Saved');
+
+  // Reloading preserves active draft metadata and dirty state.
+  store.update((t) => { t.elements[0].value = 'Edited again'; });
+  assert.equal(store.isDirtySinceExplicitSave, true);
+  const reloaded = createStore({ storage });
+  assert.equal(reloaded.isDirtySinceExplicitSave, true);
+  assert.equal(reloaded.activeDraftMeta.source.templateId, 'tpl-1');
+
+  // Failing storage reports error status.
+  const failingStorage = {
+    getItem: () => null,
+    setItem: () => { throw new Error('quota'); },
+  };
+  const errStore = createStore({ storage: failingStorage });
+  errStore.update((t) => { t.elements[0].value = 'Fail'; });
+  assert.equal(errStore.draftSaveStatus, 'error');
 });

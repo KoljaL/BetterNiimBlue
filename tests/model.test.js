@@ -74,7 +74,7 @@ test('everyday template contains an editable QR label without a barcode', () => 
   assert.ok(!template.elements.some(({ type }) => type === 'barcode'));
 });
 
-test('example templates use version 3 and contain the new element defaults', () => {
+test('example templates use the unified format without version or text inverted', () => {
   const directory = new URL('../beispiel-layouts/', import.meta.url);
   const files = readdirSync(directory).filter((name) => name.endsWith('.json'));
   let count = 0;
@@ -83,16 +83,28 @@ test('example templates use version 3 and contain the new element defaults', () 
     if (!Array.isArray(raw.elements)) continue;
     count += 1;
     const template = validateTemplate(raw);
-    assert.equal(template.version, 3, name);
+    assert.equal(template.version, undefined, name);
     for (const element of template.elements) {
       assert.equal(typeof element.name, 'string', `${name}:${element.id}`);
       assert.ok([0, 90, 180, 270].includes(element.rotationDeg), `${name}:${element.id}`);
       if (element.type === 'text') {
-        assert.equal(typeof element.inverted, 'boolean', `${name}:${element.id}`);
+        assert.equal(element.inverted, undefined, `${name}:${element.id}`);
+        assert.ok(['black', 'white'].includes(element.textColor), `${name}:${element.id}`);
+        assert.ok(['none', 'white', 'black'].includes(element.background), `${name}:${element.id}`);
         assert.equal(typeof element.paddingMm, 'number', `${name}:${element.id}`);
       }
-      if (element.type === 'rect' || element.type === 'line') {
+      if (element.type === 'rect' || element.type === 'ellipse') {
+        assert.ok(['black', 'white'].includes(element.strokeColor), `${name}:${element.id}`);
+        assert.ok(['none', 'white', 'black'].includes(element.fill), `${name}:${element.id}`);
         assert.ok(['solid', 'dashed', 'dotted'].includes(element.lineStyle), `${name}:${element.id}`);
+      }
+      if (element.type === 'line') {
+        assert.ok(['black', 'white'].includes(element.strokeColor), `${name}:${element.id}`);
+        assert.ok(['solid', 'dashed', 'dotted'].includes(element.lineStyle), `${name}:${element.id}`);
+      }
+      if (element.type === 'svg') {
+        assert.ok(['none', 'white', 'black'].includes(element.background), `${name}:${element.id}`);
+        assert.equal(typeof element.invert, 'boolean', `${name}:${element.id}`);
       }
     }
   }
@@ -112,19 +124,20 @@ test('loading a built-in template is undoable and edits do not change the catalo
   assert.deepEqual(store.state.template, previous);
 });
 
-test('defaults are applied to optional fields', () => {
+test('defaults are applied to optional fields while color and background fields are explicit', () => {
   const result = validateTemplate({
-    version: 3,
     label: { widthMm: 40, heightMm: 30, marginsMm: { top: 0, right: 0, bottom: 0, left: 0 } },
     elements: [
       { id: 'q', type: 'qr', x: 0, y: 0, w: 10, h: 10, value: 'a' },
       {
         id: 't', type: 'text', x: 0, y: 0, w: 10, h: 5, value: 'a',
         fontSizePt: 10, fontFamily: 'Arial', align: 'left', overflow: 'clip',
+        textColor: 'black', background: 'none',
       },
-      { id: 'e', type: 'ellipse', x: 0, y: 0, w: 10, h: 5 },
+      { id: 'e', type: 'ellipse', x: 0, y: 0, w: 10, h: 5, strokeColor: 'black', fill: 'none' },
     ],
   });
+  assert.equal(result.version, undefined);
   assert.equal(result.label.dpi, 203);
   assert.equal(result.label.cornerRadiusMm, 0);
   assert.deepEqual(result.print, { density: 3, threshold: 128 });
@@ -134,7 +147,7 @@ test('defaults are applied to optional fields', () => {
   });
   assert.deepEqual(result.elements[2], {
     id: 'e', type: 'ellipse', groupId: null, locked: false, rotationDeg: 0, name: '',
-    x: 0, y: 0, w: 10, h: 5, strokeWidthMm: 0.35, strokeAlign: 'inside', fill: 'none', lineStyle: 'solid',
+    x: 0, y: 0, w: 10, h: 5, strokeWidthMm: 0.35, strokeAlign: 'inside', strokeColor: 'black', fill: 'none', lineStyle: 'solid',
   });
   assert.equal(result.elements[1].rotationDeg, 0);
   assert.equal(result.elements[1].name, '');
@@ -142,7 +155,9 @@ test('defaults are applied to optional fields', () => {
   assert.equal(result.elements[1].underline, false);
   assert.equal(result.elements[1].textTransform, 'none');
   assert.equal(result.elements[1].letterSpacingMm, 0);
-  assert.equal(result.elements[1].inverted, false);
+  assert.equal(result.elements[1].textColor, 'black');
+  assert.equal(result.elements[1].background, 'none');
+  assert.equal(result.elements[1].inverted, undefined);
   assert.equal(result.elements[1].paddingMm, 0.5);
 });
 
@@ -154,11 +169,11 @@ const broken = (mutate) => {
 
 test('invalid imports are rejected with the path of the offending field', () => {
   const cases = [
-    [(t) => { t.version = 1; }, /version: erwartet ausschließlich 3/],
-    [(t) => { t.version = 2; }, /version: erwartet ausschließlich 3/],
-    [(t) => { t.version = 4; }, /version: erwartet ausschließlich 3/],
-    [(t) => { t.version = '3'; }, /version/],
-    [(t) => { delete t.version; }, /version/],
+    [(t) => { t.version = 1; }, /version|Altes Vorlagenformat/i],
+    [(t) => { t.version = 2; }, /version|Altes Vorlagenformat/i],
+    [(t) => { t.version = 3; }, /version|Altes Vorlagenformat/i],
+    [(t) => { t.version = 4; }, /version|Altes Vorlagenformat/i],
+    [(t) => { t.version = '3'; }, /version|Altes Vorlagenformat/i],
     [(t) => { t.label.widthMm = 0; }, /label\.widthMm/],
     [(t) => { t.label.widthMm = 1e9; }, /maximal/],
     [(t) => { t.label.dpi = 203.5; }, /label\.dpi/],
@@ -178,7 +193,12 @@ test('invalid imports are rejected with the path of the offending field', () => 
     [(t) => { t.elements[0].locked = 'yes'; }, /locked/],
     [(t) => { t.elements[0].rotationDeg = 45; }, /rotationDeg/],
     [(t) => { t.elements[0].name = 7; }, /name/],
-    [(t) => { t.elements[0].inverted = 'yes'; }, /inverted/],
+    [(t) => { t.elements[0].inverted = true; }, /inverted|textColor/i],
+    [(t) => { t.elements[0].inverted = false; }, /inverted|textColor/i],
+    [(t) => { delete t.elements[0].textColor; }, /textColor/],
+    [(t) => { t.elements[0].textColor = 'none'; }, /textColor/],
+    [(t) => { delete t.elements[0].background; }, /background/],
+    [(t) => { t.elements[0].background = 'red'; }, /background/],
     [(t) => { t.elements[0].paddingMm = -1; }, /paddingMm/],
     [(t) => { t.elements[0].fontStyle = 'oblique'; }, /fontStyle/],
     [(t) => { t.elements[0].underline = 'yes'; }, /underline/],
@@ -186,11 +206,20 @@ test('invalid imports are rejected with the path of the offending field', () => 
     [(t) => { t.elements[0].letterSpacingMm = -0.1; }, /letterSpacingMm/],
     [(t) => { t.elements[0].letterSpacingMm = 5.1; }, /letterSpacingMm/],
     [(t) => { t.elements[1].strokeAlign = 'middle'; }, /strokeAlign/],
+    [(t) => { delete t.elements[1].strokeColor; }, /strokeColor/],
+    [(t) => { t.elements[1].strokeColor = 'none'; }, /strokeColor/],
+    [(t) => { delete t.elements[1].fill; }, /fill/],
     [(t) => { t.elements[1].fill = 'red'; }, /fill/],
     [(t) => { t.elements[1].lineStyle = 'wave'; }, /lineStyle/],
+    [(t) => { delete t.elements[2].strokeColor; }, /strokeColor/],
+    [(t) => { t.elements[2].strokeColor = 'red'; }, /strokeColor/],
     [(t) => { t.elements[2].lineStyle = 'wave'; }, /lineStyle/],
+    [(t) => { t.elements.push({ ...createElement('ellipse', t.label), strokeColor: undefined }); }, /strokeColor/],
+    [(t) => { t.elements.push({ ...createElement('ellipse', t.label), fill: undefined }); }, /fill/],
     [(t) => { t.elements.push({ ...createElement('ellipse', t.label), fill: 'red' }); }, /fill/],
     [(t) => { t.elements.push({ ...createElement('ellipse', t.label), lineStyle: 'zigzag' }); }, /lineStyle/],
+    [(t) => { t.elements.push({ ...createElement('svg', t.label), background: undefined }); }, /background/],
+    [(t) => { t.elements.push({ ...createElement('svg', t.label), background: 'blue' }); }, /background/],
     [(t) => { t.elements.push({ ...createElement('svg', t.label), svgData: '<svg viewBox="0 0 10 10"><script>alert(1)</script></svg>' }); }, /svgData|script/i],
     [(t) => { t.elements.push({ ...createElement('svg', t.label), svgData: '' }); }, /svgData/],
     [(t) => { t.elements.push({ ...createElement('svg', t.label), mode: 'dither' }); }, /mode/],
@@ -236,9 +265,8 @@ test('a UTF-8 BOM does not break template import', () => {
   assert.deepEqual(parseTemplateJson(`\uFEFF${JSON.stringify(t)}`), t);
 });
 
-test('version 3 templates default to single-label layout and persist layout', () => {
+test('version-less templates default to single-label layout and reject any version field', () => {
   const current = {
-    version: 3,
     label: { widthMm: 10, heightMm: 50, marginsMm: { top: 0, right: 0, bottom: 0, left: 0 } },
     elements: [],
   };
@@ -247,10 +275,34 @@ test('version 3 templates default to single-label layout and persist layout', ()
   assert.equal(createDefaultTemplate('50x30').layout.mode, 'single');
   setLocale('de');
   try {
-    assert.throws(() => validateTemplate({ ...current, version: 2 }), /version: erwartet ausschließlich 3/);
+    assert.throws(() => validateTemplate({ ...current, version: 2 }), /version|Altes Vorlagenformat/i);
+    assert.throws(() => validateTemplate({ ...current, version: 3 }), /version|Altes Vorlagenformat/i);
   } finally {
     setLocale('en');
   }
+});
+
+test('white-on-white and black-on-black color combinations are allowed', () => {
+  const t = createDefaultTemplate('50x30');
+  t.elements[0].textColor = 'white';
+  t.elements[0].background = 'white';
+  t.elements[1].strokeColor = 'black';
+  t.elements[1].fill = 'black';
+  const validated = validateTemplate(structuredClone(t));
+  assert.equal(validated.elements[0].textColor, 'white');
+  assert.equal(validated.elements[0].background, 'white');
+  assert.equal(validated.elements[1].strokeColor, 'black');
+  assert.equal(validated.elements[1].fill, 'black');
+
+  t.elements[0].textColor = 'black';
+  t.elements[0].background = 'black';
+  t.elements[1].strokeColor = 'white';
+  t.elements[1].fill = 'white';
+  const validated2 = validateTemplate(structuredClone(t));
+  assert.equal(validated2.elements[0].textColor, 'black');
+  assert.equal(validated2.elements[0].background, 'black');
+  assert.equal(validated2.elements[1].strokeColor, 'white');
+  assert.equal(validated2.elements[1].fill, 'white');
 });
 
 test('rotated bounds and line endpoints use the shared clockwise geometry', () => {
@@ -365,33 +417,51 @@ test('template scaling uses rotated element bounds when centering', () => {
   assert.deepEqual(getBounds(scaled.elements[0]), { x: 21, y: 7, w: 8, h: 16 });
 });
 
-test('all example template JSON files in beispiel-layouts contain complete version 3 fields', async () => {
-  const { readdirSync, readFileSync } = await import('node:fs');
-  const dir = new URL('../beispiel-layouts/', import.meta.url);
-  const files = readdirSync(dir).filter((name) => name.endsWith('.json')).sort();
-  let templateCount = 0;
-  for (const name of files) {
-    const raw = JSON.parse(readFileSync(new URL(name, dir), 'utf8'));
-    if (Array.isArray(raw)) continue;
-    templateCount += 1;
-    assert.equal(raw.version, 3, name);
-    for (const el of raw.elements) {
-      assert.equal(typeof el.rotationDeg, 'number', `${name}:${el.id}:rotationDeg`);
-      assert.equal(typeof el.name, 'string', `${name}:${el.id}:name`);
-      assert.equal(typeof el.locked, 'boolean', `${name}:${el.id}:locked`);
-      assert.ok(el.groupId === null || typeof el.groupId === 'string', `${name}:${el.id}:groupId`);
-      if (el.type === 'rect' || el.type === 'line' || el.type === 'ellipse') {
-        assert.ok(['solid', 'dashed', 'dotted'].includes(el.lineStyle), `${name}:${el.id}:lineStyle`);
-      }
-      if (el.type === 'text') {
-        assert.ok(['normal', 'italic'].includes(el.fontStyle), `${name}:${el.id}:fontStyle`);
-        assert.equal(typeof el.underline, 'boolean', `${name}:${el.id}:underline`);
-        assert.ok(['none', 'uppercase', 'lowercase'].includes(el.textTransform), `${name}:${el.id}:textTransform`);
-        assert.equal(typeof el.letterSpacingMm, 'number', `${name}:${el.id}:letterSpacingMm`);
-        assert.equal(typeof el.inverted, 'boolean', `${name}:${el.id}:inverted`);
-        assert.equal(typeof el.paddingMm, 'number', `${name}:${el.id}:paddingMm`);
+test('all example template JSON files in beispiel-layouts and Typenschilder use the unified format', async () => {
+  const dirs = [
+    { path: '../beispiel-layouts/', expected: 8 },
+    { path: '../Typenschilder/', expected: 12 },
+  ];
+  for (const { path, expected } of dirs) {
+    const dir = new URL(path, import.meta.url);
+    const files = readdirSync(dir).filter((name) => name.endsWith('.json')).sort();
+    let templateCount = 0;
+    for (const name of files) {
+      const raw = JSON.parse(readFileSync(new URL(name, dir), 'utf8'));
+      if (Array.isArray(raw) || !Array.isArray(raw.elements)) continue;
+      templateCount += 1;
+      assert.equal(raw.version, undefined, `${path}${name}:version`);
+      const validated = validateTemplate(raw);
+      for (let i = 0; i < raw.elements.length; i += 1) {
+        const el = raw.elements[i];
+        const norm = validated.elements[i];
+        assert.equal(typeof norm.rotationDeg, 'number', `${path}${name}:${el.id}:rotationDeg`);
+        assert.equal(typeof norm.name, 'string', `${path}${name}:${el.id}:name`);
+        assert.equal(typeof norm.locked, 'boolean', `${path}${name}:${el.id}:locked`);
+        assert.ok(norm.groupId === null || typeof norm.groupId === 'string', `${path}${name}:${el.id}:groupId`);
+        if (el.type === 'rect' || el.type === 'line' || el.type === 'ellipse') {
+          assert.ok(['black', 'white'].includes(el.strokeColor), `${path}${name}:${el.id}:strokeColor`);
+          assert.ok(['solid', 'dashed', 'dotted'].includes(norm.lineStyle), `${path}${name}:${el.id}:lineStyle`);
+        }
+        if (el.type === 'rect' || el.type === 'ellipse') {
+          assert.ok(['none', 'white', 'black'].includes(el.fill), `${path}${name}:${el.id}:fill`);
+        }
+        if (el.type === 'text') {
+          assert.ok(['normal', 'italic'].includes(norm.fontStyle), `${path}${name}:${el.id}:fontStyle`);
+          assert.equal(typeof norm.underline, 'boolean', `${path}${name}:${el.id}:underline`);
+          assert.ok(['none', 'uppercase', 'lowercase'].includes(norm.textTransform), `${path}${name}:${el.id}:textTransform`);
+          assert.equal(typeof norm.letterSpacingMm, 'number', `${path}${name}:${el.id}:letterSpacingMm`);
+          assert.equal(el.inverted, undefined, `${path}${name}:${el.id}:inverted`);
+          assert.ok(['black', 'white'].includes(el.textColor), `${path}${name}:${el.id}:textColor`);
+          assert.ok(['none', 'white', 'black'].includes(el.background), `${path}${name}:${el.id}:background`);
+          assert.equal(typeof norm.paddingMm, 'number', `${path}${name}:${el.id}:paddingMm`);
+        }
+        if (el.type === 'svg') {
+          assert.ok(['none', 'white', 'black'].includes(el.background), `${path}${name}:${el.id}:background`);
+          assert.equal(typeof el.invert, 'boolean', `${path}${name}:${el.id}:invert`);
+        }
       }
     }
+    assert.equal(templateCount, expected, path);
   }
-  assert.equal(templateCount, 8);
 });

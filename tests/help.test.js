@@ -135,10 +135,10 @@ test('control-specific tooltips override reused field names', () => {
 test('ellipse, line-style, symbol picker, gallery, SVG, fit and rulers controls resolve via stable keys', () => {
   assert.match(tooltipText(control({ dataset: { add: 'ellipse' } }), 'de'), /Ellipse/);
   assert.match(tooltipText(control({ name: 'lineStyle' }), 'de'), /gestrichelte oder gepunktete.*Vorschau und Druck/);
-  assert.match(tooltipText(control({ dataset: { action: 'open-gallery' } }), 'de'), /Vorlagen-Galerie/);
+  assert.match(tooltipText(control({ dataset: { action: 'open-gallery' } }), 'de'), /Vorlagen/);
   assert.match(tooltipText(control({ dataset: { action: 'open-symbols' } }), 'de'), /Piktogramm|Symbol/);
   assert.match(tooltipText(control({ dataset: { action: 'import-svg' } }), 'de'), /SVG/);
-  assert.match(tooltipText(control({ name: 'invert' }), 'de'), /Invertiert/);
+  assert.match(tooltipText(control({ name: 'invert' }), 'de'), /Tauscht.*schwarze.*weiße/i);
   assert.match(tooltipText(control({ dataset: { tooltipKey: 'actions.gallery-save' } }), 'de'), /lokal im Browser/);
   assert.match(tooltipText(control({ dataset: { tooltipKey: 'actions.fit-width' } }), 'de'), /linken und rechten Etikettenrand/);
   assert.match(tooltipText(control({ dataset: { tooltipKey: 'actions.fit-height' } }), 'de'), /oberen und unteren Etikettenrand/);
@@ -146,10 +146,10 @@ test('ellipse, line-style, symbol picker, gallery, SVG, fit and rulers controls 
 
   assert.match(tooltipText(control({ dataset: { add: 'ellipse' } }), 'en'), /ellipse/i);
   assert.match(tooltipText(control({ name: 'lineStyle' }), 'en'), /dashed|dotted/i);
-  assert.match(tooltipText(control({ dataset: { action: 'open-gallery' } }), 'en'), /Gallery/i);
+  assert.match(tooltipText(control({ dataset: { action: 'open-gallery' } }), 'en'), /Templates/);
   assert.match(tooltipText(control({ dataset: { action: 'open-symbols' } }), 'en'), /pictogram|symbol/i);
   assert.match(tooltipText(control({ dataset: { action: 'import-svg' } }), 'en'), /SVG/);
-  assert.match(tooltipText(control({ name: 'invert' }), 'en'), /invert/i);
+  assert.match(tooltipText(control({ name: 'invert' }), 'en'), /Swaps.*black.*white/i);
   assert.match(tooltipText(control({ dataset: { tooltipKey: 'actions.gallery-save' } }), 'en'), /locally in/i);
   assert.match(tooltipText(control({ dataset: { tooltipKey: 'actions.fit-width' } }), 'en'), /left and right label margins/i);
   assert.match(tooltipText(control({ dataset: { tooltipKey: 'actions.fit-height' } }), 'en'), /top and bottom label margins/i);

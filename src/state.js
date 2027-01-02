@@ -403,6 +403,18 @@ export function clearBluetoothDevice(storage) {
 }
 
 export const USER_TEMPLATES_KEY = 'bnb.userTemplates';
+export const RECENT_DRAFTS_KEY = 'bnb.recentDrafts';
+export const ACTIVE_DRAFT_KEY = 'bnb.activeDraft';
+export const RECENT_DRAFTS_LIMIT = 15;
+
+export function makeUniqueTemplateName(items, baseName) {
+  const clean = String(baseName ?? '').trim() || t('gallery.defaultTemplateName');
+  const taken = new Set(items.map((entry) => entry.name.toLowerCase()));
+  if (!taken.has(clean.toLowerCase())) return clean;
+  let counter = 2;
+  while (taken.has(`${clean} (${counter})`.toLowerCase())) counter += 1;
+  return `${clean} (${counter})`;
+}
 
 export function loadUserTemplates(storage) {
   const raw = readJson(storage, USER_TEMPLATES_KEY);
@@ -451,8 +463,155 @@ export function upsertUserTemplate(items, name, template) {
   return { items: next, entry: record, replaced: existingIndex >= 0 };
 }
 
+export function renameUserTemplate(items, id, newName) {
+  const cleanName = String(newName ?? '').trim();
+  if (!cleanName) throw new Error(t('errors.state.emptyTemplateName'));
+  const targetIndex = items.findIndex((entry) => entry.id === id);
+  if (targetIndex < 0) throw new Error(t('errors.state.templateNotFound'));
+  const collision = items.some((entry) => entry.id !== id && entry.name.toLowerCase() === cleanName.toLowerCase());
+  if (collision) throw new Error(t('errors.state.duplicateTemplateName', { name: cleanName }));
+  const next = items.map((entry) => structuredClone(entry));
+  next[targetIndex].name = cleanName;
+  return { items: next, entry: next[targetIndex] };
+}
+
 export function deleteUserTemplate(items, id) {
   return items.filter((entry) => entry.id !== id);
+}
+
+// ---- recent drafts persistence ----------------------------------------------
+
+function normalizeSource(raw) {
+  if (!raw || typeof raw !== 'object') return { kind: 'free' };
+  if (raw.kind === 'system' && typeof raw.templateId === 'string' && raw.templateId.trim()) {
+    return { kind: 'system', templateId: raw.templateId.trim() };
+  }
+  if (raw.kind === 'user' && typeof raw.templateId === 'string' && raw.templateId.trim()) {
+    return { kind: 'user', templateId: raw.templateId.trim() };
+  }
+  return { kind: 'free' };
+}
+
+export function loadRecentDrafts(storage) {
+  const raw = readJson(storage, RECENT_DRAFTS_KEY);
+  if (!Array.isArray(raw)) return { items: [], invalidCount: raw === null ? 0 : 1 };
+  const items = [];
+  let invalidCount = 0;
+  for (const entry of raw) {
+    if (!entry || typeof entry !== 'object' || typeof entry.id !== 'string' || !entry.id.trim()) {
+      invalidCount += 1;
+      continue;
+    }
+    const source = normalizeSource(entry.source);
+    const isModified = Boolean(entry.isModified) || source.kind === 'free';
+    const base = {
+      id: entry.id.trim(),
+      name: typeof entry.name === 'string' ? entry.name.trim() : '',
+      updatedAt: typeof entry.updatedAt === 'string' ? entry.updatedAt : '',
+      source,
+      isModified,
+    };
+    if (isModified) {
+      try {
+        base.template = validateTemplate(entry.template);
+      } catch {
+        invalidCount += 1;
+        continue;
+      }
+    }
+    items.push(base);
+  }
+  return { items, invalidCount };
+}
+
+export function saveRecentDrafts(storage, items) {
+  return writeJson(storage, RECENT_DRAFTS_KEY, items);
+}
+
+export function upsertRecentDraft(items, draft, limit = RECENT_DRAFTS_LIMIT) {
+  const source = normalizeSource(draft?.source);
+  const isModified = Boolean(draft?.isModified) || source.kind === 'free';
+  const next = items.map((entry) => structuredClone(entry));
+  const takenIds = new Set(next.map((e) => e.id));
+  const matchIndex = next.findIndex((entry) => {
+    if (draft?.id && entry.id === draft.id) return true;
+    if (!isModified && !entry.isModified && source.kind !== 'free'
+      && entry.source.kind === source.kind && entry.source.templateId === source.templateId) {
+      return true;
+    }
+    return false;
+  });
+  const record = {
+    id: matchIndex >= 0
+      ? next[matchIndex].id
+      : (typeof draft?.id === 'string' && draft.id.trim() ? draft.id.trim() : createId('drf', takenIds)),
+    name: String(draft?.name ?? '').trim(),
+    updatedAt: typeof draft?.updatedAt === 'string' && draft.updatedAt ? draft.updatedAt : new Date().toISOString(),
+    source,
+    isModified,
+  };
+  if (isModified) {
+    record.template = validateTemplate(structuredClone(draft.template));
+  }
+  if (matchIndex >= 0) next.splice(matchIndex, 1);
+  next.unshift(record);
+  const maxItems = Math.max(1, limit);
+  const evicted = next.length > maxItems ? next.splice(maxItems) : [];
+  return { items: next, entry: record, evicted };
+}
+
+export function removeDraftsForTemplate(items, templateId) {
+  return items.filter((entry) => !(entry.source?.kind === 'user' && entry.source?.templateId === templateId));
+}
+
+export function countModifiedDraftsForTemplate(items, templateId) {
+  return items.filter((entry) => (
+    entry.source?.kind === 'user' && entry.source?.templateId === templateId && entry.isModified
+  )).length;
+}
+
+export function renameDraftsForTemplate(items, templateId, newName) {
+  const cleanName = String(newName ?? '').trim();
+  return items.map((entry) => {
+    if (entry.source?.kind === 'user' && entry.source?.templateId === templateId && !entry.isModified) {
+      return { ...structuredClone(entry), name: cleanName };
+    }
+    return structuredClone(entry);
+  });
+}
+
+export function resolveRecentDraft(entry, userTemplates = [], systemTemplates = [], buildSystemTemplate = null) {
+  if (!entry) return null;
+  if (!entry.isModified && entry.source?.kind === 'system') {
+    const sys = systemTemplates.find((s) => s.id === entry.source.templateId);
+    if (!sys || typeof buildSystemTemplate !== 'function') return null;
+    return {
+      template: validateTemplate(buildSystemTemplate(sys)),
+      mode: 'copy',
+      name: entry.name || sys.name || sys.id,
+      source: { kind: 'system', templateId: sys.id },
+      isModified: false,
+    };
+  }
+  if (!entry.isModified && entry.source?.kind === 'user') {
+    const usr = userTemplates.find((u) => u.id === entry.source.templateId);
+    if (!usr) return null;
+    return {
+      template: validateTemplate(structuredClone(usr.template)),
+      mode: 'copy',
+      name: usr.name,
+      source: { kind: 'user', templateId: usr.id },
+      isModified: false,
+    };
+  }
+  if (!entry.template) return null;
+  return {
+    template: validateTemplate(structuredClone(entry.template)),
+    mode: 'resume',
+    name: entry.name,
+    source: normalizeSource(entry.source),
+    isModified: true,
+  };
 }
 
 const withRecordOptions = (records) => records.map(() => ({ selected: true, copies: 1 }));
@@ -478,6 +637,15 @@ export function createStore({ storage = globalThis.localStorage } = {}) {
   const storedRecords = readJson(storage, RECORDS_KEY);
   const records = Array.isArray(storedRecords) ? storedRecords : structuredClone(SAMPLE_RECORDS);
 
+  const storedMeta = readJson(storage, ACTIVE_DRAFT_KEY);
+  let activeSource = normalizeSource(storedMeta?.source);
+  let activeDraftName = typeof storedMeta?.name === 'string' ? storedMeta.name : '';
+  let activeDraftId = typeof storedMeta?.draftId === 'string' && storedMeta.draftId.trim() ? storedMeta.draftId.trim() : null;
+  let draftSaveStatus = stored && !loadError ? 'saved' : 'idle';
+  let draftSavedAt = typeof storedMeta?.savedAt === 'string' ? storedMeta.savedAt : null;
+  let lastSavedJson = storedMeta?.dirty ? null : JSON.stringify(template);
+  let isDirty = Boolean(storedMeta?.dirty);
+
   const state = {
     template,
     selectedIds: [],
@@ -495,8 +663,27 @@ export function createStore({ storage = globalThis.localStorage } = {}) {
   let storageWarning = false;
 
   const emit = (reason) => listeners.forEach((fn) => fn(reason, state));
+  const persistMeta = () => {
+    writeJson(storage, ACTIVE_DRAFT_KEY, {
+      source: activeSource,
+      name: activeDraftName,
+      draftId: activeDraftId,
+      dirty: isDirty,
+      savedAt: draftSavedAt,
+    });
+  };
+  const syncDirty = () => {
+    isDirty = lastSavedJson === null ? true : JSON.stringify(state.template) !== lastSavedJson;
+  };
   const persist = () => {
-    if (!writeJson(storage, TEMPLATE_KEY, state.template)) storageWarning = true;
+    if (writeJson(storage, TEMPLATE_KEY, state.template)) {
+      draftSaveStatus = 'saved';
+      draftSavedAt = new Date().toISOString();
+      persistMeta();
+    } else {
+      draftSaveStatus = 'error';
+      storageWarning = true;
+    }
   };
   const cleanSelection = () => {
     const ids = new Set(state.template.elements.map((e) => e.id));
@@ -510,6 +697,7 @@ export function createStore({ storage = globalThis.localStorage } = {}) {
   const apply = (next, reason = 'template') => {
     state.template = next;
     cleanSelection();
+    syncDirty();
     persist();
     emit(reason);
   };
@@ -522,6 +710,39 @@ export function createStore({ storage = globalThis.localStorage } = {}) {
     },
     get storageWarning() {
       return storageWarning;
+    },
+    get draftSaveStatus() {
+      return draftSaveStatus;
+    },
+    get draftSavedAt() {
+      return draftSavedAt;
+    },
+    get isDirtySinceExplicitSave() {
+      return isDirty;
+    },
+    get activeDraftMeta() {
+      return {
+        source: activeSource,
+        name: activeDraftName,
+        draftId: activeDraftId,
+        isModified: isDirty,
+      };
+    },
+    setActiveDraftMeta({ source, name, draftId } = {}) {
+      if (source !== undefined) activeSource = normalizeSource(source);
+      if (name !== undefined) activeDraftName = String(name ?? '');
+      if (draftId !== undefined) activeDraftId = draftId || null;
+      persistMeta();
+      emit('draftMeta');
+    },
+    markExplicitlySaved({ source, name, draftId } = {}) {
+      lastSavedJson = JSON.stringify(state.template);
+      isDirty = false;
+      if (source !== undefined) activeSource = normalizeSource(source);
+      if (name !== undefined) activeDraftName = String(name ?? '');
+      if (draftId !== undefined) activeDraftId = draftId || null;
+      persistMeta();
+      emit('draftMeta');
     },
 
     /**
@@ -541,11 +762,25 @@ export function createStore({ storage = globalThis.localStorage } = {}) {
     breakCoalescing() {
       coalesceKey = null;
     },
-    replaceTemplate(next) {
+    replaceTemplate(next, options = {}) {
       pushHistory(state.template);
       coalesceKey = null;
       state.selectedIds = [];
-      apply(structuredClone(next));
+      const cloned = structuredClone(next);
+      if (options.source !== undefined) activeSource = normalizeSource(options.source);
+      if (options.name !== undefined) activeDraftName = String(options.name ?? '');
+      if (options.draftId !== undefined) activeDraftId = options.draftId || null;
+      if (options.dirty) {
+        lastSavedJson = null;
+        isDirty = true;
+      } else {
+        lastSavedJson = JSON.stringify(cloned);
+        isDirty = false;
+      }
+      state.template = cloned;
+      cleanSelection();
+      persist();
+      emit('template');
     },
 
     /** Drag & resize: many previews, one history entry. */

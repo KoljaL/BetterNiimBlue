@@ -355,19 +355,27 @@ export function createBatchPanel({ host, toolbarHost, store, onOpenRecord, onPri
     invalidate();
   }
 
-  const renderLabel = (data, context) => renderPrintCanvas(store.state.template, data, null, 'top', {
-    binarize: mode === 'sim',
+  const renderLabel = (data, context, template = store.state.template, binarize = mode === 'sim') => renderPrintCanvas(template, data, null, 'top', {
+    binarize,
     context,
   });
 
   async function exportPng() {
-    const items = selectedItems();
-    if (!items.length) {
+    const rawItems = selectedItems();
+    if (!rawItems.length) {
       toast(t('batch.noneSelectedError'), 'error');
       return;
     }
-    const template = store.state.template;
-    await ensureTemplateSvgRasters(template);
+    const template = structuredClone(store.state.template);
+    const items = structuredClone(rawItems);
+    const binarize = mode === 'sim';
+    const exportColumns = columns;
+    try {
+      await ensureTemplateSvgRasters(template);
+    } catch (e) {
+      toast(e?.message ?? String(e), 'error');
+      return;
+    }
     const numberedItems = hasSystemPlaceholders(template) ? createSeriesItems(items) : items;
     if (template.layout?.mode === 'multiple') {
       const packed = packSeries(numberedItems, template.label, template.layout);
@@ -376,10 +384,10 @@ export function createBatchPanel({ host, toolbarHost, store, onOpenRecord, onPri
         return;
       }
       const canvases = packed.pages.map((page) => renderCarrierCanvas(template, page, null, 'top', {
-        binarize: mode === 'sim',
+        binarize,
         guides: template.layout.showGuides,
       }));
-      const sheets = composeContactSheets(canvases, columns);
+      const sheets = composeContactSheets(canvases, exportColumns);
       for (const [i, sheet] of sheets.entries()) {
         const blob = await new Promise((resolve) => sheet.toBlob(resolve, 'image/png'));
         if (!blob) {
@@ -393,8 +401,8 @@ export function createBatchPanel({ host, toolbarHost, store, onOpenRecord, onPri
     }
     const contexts = firstContextByIndex(numberedItems);
     const sheets = composeContactSheets(items.map((item) => renderLabel(
-      item.data, contexts.get(item.index ?? null),
-    )), columns);
+      item.data, contexts.get(item.index ?? null), template, binarize,
+    )), exportColumns);
     for (const [i, sheet] of sheets.entries()) {
       const blob = await new Promise((resolve) => sheet.toBlob(resolve, 'image/png'));
       if (!blob) {

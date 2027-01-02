@@ -2,8 +2,6 @@ import { calculateLayout, normalizeLayout } from './layout.js';
 import { sanitizeSvg } from '../render/svgImport.js';
 import { t } from '../i18n/index.js';
 
-export const CURRENT_VERSION = 3;
-
 export const PRESETS = [
   { id: '50x30', name: '50 × 30 mm', widthMm: 50, heightMm: 30 },
   { id: '40x30', name: '40 × 30 mm', widthMm: 40, heightMm: 30 },
@@ -51,22 +49,22 @@ export function createElement(type, label, taken = new Set()) {
         fontSizePt: 10, fontFamily: FONT_FAMILIES[0], fontWeight: 'normal',
         fontStyle: 'normal', underline: false, textTransform: 'none', letterSpacingMm: 0,
         align: 'left', verticalAlign: 'top', lineHeight: 1.2, overflow: 'shrink',
-        inverted: false, paddingMm: 0.5,
+        textColor: 'black', background: 'none', paddingMm: 0.5,
       };
     case 'rect':
       return {
         ...base, x: 2, y: 2, w: fit(15, W - 4), h: fit(10, H - 4), cornerRadiusMm: 0,
-        strokeWidthMm: 0.35, strokeAlign: 'inside', fill: 'none', lineStyle: 'solid',
+        strokeWidthMm: 0.35, strokeAlign: 'inside', strokeColor: 'black', fill: 'none', lineStyle: 'solid',
       };
     case 'line':
       return {
         ...base, x1: 2, y1: H / 2, x2: fit(W - 2, W), y2: H / 2,
-        strokeWidthMm: 0.25, lineStyle: 'solid',
+        strokeWidthMm: 0.25, strokeColor: 'black', lineStyle: 'solid',
       };
     case 'ellipse':
       return {
         ...base, x: 2, y: 2, w: fit(15, W - 4), h: fit(10, H - 4),
-        strokeWidthMm: 0.35, strokeAlign: 'inside', fill: 'none', lineStyle: 'solid',
+        strokeWidthMm: 0.35, strokeAlign: 'inside', strokeColor: 'black', fill: 'none', lineStyle: 'solid',
       };
     case 'qr': {
       const side = fit(12, Math.min(W, H) - 4);
@@ -82,7 +80,7 @@ export function createElement(type, label, taken = new Set()) {
       return {
         ...base, x: 2, y: 2, w: side, h: side,
         svgData: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" preserveAspectRatio="xMidYMid meet"><rect x="3" y="3" width="18" height="18" fill="none" stroke="#000000" stroke-width="2"/></svg>',
-        mode: 'threshold', threshold: 128, invert: false,
+        mode: 'threshold', threshold: 128, background: 'white', invert: false,
       };
     }
     default:
@@ -101,7 +99,6 @@ export function createDefaultTemplate(presetId = '50x30') {
   const margin = 1;
   const inset = small ? 2 : 2.5;
   return {
-    version: CURRENT_VERSION,
     label: {
       widthMm: W,
       heightMm: H,
@@ -117,15 +114,15 @@ export function createDefaultTemplate(presetId = '50x30') {
         h: small ? 6 : 10, value: '{{titel}}', fontSizePt: small ? 8 : 11,
         fontFamily: FONT_FAMILIES[0], fontWeight: 'bold', fontStyle: 'normal', underline: false,
         textTransform: 'none', letterSpacingMm: 0, align: 'left', verticalAlign: 'top',
-        lineHeight: 1.2, overflow: 'shrink', inverted: false, paddingMm: 0.5, locked: false,
+        lineHeight: 1.2, overflow: 'shrink', textColor: 'black', background: 'none', paddingMm: 0.5, locked: false,
       },
       {
         id: 'border', type: 'rect', groupId: null, rotationDeg: 0, name: '', x: 1, y: 1, w: W - 2, h: H - 2,
-        cornerRadiusMm: 1.5, strokeWidthMm: 0.35, strokeAlign: 'inside', fill: 'none', lineStyle: 'solid', locked: true,
+        cornerRadiusMm: 1.5, strokeWidthMm: 0.35, strokeAlign: 'inside', strokeColor: 'black', fill: 'none', lineStyle: 'solid', locked: true,
       },
       {
         id: 'divider', type: 'line', groupId: null, rotationDeg: 0, name: '', x1: inset, y1: small ? 9 : 14,
-        x2: W - inset, y2: small ? 9 : 14, strokeWidthMm: 0.25, lineStyle: 'solid', locked: false,
+        x2: W - inset, y2: small ? 9 : 14, strokeWidthMm: 0.25, strokeColor: 'black', lineStyle: 'solid', locked: false,
       },
       {
         id: 'code', type: 'qr', groupId: null, rotationDeg: 0, name: '', x: W - (small ? 1.5 : 4) - qrSide, y: codeY,
@@ -251,7 +248,11 @@ function validateElement(raw, index, ids, errors) {
       r.oneOf('verticalAlign', ['top', 'middle', 'bottom'], 'top');
       r.atLeast('lineHeight', 0.8, 1.2);
       r.oneOf('overflow', ['clip', 'wrap', 'shrink', 'warn']);
-      r.bool('inverted', false);
+      if (raw.inverted !== undefined) {
+        errors.push(t('errors.schema.legacyInvertedRejected', { path }));
+      }
+      r.oneOf('textColor', ['black', 'white']);
+      r.oneOf('background', ['none', 'white', 'black']);
       r.nonNegative('paddingMm', 0.5);
       break;
     case 'rect':
@@ -259,6 +260,7 @@ function validateElement(raw, index, ids, errors) {
       r.nonNegative('cornerRadiusMm', 0);
       r.nonNegative('strokeWidthMm');
       r.oneOf('strokeAlign', ['center', 'inside', 'outside']);
+      r.oneOf('strokeColor', ['black', 'white']);
       r.oneOf('fill', ['none', 'black', 'white']);
       r.oneOf('lineStyle', ['solid', 'dashed', 'dotted'], 'solid');
       break;
@@ -266,7 +268,8 @@ function validateElement(raw, index, ids, errors) {
       box();
       r.nonNegative('strokeWidthMm', 0.35);
       r.oneOf('strokeAlign', ['center', 'inside', 'outside'], 'inside');
-      r.oneOf('fill', ['none', 'black', 'white'], 'none');
+      r.oneOf('strokeColor', ['black', 'white']);
+      r.oneOf('fill', ['none', 'black', 'white']);
       r.oneOf('lineStyle', ['solid', 'dashed', 'dotted'], 'solid');
       break;
     case 'line':
@@ -275,6 +278,7 @@ function validateElement(raw, index, ids, errors) {
       r.num('x2');
       r.num('y2');
       r.positive('strokeWidthMm');
+      r.oneOf('strokeColor', ['black', 'white']);
       r.oneOf('lineStyle', ['solid', 'dashed', 'dotted'], 'solid');
       break;
     case 'qr':
@@ -302,6 +306,7 @@ function validateElement(raw, index, ids, errors) {
       }
       r.oneOf('mode', ['threshold'], 'threshold');
       r.int('threshold', 1, 254, 128);
+      r.oneOf('background', ['none', 'white', 'black']);
       r.bool('invert', false);
       break;
     }
@@ -346,8 +351,8 @@ export function validateTemplate(raw) {
   const errors = [];
   if (!isObject(raw)) throw new ValidationError([t('errors.schema.rootObject')]);
 
-  if (raw.version !== CURRENT_VERSION) {
-    errors.push(t('errors.schema.versionMismatch', { expected: CURRENT_VERSION, actual: describe(raw.version) }));
+  if (raw.version !== undefined) {
+    errors.push(t('errors.schema.legacyVersionRejected', { actual: describe(raw.version) }));
   }
 
   const label = validateLabel(raw.label, errors);
@@ -379,7 +384,7 @@ export function validateTemplate(raw) {
     for (const error of layoutCheck.errors) errors.push(`layout: ${error}`);
   }
   if (errors.length) throw new ValidationError(errors);
-  return { version: CURRENT_VERSION, label, print, layout, elements };
+  return { label, print, layout, elements };
 }
 
 export function parseTemplateJson(text) {

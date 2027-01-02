@@ -46,7 +46,6 @@ Für eine einfache Vorlage genügt dieses gültige Minimalbeispiel. Als
 
 ```json
 {
-  "version": 3,
   "label": {
     "widthMm": 50,
     "heightMm": 30,
@@ -64,7 +63,9 @@ Für eine einfache Vorlage genügt dieses gültige Minimalbeispiel. Als
       "fontSizePt": 11,
       "fontFamily": "Arial, Helvetica, sans-serif",
       "align": "left",
-      "overflow": "shrink"
+      "overflow": "shrink",
+      "textColor": "black",
+      "background": "none"
     }
   ]
 }
@@ -105,7 +106,6 @@ passt zu den Beispieldatensätzen weiter unten:
 
 ```json
 {
-  "version": 3,
   "label": {
     "widthMm": 50,
     "heightMm": 30,
@@ -124,6 +124,7 @@ passt zu den Beispieldatensätzen weiter unten:
       "cornerRadiusMm": 1.5,
       "strokeWidthMm": 0.35,
       "strokeAlign": "inside",
+      "strokeColor": "black",
       "fill": "none",
       "lineStyle": "solid",
       "locked": true
@@ -147,7 +148,8 @@ passt zu den Beispieldatensätzen weiter unten:
       "verticalAlign": "middle",
       "lineHeight": 1.2,
       "overflow": "shrink",
-      "inverted": false,
+      "textColor": "black",
+      "background": "none",
       "paddingMm": 0.5
     },
     {
@@ -157,6 +159,7 @@ passt zu den Beispieldatensätzen weiter unten:
       "name": "",
       "x1": 3, "y1": 12, "x2": 47, "y2": 12,
       "strokeWidthMm": 0.25,
+      "strokeColor": "black",
       "lineStyle": "solid"
     },
     {
@@ -199,6 +202,9 @@ passt zu den Beispieldatensätzen weiter unten:
   weiteren Elementtypen wie Rasterbild, EAN oder ein eigenes Gruppenobjekt.
   Für Vektorgrafiken und Symbole steht ausschließlich `svg` zur Verfügung.
 - Die Prüfung sammelt Fehler mit Feldpfaden und lehnt die gesamte Vorlage ab.
+  Alte Vorlagen werden bewusst **nicht** migriert: Ein vorhandenes `version`-Feld
+  oder `inverted` bei Textelementen führt zu einer Fehlermeldung, und die
+  erforderlichen Farb- und Hintergrundfelder müssen explizit angegeben werden.
   Sie prüft nicht, ob Elemente im Etikett liegen oder Codes tatsächlich lesbar
   sind. Vorschau und Probedruck prüfen.
 
@@ -206,11 +212,15 @@ passt zu den Beispieldatensätzen weiter unten:
 
 | Feld | Pflicht / Standard | Typ und Bedeutung |
 | --- | --- | --- |
-| `version` | Pflicht | Ausschließlich Ganzzahl `3`; fehlende und andere Versionen werden abgelehnt. |
 | `label` | Pflicht | Objekt mit Etikettenmaßen und Rändern. |
 | `print` | optional, siehe unten | Objekt mit Druckeinstellungen. |
 | `elements` | Pflicht | Array von Elementobjekten; `[]` ist erlaubt. Die Reihenfolge ist die Zeichenreihenfolge: spätere Elemente liegen über früheren. |
 | `layout` | optional | Mehrfachanordnung mit Trägermaßen und Raster; Standard ist `mode: "single"`. |
+
+> **Bewusste Inkompatibilität:** Das Wurzelfeld `version` ist entfallen. Es
+> gibt nur noch ein gemeinsames Vorlagenformat ohne automatische Migration oder
+> Legacy-Rastermodus. Alte Dateien mit `version` oder Text-`inverted` werden
+> beim Import mit einer Fehlermeldung abgelehnt.
 
 ### `layout`
 
@@ -309,8 +319,12 @@ Neben den gemeinsamen Feldern und Boxfeldern:
 | `verticalAlign` | `"top"` | `top`, `middle` oder `bottom`; vertikale Ausrichtung. |
 | `lineHeight` | `1.2` | Zahl ≥ 0.8; Faktor relativ zur Schriftgröße. |
 | `overflow` | Pflicht | `clip`, `wrap`, `shrink` oder `warn`; siehe unten. |
-| `inverted` | `false` | Boolean; rendert den Text weiß auf einer schwarzen Fläche. |
-| `paddingMm` | `0.5` | Zahl ≥ 0; erweitert bei invertiertem Text nur die schwarze Fläche, nicht die Textbox. |
+| `textColor` | Pflicht | `black` oder `white`; Textfarbe einschließlich Unterstreichung. Weiß bleibt im Thermodruck unbedruckt. |
+| `background` | Pflicht | `none` (in der Oberfläche „Transparent“), `white` oder `black`; Hintergrund der Textbox. Weiß überdeckt darunterliegende Ebenen; `none` lässt sie durchscheinen. |
+| `paddingMm` | `0.5` | Zahl ≥ 0; erweitert bei `background: "black"` oder `"white"` nur die Hintergrundfläche, nicht die Textbox. |
+
+Das frühere Textfeld `inverted` wird nicht mehr unterstützt und beim Import
+abgelehnt. Weiß auf Weiß und Schwarz auf Schwarz sind erlaubt.
 
 - `clip`: kein automatischer Zeilenumbruch; Inhalt wird an der Box beschnitten.
 - `wrap`: automatischer Umbruch, zu lange Wörter werden aufgeteilt; überzählige
@@ -328,9 +342,10 @@ Neben den gemeinsamen Feldern und Boxfeldern:
 | Feld | Pflicht / Standard | Typ und Bedeutung |
 | --- | --- | --- |
 | `cornerRadiusMm` | `0` | Zahl ≥ 0; Radius der Rechteckecken. Bei der Darstellung auf die halbe kleinere Seitenlänge begrenzt. |
-| `strokeWidthMm` | Pflicht | Zahl ≥ 0; Breite des schwarzen Rahmens. `0` bedeutet kein Rahmen. |
+| `strokeWidthMm` | Pflicht | Zahl ≥ 0; Breite des Rahmens. `0` bedeutet kein Rahmen. |
 | `strokeAlign` | Pflicht | `center`, `inside` oder `outside`; Lage des Rahmens zur Boxkante. |
-| `fill` | Pflicht | `none` für transparent, `black` für Schwarz, `white` für Weiß. |
+| `strokeColor` | Pflicht | `black` oder `white`; Konturfarbe (unabhängig von `fill`). |
+| `fill` | Pflicht | `none` („Transparent“), `white` oder `black`; Innenfläche/Hintergrund. |
 | `lineStyle` | `"solid"` | `solid`, `dashed` oder `dotted`; Muster des Rechteckrahmens. |
 
 ### `line`
@@ -341,7 +356,8 @@ Linien verwenden **keine Boxfelder**, sondern zwei Endpunkte:
 | --- | --- | --- |
 | `x1`, `y1` | Pflicht | Endliche Zahlen; Anfangspunkt in mm. |
 | `x2`, `y2` | Pflicht | Endliche Zahlen; Endpunkt in mm. |
-| `strokeWidthMm` | Pflicht | Zahl > 0; schwarze Linienbreite in mm. |
+| `strokeWidthMm` | Pflicht | Zahl > 0; Linienbreite in mm. |
+| `strokeColor` | Pflicht | `black` oder `white`; Linienfarbe. |
 | `lineStyle` | `"solid"` | `solid`, `dashed` oder `dotted`; festes Pixelmuster der Linie. |
 
 ### `ellipse`
@@ -351,9 +367,10 @@ angelegt werden:
 
 | Feld | Pflicht / Standard | Typ und Bedeutung |
 | --- | --- | --- |
-| `strokeWidthMm` | `0.35` | Zahl ≥ 0; Breite der schwarzen Kontur. `0` blendet die Kontur aus. |
+| `strokeWidthMm` | `0.35` | Zahl ≥ 0; Breite der Kontur. `0` blendet die Kontur aus. |
 | `strokeAlign` | `"inside"` | `center`, `inside` oder `outside`; Lage der Kontur zur Boxkante. |
-| `fill` | `"none"` | `none` für transparent, `black` für Schwarz, `white` für Weiß. |
+| `strokeColor` | Pflicht | `black` oder `white`; Konturfarbe (unabhängig von `fill`). |
+| `fill` | Pflicht | `none` („Transparent“), `white` oder `black`; Innenfläche/Hintergrund. |
 | `lineStyle` | `"solid"` | `solid`, `dashed` oder `dotted`; Muster der Ellipsenkontur. |
 
 ### `qr`
@@ -397,7 +414,15 @@ Neben den gemeinsamen Feldern und Boxfeldern:
 | `svgData` | Pflicht | Nichtleerer String mit sicherem Vektor-SVG (wird beim Import und Laden erneut bereinigt). |
 | `mode` | `"threshold"` | Ausschließlich `"threshold"` (1-Bit-Schwellenwertverfahren). |
 | `threshold` | `128` | Ganzzahl 1–254; Helligkeitsschwelle für die Schwarz-Weiß-Umwandlung. |
-| `invert` | `false` | Boolean; tauscht Schwarz und Weiß nach der Schwellenwertumrechnung. |
+| `background` | Pflicht | `none` („Transparent“), `white` oder `black`; separat hinter der Grafik gezeichneter Box-Hintergrund. Neue Elemente nutzen `"white"`. |
+| `invert` | `false` | Boolean; tauscht ausschließlich deckende schwarze und weiße Grafikpixel. Transparenz und `background` bleiben unverändert. |
+
+Regeln für die Rasterung:
+
+- Das SVG wird vor der Schwellenwertumrechnung auf einen **transparenten** Canvas gerendert.
+- Deterministischer 1-Bit-Alpha-Grenzwert: Alpha `< 128` wird transparent, Alpha `>= 128` deckend schwarz oder weiß (halbtransparente Kanten werden dabei als bewusste Approximation gerastert).
+- Ausdrücklich weiße Grafikbereiche im SVG bleiben deckend weiß und überdecken auch bei `background: "none"` darunterliegende Inhalte.
+- Schlägt das Rastern fehl, brechen PNG-Export und Druck mit einer Fehlermeldung ab, statt ein unvollständiges Bild auszugeben.
 
 Sicherheits- und Formatgrenzen für `svgData`:
 

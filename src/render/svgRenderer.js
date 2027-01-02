@@ -47,15 +47,16 @@ function appendText(parent, text) {
 
 function appendRect(parent, item) {
   const { outer, inner, sw, fill } = item;
+  const strokeColor = item.strokeColor ?? '#000000';
+  const fillColor = fill === 'black' ? '#000000' : fill === 'white' ? '#ffffff' : null;
   if (item.lineStyle !== 'solid') {
-    const fillColor = fill === 'black' ? '#000000' : fill === 'white' ? '#ffffff' : null;
     if (fillColor) svgEl('path', { d: roundRectD(item.fillShape), fill: fillColor }, parent);
     if (item.strokePath.sw > 0) {
       const pattern = strokePattern(item.lineStyle);
       svgEl('path', {
         d: roundRectD(item.strokePath),
         fill: 'none',
-        stroke: '#000000',
+        stroke: strokeColor,
         'stroke-width': item.strokePath.sw,
         'stroke-dasharray': pattern.dashArray.join(' '),
         'stroke-linecap': pattern.lineCap,
@@ -63,20 +64,26 @@ function appendRect(parent, item) {
     }
     return;
   }
-  if (fill === 'white') svgEl('path', { d: roundRectD(sw > 0 ? (inner ?? outer) : outer), fill: '#ffffff' }, parent);
-  if (fill === 'black') svgEl('path', { d: roundRectD(outer), fill: '#000000' }, parent);
-  else if (sw > 0) {
-    svgEl('path', { d: roundRectD(outer) + (inner ? roundRectD(inner) : ''), fill: '#000000', 'fill-rule': 'evenodd' }, parent);
+  if (fillColor && sw > 0 && fillColor === strokeColor) {
+    svgEl('path', { d: roundRectD(outer), fill: fillColor }, parent);
+    return;
+  }
+  if (fillColor && (sw === 0 || inner)) {
+    svgEl('path', { d: roundRectD(sw > 0 ? inner : outer), fill: fillColor }, parent);
+  }
+  if (sw > 0) {
+    svgEl('path', { d: roundRectD(outer) + (inner ? roundRectD(inner) : ''), fill: strokeColor, 'fill-rule': 'evenodd' }, parent);
   }
 }
 
 function appendLine(parent, line) {
+  const color = line.color ?? '#000000';
   if (line.rect) {
-    svgEl('rect', { x: line.rect.x, y: line.rect.y, width: line.rect.w, height: line.rect.h, fill: '#000000' }, parent);
+    svgEl('rect', { x: line.rect.x, y: line.rect.y, width: line.rect.w, height: line.rect.h, fill: color }, parent);
   } else {
     svgEl('line', {
       x1: line.x1, y1: line.y1, x2: line.x2, y2: line.y2,
-      stroke: '#000000', 'stroke-width': line.width,
+      stroke: color, 'stroke-width': line.width,
       'stroke-dasharray': line.dashArray.length ? line.dashArray.join(' ') : undefined,
       'stroke-linecap': line.lineCap,
     }, parent);
@@ -93,7 +100,7 @@ function appendEllipse(parent, item) {
     const { cx, cy, rx, ry, sw } = item.ellipse;
     const pattern = strokePattern(item.lineStyle);
     svgEl('ellipse', {
-      cx, cy, rx, ry, fill: 'none', stroke: '#000000', 'stroke-width': sw,
+      cx, cy, rx, ry, fill: 'none', stroke: item.strokeColor ?? '#000000', 'stroke-width': sw,
       'stroke-dasharray': pattern.dashArray.length ? pattern.dashArray.join(' ') : undefined,
       'stroke-linecap': pattern.lineCap,
     }, parent);
@@ -113,6 +120,10 @@ function appendCode(parent, item) {
 
 function appendSvg(parent, item) {
   const { x, y, w, h } = item.box;
+  const bg = item.svg?.background;
+  if (bg === 'white' || bg === 'black') {
+    svgEl('rect', { x, y, width: w, height: h, fill: bg === 'white' ? '#ffffff' : '#000000' }, parent);
+  }
   const raster = item.svg?.raster;
   if (raster?.dataUrl) {
     svgEl('image', {
@@ -123,8 +134,17 @@ function appendSvg(parent, item) {
     }, parent);
     return;
   }
+  if (item.svg?.error) {
+    svgEl('rect', {
+      x: x + 0.5, y: y + 0.5, width: Math.max(0, w - 1), height: Math.max(0, h - 1),
+      fill: 'none', stroke: '#b42318', 'stroke-width': 1, 'stroke-dasharray': '3 2',
+      class: 'svg-raster-error',
+    }, parent);
+    svgEl('line', { x1: x + 1, y1: y + 1, x2: x + w - 1, y2: y + h - 1, stroke: '#b42318', 'stroke-width': 1 }, parent);
+    svgEl('line', { x1: x + w - 1, y1: y + 1, x2: x + 1, y2: y + h - 1, stroke: '#b42318', 'stroke-width': 1 }, parent);
+    return;
+  }
   if (item.svg?.fallbackHref) {
-    svgEl('rect', { x, y, width: w, height: h, fill: item.svg.invert ? '#000000' : '#ffffff' }, parent);
     svgEl('image', {
       href: item.svg.fallbackHref,
       x, y, width: w, height: h,
@@ -136,9 +156,9 @@ function appendSvg(parent, item) {
 
 export function appendItem(parent, item) {
   if (item.type === 'text') {
-    if (item.invertedBackground) {
-      const b = item.invertedBackground;
-      svgEl('rect', { x: b.x, y: b.y, width: b.w, height: b.h, fill: '#000000' }, parent);
+    if (item.textBackground) {
+      const b = item.textBackground;
+      svgEl('rect', { x: b.x, y: b.y, width: b.w, height: b.h, fill: b.color }, parent);
     }
     appendText(parent, item.text);
   }

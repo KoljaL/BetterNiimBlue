@@ -26,16 +26,16 @@ const text = (id, x, y, w, h, value, fontSizePt, options = {}) => ({
   x, y, w, h, value, fontSizePt, fontFamily: sans,
   fontWeight: 'normal', align: 'left', verticalAlign: 'middle', overflow: 'shrink',
   fontStyle: 'normal', underline: false, textTransform: 'none', letterSpacingMm: 0,
-  inverted: false, paddingMm: 0.5, ...options,
+  textColor: 'black', background: 'none', paddingMm: 0.5, ...options,
 });
 const frame = (id, x, y, w, h, options = {}) => ({
   id, type: 'rect', rotationDeg: 0, name: '', groupId: null, locked: false,
   x, y, w, h, cornerRadiusMm: 0, strokeWidthMm: 0.3,
-  strokeAlign: 'inside', fill: 'none', lineStyle: 'solid', ...options,
+  strokeAlign: 'inside', strokeColor: 'black', fill: 'none', lineStyle: 'solid', ...options,
 });
 const line = (id, x1, y1, x2, y2, strokeWidthMm = 0.25) => ({
   id, type: 'line', rotationDeg: 0, name: '', groupId: null, locked: false,
-  x1, y1, x2, y2, strokeWidthMm, lineStyle: 'solid',
+  x1, y1, x2, y2, strokeWidthMm, strokeColor: 'black', lineStyle: 'solid',
 });
 const qr = (id, x, y, size, value) => ({
   id, type: 'qr', rotationDeg: 0, name: '', groupId: null, locked: false,
@@ -203,7 +203,6 @@ export const BUILT_IN_TEMPLATES = [
 export function builtInTemplate(entry) {
   const double = entry.format === 'double';
   return {
-    version: 3,
     label: {
       widthMm: double ? 25 : 50, heightMm: 30, cornerRadiusMm: 1, dpi: 203,
       marginsMm: { top: 1, right: 1, bottom: 1, left: 1 },

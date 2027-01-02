@@ -43,7 +43,7 @@ meine Korrekturen, bevor du JSON erzeugst.
 Schritt 2: Vorlagen erstellen
 
 - Erstelle genau eine eigenständige Vorlage je Foto. Jede Vorlage ist
-  ein JSON-Objekt mit "version": 3, "label" (einschließlich aller vier
+  ein JSON-Objekt ohne "version"-Feld mit "label" (einschließlich aller vier
   Randwerte) und "elements". Verwende dokumentierte Typen und Felder,
   Zahlen als JSON-Zahlen und eindeutige Element-IDs je Vorlage.
 - Übernimm die vorgegebene Breite und Höhe exakt. Bei abweichendem
@@ -65,16 +65,15 @@ Schritt 2: Vorlagen erstellen
   dem JSON; ohne verfügbare Schrift greift der Fallback.
 - Lege Flächen, Rahmen und Text getrennt an: Hintergrund zuerst, dann
   Rahmen und Feldflächen, dann Text. Spätere Elemente liegen darüber.
-  Verwende schwarz oder weiß gefüllte Formen für Flächen. Auf einer
-  weißen Textfeldfläche bleibt Text normal; für weißen Text auf Schwarz
-  setze "inverted": true. Das erzeugt auch ein schwarzes Rechteck unter
-  dem Text. Setze "paddingMm": 0, wenn die schwarze Fläche bereits
-  separat vorhanden ist, und halte die Textbox vom weißen Rahmen fern.
-- Native Konturen und Linien sind schwarz. Erzeuge weiße Linien mit
-  schmalen weißen Rechtecken ohne Kontur ("strokeWidthMm": 0). Für
-  einen weißen Rahmen mit schwarzer Innenfläche schichte eine kleinere
-  schwarze Form auf eine größere weiße, jeweils ohne Kontur. Wenn die
-  Mitte frei bleiben soll, nutze beim Rechteck vier weiße Streifen.
+  Verwende schwarz oder weiß gefüllte Formen für Flächen. Setze für Text
+  explizit "textColor" ("black" oder "white") und "background" ("none",
+  "white" oder "black"). Auf einer separaten Fläche bleibt der
+  Texthintergrund "none"; für weißen Text auf Schwarz kannst du
+  "textColor": "white" und "background": "black" nutzen (mit "paddingMm": 0,
+  falls die schwarze Fläche bereits separat vorhanden ist).
+- Linien, Rechtecke und Ellipsen unterstützen "strokeColor" ("black" oder
+  "white") unabhängig von "fill" ("none", "white" oder "black"). Bei
+  Rechtecken und Ellipsen blendet "strokeWidthMm": 0 die Kontur aus.
 - Ersetze standardmäßig jedes Logo und jedes Symbol durch ein
   bearbeitbares Rechteck (Typ "rect") oder einen Kreis (Typ "ellipse"
   mit gleicher Breite und Höhe). Orientiere dich an der Position und

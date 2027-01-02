@@ -21,9 +21,9 @@ const ID_TOOLTIP_KEYS = {
 };
 
 const KNOWN_ACTION_KEYS = new Set([
-  'new', 'import', 'export', 'undo', 'redo', 'duplicate', 'delete', 'group', 'ungroup',
+  'new', 'import', 'export', 'save-custom', 'undo', 'redo', 'duplicate', 'delete', 'group', 'ungroup',
   'zoom-in', 'zoom-out', 'zoom-fit', 'zoom-cycle', 'record-prev', 'record-next',
-  'open-printer', 'quick-print', 'open-gallery', 'more-gallery', 'more-import',
+  'open-printer', 'quick-print', 'open-gallery', 'more-gallery', 'more-import', 'more-save-custom',
   'more-export', 'more-printer', 'more-install', 'more-help', 'open-symbols', 'import-svg',
 ]);
 
@@ -34,7 +34,8 @@ const KNOWN_MOBILE_KEYS = new Set(['canvas', 'element', 'label', 'printer', 'bat
 const KNOWN_GALLERY_FILTERS = new Set(['all', 'single', 'double', 'user']);
 const KNOWN_BATCH_FILTERS = new Set(['all', 'selected', 'warnings']);
 const KNOWN_FIELDS = new Set([
-  'name', 'rotationDeg', 'inverted', 'paddingMm', 'fontStyle', 'underline', 'textTransform',
+  'name', 'rotationDeg', 'textColor', 'background', 'textBackground', 'strokeColor', 'lineColor',
+  'svgBackground', 'paddingMm', 'fontStyle', 'underline', 'textTransform',
   'letterSpacingMm', 'svgThreshold', 'svgInvert', 'x', 'y', 'w', 'h', 'widthMm', 'heightMm',
   'x1', 'y1', 'x2', 'y2', 'value', 'fontSizePt', 'fontWeight', 'fontFamily', 'align',
   'verticalAlign', 'lineHeight', 'overflow', 'cornerRadiusMm', 'strokeWidthMm', 'strokeAlign',
@@ -143,6 +144,9 @@ export function tooltipText(node, locale = getLocale()) {
   if (node.matches?.('.import textarea')) return t('tooltips.dynamic.batchTextarea', {}, locale);
   if (node.matches?.('.menu-trigger#new-menu-trigger, details#new-menu > summary')) {
     return t('tooltips.controls.newMenuTrigger', {}, locale);
+  }
+  if (node.matches?.('details#save-menu > summary')) {
+    return t('tooltips.controls.saveMenuTrigger', {}, locale);
   }
   if (node.matches?.('details#mobile-more-menu > summary')) {
     return t('tooltips.controls.mobileMoreTrigger', {}, locale);

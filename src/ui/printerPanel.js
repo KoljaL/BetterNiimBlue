@@ -626,6 +626,17 @@ export function createPrinterPanel({
     renderJob();
     try {
       await ensureTemplateSvgRasters(running.template);
+    } catch (e) {
+      const msg = e?.message ?? String(e);
+      running.status = 'error';
+      running.error = msg;
+      toast(msg, 'error');
+      control = null;
+      renderStatus();
+      renderJob();
+      return;
+    }
+    try {
       await adapter.print({
         job: running,
         entries,

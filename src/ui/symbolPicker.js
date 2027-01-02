@@ -107,7 +107,7 @@ export function createSymbolPicker({ onSelect }) {
         title: t('symbols.insertTitle', { name: symbolName }),
         'aria-label': label,
         onclick: () => {
-          onSelect({ ...symbol, name: symbolName, invert: darkBg });
+          onSelect({ ...symbol, name: symbolName, invert: darkBg, background: darkBg ? 'black' : 'white' });
           dialog.close();
         },
       },

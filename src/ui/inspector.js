@@ -34,8 +34,22 @@ const FIELDS = {
     ...COMMON_FIELDS,
     { prop: 'value', labelKey: 'inspector.fields.value', type: 'textarea', wide: true },
     ...GEOMETRY,
-    { ...check('inverted', 'inspector.fields.inverted'), tooltipKey: 'fields.inverted' },
-    { ...num('paddingMm', 'inspector.fields.paddingMm', { min: 0 }), tooltipKey: 'fields.paddingMm' },
+    {
+      ...choice('textColor', 'inspector.fields.textColor', [
+        ['black', 'inspector.fields.colorBlack'],
+        ['white', 'inspector.fields.colorWhite'],
+      ]),
+      tooltipKey: 'fields.textColor',
+    },
+    {
+      ...choice('background', 'inspector.fields.background', [
+        ['none', 'inspector.fields.fillNone'],
+        ['white', 'inspector.fields.fillWhite'],
+        ['black', 'inspector.fields.fillBlack'],
+      ]),
+      tooltipKey: 'fields.textBackground',
+    },
+    { ...num('paddingMm', 'inspector.fields.paddingMm', { min: 0 }), tooltipKey: 'fields.paddingMm', wide: true },
     num('fontSizePt', 'inspector.fields.fontSizePt', { above: 0, step: 0.5 }),
     choice('fontWeight', 'inspector.fields.fontWeight', [['normal', 'inspector.fields.fontWeightNormal'], ['bold', 'inspector.fields.fontWeightBold']]),
     {
@@ -86,11 +100,21 @@ const FIELDS = {
       ['center', 'inspector.fields.strokeCenter'],
       ['outside', 'inspector.fields.strokeOutside'],
     ]),
-    choice('fill', 'inspector.fields.fill', [
-      ['none', 'inspector.fields.fillNone'],
-      ['black', 'inspector.fields.fillBlack'],
-      ['white', 'inspector.fields.fillWhite'],
-    ]),
+    {
+      ...choice('strokeColor', 'inspector.fields.strokeColor', [
+        ['black', 'inspector.fields.colorBlack'],
+        ['white', 'inspector.fields.colorWhite'],
+      ]),
+      tooltipKey: 'fields.strokeColor',
+    },
+    {
+      ...choice('fill', 'inspector.fields.background', [
+        ['none', 'inspector.fields.fillNone'],
+        ['white', 'inspector.fields.fillWhite'],
+        ['black', 'inspector.fields.fillBlack'],
+      ]),
+      tooltipKey: 'fields.fill',
+    },
     choice('lineStyle', 'inspector.fields.lineStyle', [
       ['solid', 'inspector.fields.lineSolid'],
       ['dashed', 'inspector.fields.lineDashed'],
@@ -106,11 +130,21 @@ const FIELDS = {
       ['center', 'inspector.fields.strokeCenter'],
       ['outside', 'inspector.fields.strokeOutside'],
     ]),
-    choice('fill', 'inspector.fields.fill', [
-      ['none', 'inspector.fields.fillNone'],
-      ['black', 'inspector.fields.fillBlack'],
-      ['white', 'inspector.fields.fillWhite'],
-    ]),
+    {
+      ...choice('strokeColor', 'inspector.fields.strokeColor', [
+        ['black', 'inspector.fields.colorBlack'],
+        ['white', 'inspector.fields.colorWhite'],
+      ]),
+      tooltipKey: 'fields.strokeColor',
+    },
+    {
+      ...choice('fill', 'inspector.fields.background', [
+        ['none', 'inspector.fields.fillNone'],
+        ['white', 'inspector.fields.fillWhite'],
+        ['black', 'inspector.fields.fillBlack'],
+      ]),
+      tooltipKey: 'fields.fill',
+    },
     choice('lineStyle', 'inspector.fields.lineStyle', [
       ['solid', 'inspector.fields.lineSolid'],
       ['dashed', 'inspector.fields.lineDashed'],
@@ -124,6 +158,13 @@ const FIELDS = {
     num('x2', 'inspector.fields.x2'),
     num('y2', 'inspector.fields.y2'),
     num('strokeWidthMm', 'inspector.fields.strokeWidthMm', { above: 0, step: 0.05 }),
+    {
+      ...choice('strokeColor', 'inspector.fields.lineColor', [
+        ['black', 'inspector.fields.colorBlack'],
+        ['white', 'inspector.fields.colorWhite'],
+      ]),
+      tooltipKey: 'fields.lineColor',
+    },
     choice('lineStyle', 'inspector.fields.lineStyle', [
       ['solid', 'inspector.fields.lineSolid'],
       ['dashed', 'inspector.fields.lineDashed'],
@@ -152,6 +193,15 @@ const FIELDS = {
   svg: [
     ...COMMON_FIELDS,
     ...GEOMETRY,
+    {
+      ...choice('background', 'inspector.fields.background', [
+        ['none', 'inspector.fields.fillNone'],
+        ['white', 'inspector.fields.fillWhite'],
+        ['black', 'inspector.fields.fillBlack'],
+      ]),
+      tooltipKey: 'fields.svgBackground',
+      wide: true,
+    },
     {
       prop: 'threshold',
       labelKey: 'inspector.fields.threshold',

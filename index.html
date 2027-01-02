@@ -43,8 +43,14 @@
           </details>
           <button type="button" class="desktop-only" data-action="open-gallery" data-i18n="header.templates" data-tooltip-key="actions.open-gallery">Templates</button>
           <button type="button" class="desktop-only" data-action="import" data-i18n="header.open" data-tooltip-key="actions.import">Open</button>
-          <button type="button" class="desktop-only" data-action="export" data-i18n="header.save" data-tooltip-key="actions.export">Save</button>
-          <input type="file" id="template-file" accept=".json,application/json" hidden />
+          <details id="save-menu" class="menu-dropdown desktop-only">
+            <summary class="menu-trigger" aria-haspopup="menu" data-i18n="header.saveMenu" data-tooltip-key="controls.saveMenuTrigger">Save ▾</summary>
+            <div class="menu-popover" role="menu">
+              <button type="button" class="menu-item" role="menuitem" data-action="save-custom" data-i18n="header.saveCustom" data-tooltip-key="actions.save-custom">Save as custom template (browser)</button>
+              <button type="button" class="menu-item" role="menuitem" data-action="export" data-i18n="header.exportJson" data-tooltip-key="actions.export">Export as JSON</button>
+            </div>
+          </details>
+          <input type="file" id="template-file" accept=".json,application/json" multiple hidden />
           <input type="file" id="svg-file" accept=".svg,image/svg+xml" hidden />
         </div>
         <div class="app-utilities">
@@ -58,9 +64,10 @@
           <details id="mobile-more-menu" class="menu-dropdown mobile-only">
             <summary class="menu-trigger mobile-more-trigger" aria-label="More actions" aria-haspopup="menu" data-i18n-aria-label="header.moreActions" data-tooltip-key="controls.mobileMoreTrigger">⋯</summary>
             <div class="menu-popover menu-popover-right" role="menu">
-              <button type="button" class="menu-item" role="menuitem" data-action="more-gallery" data-i18n="header.moreGallery" data-tooltip-key="actions.more-gallery">Template Gallery</button>
-              <button type="button" class="menu-item" role="menuitem" data-action="more-import" data-i18n="header.moreImport" data-tooltip-key="actions.more-import">Open template</button>
-              <button type="button" class="menu-item" role="menuitem" data-action="more-export" data-i18n="header.moreExport" data-tooltip-key="actions.more-export">Save template</button>
+              <button type="button" class="menu-item" role="menuitem" data-action="more-gallery" data-i18n="header.moreGallery" data-tooltip-key="actions.more-gallery">Templates</button>
+              <button type="button" class="menu-item" role="menuitem" data-action="more-import" data-i18n="header.moreImport" data-tooltip-key="actions.more-import">Open template(s)</button>
+              <button type="button" class="menu-item" role="menuitem" data-action="more-save-custom" data-i18n="header.saveCustom" data-tooltip-key="actions.save-custom">Save as custom template (browser)</button>
+              <button type="button" class="menu-item" role="menuitem" data-action="more-export" data-i18n="header.exportJson" data-tooltip-key="actions.more-export">Export as JSON</button>
               <button type="button" class="menu-item" role="menuitem" data-action="more-printer" data-i18n="header.morePrinter" data-tooltip-key="actions.more-printer">Connect printer / Status</button>
               <div class="menu-sep"></div>
               <button type="button" class="menu-item" id="more-install" role="menuitem" data-action="more-install" data-i18n="header.moreInstall" data-tooltip-key="actions.more-install">Install app</button>
@@ -134,6 +141,7 @@
             <button type="button" data-action="record-next" aria-label="Next record" data-i18n-aria-label="statusbar.recordNext" data-tooltip-key="actions.record-next">▶</button>
           </div>
           <span id="status-info" class="status-info"></span>
+          <span id="draft-status" class="draft-status" aria-live="polite" data-tooltip-key="controls.draftStatus"></span>
           <span id="status-warnings" class="status-warnings" role="button" tabindex="0" data-tooltip-key="actions.status-warnings"></span>
           <div class="zoom">
             <button type="button" data-action="zoom-out" aria-label="Zoom out" data-i18n-aria-label="statusbar.zoomOut" data-tooltip-key="actions.zoom-out">−</button>
@@ -225,6 +233,28 @@
       <div class="help-layout">
         <nav id="help-nav" class="help-nav" aria-label="Help topics" data-i18n-aria-label="help.navAria"></nav>
         <div id="help-content" class="help-content" tabindex="0" aria-label="User guide" data-i18n-aria-label="help.contentAria"></div>
+      </div>
+    </dialog>
+    <dialog id="unsaved-dialog" class="confirm-dialog" aria-labelledby="unsaved-title">
+      <h2 id="unsaved-title" data-i18n="drafts.unsavedTitle">Unsaved changes</h2>
+      <p id="unsaved-message" data-i18n="drafts.unsavedMessage">This working draft has changes since your last explicit save. Choose how to continue.</p>
+      <div class="dialog-actions">
+        <button type="button" id="unsaved-save" class="primary" data-i18n="header.saveCustom">Save as custom template (browser)</button>
+        <button type="button" id="unsaved-discard" class="danger" data-i18n="drafts.discard">Discard</button>
+        <button type="button" id="unsaved-cancel" data-i18n="common.cancel">Cancel</button>
+      </div>
+    </dialog>
+    <dialog id="save-template-dialog" class="confirm-dialog" aria-labelledby="save-template-title">
+      <h2 id="save-template-title" data-i18n="header.saveCustom">Save as custom template (browser)</h2>
+      <p class="help" data-i18n="gallery.localStorageNote">Saved only in this browser. Export as JSON for a permanent backup or another device.</p>
+      <label class="field">
+        <span data-i18n="gallery.nameAria">Template name</span>
+        <input type="text" id="save-template-name" data-i18n-placeholder="gallery.namePlaceholder" placeholder="Custom template name" />
+      </label>
+      <div id="save-template-confirm" class="gallery-confirm" hidden></div>
+      <div class="dialog-actions">
+        <button type="button" id="save-template-submit" class="primary" data-i18n="common.save">Save</button>
+        <button type="button" id="save-template-cancel" data-i18n="common.cancel">Cancel</button>
       </div>
     </dialog>
     <dialog id="dialog">

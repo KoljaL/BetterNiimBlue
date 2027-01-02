@@ -1,7 +1,20 @@
 /** App initialisation and wiring of header, 4-tab sidebar, editor, batch and printer panels. */
-import { createStore, SETTINGS_KEY } from './state.js';
+import {
+  createStore,
+  loadRecentDrafts,
+  loadUserTemplates,
+  makeUniqueTemplateName,
+  removeDraftsForTemplate,
+  renameDraftsForTemplate,
+  resolveRecentDraft,
+  saveRecentDrafts,
+  saveUserTemplates,
+  SETTINGS_KEY,
+  upsertRecentDraft,
+  upsertUserTemplate,
+} from './state.js';
 import { createElement, createDefaultTemplate, parseTemplateJson, validateTemplate, PRESETS } from './model/schema.js';
-import { BUILT_IN_TEMPLATES, builtInTemplate, getTemplateName } from './data/templates.js';
+import { BUILT_IN_TEMPLATES, builtInTemplate } from './data/templates.js';
 import { roundMm } from './model/units.js';
 import { getLocale, onLocaleChange, resolveLocale, setLocale, t } from './i18n/index.js';
 import { NiimbotAdapter } from './printer/niimbotAdapter.js';
@@ -172,7 +185,7 @@ function fitSvgBox(viewBox, label, { maxRatio = 0.7, maxMm = Infinity } = {}) {
   };
 }
 
-function insertSvgElement(svgData, viewBox, name, invert = false, fitOptions = {}) {
+function insertSvgElement(svgData, viewBox, name, invert = false, fitOptions = {}, background = 'white') {
   const { template } = store.state;
   const element = createElement('svg', template.label, new Set(template.elements.map((e) => e.id)));
   const size = fitSvgBox(viewBox, template.label, fitOptions);
@@ -183,6 +196,7 @@ function insertSvgElement(svgData, viewBox, name, invert = false, fitOptions = {
   element.svgData = svgData;
   element.mode = 'threshold';
   element.threshold = 128;
+  element.background = background === 'none' || background === 'black' || background === 'white' ? background : 'white';
   element.invert = Boolean(invert);
   if (name) element.name = name.slice(0, 80);
   store.update((tpl) => { tpl.elements.push(element); });
@@ -216,7 +230,7 @@ async function importSvgFile(file) {
     const { svgData, viewBox } = sanitizeSvg(text);
     const fallbackName = t('inspector.types.svg');
     const baseName = String(file.name || fallbackName).replace(/\.svg$/i, '').trim() || fallbackName;
-    insertSvgElement(svgData, viewBox, baseName, false, { maxRatio: 0.7 });
+    insertSvgElement(svgData, viewBox, baseName, false, { maxRatio: 0.7 }, 'white');
     toast(t('toasts.svgImported', { name: baseName }), 'info', undoToastAction());
   } catch (e) {
     showError(t('dialog.errorSvgRejectedTitle'), e.message);
@@ -227,7 +241,8 @@ const symbolPicker = createSymbolPicker({
   onSelect: (symbol) => {
     try {
       const { svgData, viewBox } = sanitizeSvg(symbol.svgData);
-      insertSvgElement(svgData, viewBox, symbol.name, Boolean(symbol.invert), { maxRatio: 0.6, maxMm: 10 });
+      const background = symbol.background ?? (symbol.invert ? 'black' : 'white');
+      insertSvgElement(svgData, viewBox, symbol.name, Boolean(symbol.invert), { maxRatio: 0.6, maxMm: 10 }, background);
       toast(t('toasts.symbolInserted', { name: symbol.name }), 'info', undoToastAction());
     } catch (e) {
       showError(t('dialog.errorSymbolInsertTitle'), e.message);
@@ -237,12 +252,42 @@ const symbolPicker = createSymbolPicker({
 
 const templateGallery = createTemplateGallery({
   store,
-  onLoad: (tpl, name) => {
-    store.replaceTemplate(tpl);
-    showView('edit');
-    showSidebar('label');
-    toast(t('toasts.templateLoaded', { name }), 'info', undoToastAction());
+  onLoad: async (tpl, { name, source }) => {
+    const ok = await confirmReplaceDraft();
+    if (!ok) return false;
+    openTemplateInEditor(tpl, { name, source, isModified: false });
+    toast(t('toasts.templateLoaded', { name }));
+    return true;
   },
+  onSaved: (entry) => {
+    const draftId = recordRecentDraft({
+      name: entry.name,
+      source: { kind: 'user', templateId: entry.id },
+      isModified: false,
+    });
+    store.markExplicitlySaved({ source: { kind: 'user', templateId: entry.id }, name: entry.name, draftId });
+    renderNewMenu();
+  },
+  onRename: (id, newName) => {
+    const current = loadRecentDrafts(localStorage).items;
+    const renamed = renameDraftsForTemplate(current, id, newName);
+    saveRecentDrafts(localStorage, renamed);
+    if (store.activeDraftMeta.source?.kind === 'user' && store.activeDraftMeta.source?.templateId === id) {
+      store.setActiveDraftMeta({ name: newName });
+    }
+    renderNewMenu();
+  },
+  onDelete: (id) => {
+    const current = loadRecentDrafts(localStorage).items;
+    const next = removeDraftsForTemplate(current, id);
+    const saved = next.length === current.length || saveRecentDrafts(localStorage, next);
+    if (store.activeDraftMeta.source?.kind === 'user' && store.activeDraftMeta.source?.templateId === id) {
+      store.setActiveDraftMeta({ source: { kind: 'free' }, draftId: null });
+    }
+    renderNewMenu();
+    return saved;
+  },
+  onImportFiles: () => fileInput.click(),
 });
 
 const inspector = createInspector({
@@ -426,7 +471,18 @@ $('#status-warnings').addEventListener('keydown', (event) => {
   }
 });
 
-// ---- template files ------------------------------------------------------------
+// ---- template files & drafts ---------------------------------------------------
+
+const unsavedDialog = $('#unsaved-dialog');
+const saveTemplateDialog = $('#save-template-dialog');
+const saveTemplateNameInput = $('#save-template-name');
+const saveTemplateConfirm = $('#save-template-confirm');
+const draftStatusEl = $('#draft-status');
+const saveMenu = $('#save-menu');
+
+function closeSaveMenu() {
+  if (saveMenu) saveMenu.open = false;
+}
 
 function showError(title, message) {
   $('#dialog-title').textContent = title;
@@ -434,12 +490,317 @@ function showError(title, message) {
   $('#dialog').showModal();
 }
 
-function importTemplate(text, name) {
+function formatDraftTimestamp(iso) {
+  if (!iso) return '';
   try {
-    store.replaceTemplate(parseTemplateJson(text));
-    toast(t('toasts.templateImported', { name }));
-  } catch (e) {
-    showError(t('dialog.errorImportRejectedTitle', { name }), e.message);
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return '';
+    return date.toLocaleString(getLocale(), { dateStyle: 'short', timeStyle: 'short' });
+  } catch {
+    return '';
+  }
+}
+
+function updateDraftStatus() {
+  if (!draftStatusEl) return;
+  const status = store.draftSaveStatus;
+  draftStatusEl.classList.toggle('is-error', status === 'error');
+  draftStatusEl.classList.toggle('is-saved', status === 'saved');
+  if (status === 'error') {
+    draftStatusEl.textContent = t('drafts.statusError');
+  } else if (status === 'saved') {
+    const time = formatDraftTimestamp(store.draftSavedAt);
+    draftStatusEl.textContent = time ? t('drafts.statusSavedAt', { time }) : t('drafts.statusSaved');
+  } else {
+    draftStatusEl.textContent = '';
+  }
+}
+
+function recordRecentDraft({ id = null, name, source, isModified, template = null }) {
+  const current = loadRecentDrafts(localStorage).items;
+  try {
+    const result = upsertRecentDraft(current, {
+      id: id || undefined,
+      name,
+      source,
+      isModified,
+      template: isModified ? template : undefined,
+    });
+    if (!saveRecentDrafts(localStorage, result.items)) {
+      return null;
+    }
+    if (result.evicted.length > 0) {
+      toast(t('drafts.evictedNotice', { count: result.evicted.length }));
+    }
+    return result.entry.id;
+  } catch {
+    return null;
+  }
+}
+
+function syncCurrentDraftSnapshot() {
+  if (!store.isDirtySinceExplicitSave) return;
+  const meta = store.activeDraftMeta;
+  const fallbackName = meta.name || `${store.state.template.label.widthMm}×${store.state.template.label.heightMm} mm`;
+  const existingDraftId = meta.draftId && loadRecentDrafts(localStorage).items.some((e) => e.id === meta.draftId && e.isModified)
+    ? meta.draftId
+    : null;
+  const nextId = recordRecentDraft({
+    id: existingDraftId,
+    name: fallbackName,
+    source: meta.source,
+    isModified: true,
+    template: store.state.template,
+  });
+  if (nextId && nextId !== meta.draftId) {
+    store.setActiveDraftMeta({ draftId: nextId, name: fallbackName });
+  }
+}
+
+function openTemplateInEditor(template, { name, source, isModified = false, draftId = null }) {
+  const resolvedDraftId = source?.kind === 'free' && !isModified
+    ? null
+    : (draftId ?? recordRecentDraft({ name, source, isModified, template: isModified ? template : null }));
+  store.replaceTemplate(template, { source, name, draftId: resolvedDraftId, dirty: isModified });
+  showView('edit');
+  showSidebar('label');
+  renderNewMenu();
+}
+
+function promptSaveCustomTemplate(initialName = '') {
+  return new Promise((resolve) => {
+    let pendingOverwrite = null;
+    saveTemplateNameInput.value = initialName || store.activeDraftMeta.name || '';
+    saveTemplateConfirm.hidden = true;
+    saveTemplateConfirm.replaceChildren();
+
+    const cleanup = (result) => {
+      saveTemplateDialog.removeEventListener('cancel', onCancel);
+      $('#save-template-submit').removeEventListener('click', onSubmit);
+      $('#save-template-cancel').removeEventListener('click', onCancel);
+      saveTemplateNameInput.removeEventListener('input', onInput);
+      saveTemplateNameInput.removeEventListener('keydown', onKeydown);
+      if (saveTemplateDialog.open) saveTemplateDialog.close();
+      resolve(result);
+    };
+
+    const doSave = (cleanName) => {
+      try {
+        const current = loadUserTemplates(localStorage).items;
+        const result = upsertUserTemplate(current, cleanName, store.state.template);
+        if (!saveUserTemplates(localStorage, result.items)) {
+          toast(t('gallery.storageFull'), 'error');
+          return;
+        }
+        const draftId = recordRecentDraft({
+          name: result.entry.name,
+          source: { kind: 'user', templateId: result.entry.id },
+          isModified: false,
+        });
+        store.markExplicitlySaved({
+          source: { kind: 'user', templateId: result.entry.id },
+          name: result.entry.name,
+          draftId,
+        });
+        templateGallery.refresh();
+        renderNewMenu();
+        toast(t(result.replaced ? 'gallery.overwritten' : 'gallery.saved', { name: result.entry.name }));
+        cleanup(true);
+      } catch (e) {
+        toast(e.message, 'error');
+      }
+    };
+
+    const renderOverwrite = () => {
+      if (!pendingOverwrite) {
+        saveTemplateConfirm.hidden = true;
+        saveTemplateConfirm.replaceChildren();
+        return;
+      }
+      saveTemplateConfirm.hidden = false;
+      saveTemplateConfirm.replaceChildren(
+        h('span', {}, t('gallery.existsPrompt', { name: pendingOverwrite })),
+        h('button', {
+          type: 'button',
+          class: 'primary',
+          onclick: () => doSave(pendingOverwrite),
+        }, t('common.overwrite')),
+        h('button', {
+          type: 'button',
+          onclick: () => {
+            pendingOverwrite = null;
+            renderOverwrite();
+          },
+        }, t('common.cancel')),
+      );
+    };
+
+    const onInput = () => {
+      pendingOverwrite = null;
+      renderOverwrite();
+    };
+    const onSubmit = () => {
+      const cleanName = saveTemplateNameInput.value.trim();
+      if (!cleanName) {
+        toast(t('gallery.enterName'), 'error');
+        saveTemplateNameInput.focus();
+        return;
+      }
+      const exists = loadUserTemplates(localStorage).items.some((e) => e.name.toLowerCase() === cleanName.toLowerCase());
+      if (exists && pendingOverwrite !== cleanName) {
+        pendingOverwrite = cleanName;
+        renderOverwrite();
+        return;
+      }
+      doSave(cleanName);
+    };
+    const onKeydown = (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        onSubmit();
+      }
+    };
+    const onCancel = (e) => {
+      e?.preventDefault?.();
+      cleanup(false);
+    };
+
+    saveTemplateDialog.addEventListener('cancel', onCancel);
+    $('#save-template-submit').addEventListener('click', onSubmit);
+    $('#save-template-cancel').addEventListener('click', onCancel);
+    saveTemplateNameInput.addEventListener('input', onInput);
+    saveTemplateNameInput.addEventListener('keydown', onKeydown);
+    saveTemplateDialog.showModal();
+    saveTemplateNameInput.focus();
+    saveTemplateNameInput.select();
+  });
+}
+
+function confirmReplaceDraft() {
+  if (!store.isDirtySinceExplicitSave) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const saveBtn = $('#unsaved-save');
+    const discardBtn = $('#unsaved-discard');
+    const cancelBtn = $('#unsaved-cancel');
+
+    const cleanup = (result) => {
+      unsavedDialog.removeEventListener('cancel', onCancel);
+      saveBtn.removeEventListener('click', onSave);
+      discardBtn.removeEventListener('click', onDiscard);
+      cancelBtn.removeEventListener('click', onCancel);
+      if (unsavedDialog.open) unsavedDialog.close();
+      resolve(result);
+    };
+    const onSave = async () => {
+      if (unsavedDialog.open) unsavedDialog.close();
+      const saved = await promptSaveCustomTemplate();
+      cleanup(saved);
+    };
+    const onDiscard = () => cleanup(true);
+    const onCancel = (e) => {
+      e?.preventDefault?.();
+      cleanup(false);
+    };
+
+    unsavedDialog.addEventListener('cancel', onCancel);
+    saveBtn.addEventListener('click', onSave);
+    discardBtn.addEventListener('click', onDiscard);
+    cancelBtn.addEventListener('click', onCancel);
+    unsavedDialog.showModal();
+  });
+}
+
+function baseNameFromFilename(name) {
+  return String(name ?? '').replace(/\.json$/i, '').trim() || t('gallery.defaultTemplateName');
+}
+
+async function importTemplateFiles(fileList) {
+  const files = [...(fileList ?? [])].filter(Boolean);
+  if (!files.length) return;
+
+  if (files.length === 1) {
+    const [file] = files;
+    let text;
+    try {
+      text = await file.text();
+    } catch (e) {
+      showError(t('dialog.errorImportRejectedTitle', { name: file.name }), e?.message ?? String(e));
+      return;
+    }
+    let validated;
+    try {
+      validated = parseTemplateJson(text);
+    } catch (e) {
+      showError(t('dialog.errorImportRejectedTitle', { name: file.name }), e.message);
+      return;
+    }
+    const ok = await confirmReplaceDraft();
+    if (!ok) return;
+
+    const existing = loadUserTemplates(localStorage).items;
+    const baseName = baseNameFromFilename(file.name);
+    const uniqueName = makeUniqueTemplateName(existing, baseName);
+    const result = upsertUserTemplate(existing, uniqueName, validated);
+    if (!saveUserTemplates(localStorage, result.items)) {
+      showError(
+        t('dialog.errorImportRejectedTitle', { name: file.name }),
+        t('gallery.storageFull'),
+      );
+      return;
+    }
+    openTemplateInEditor(validated, {
+      name: result.entry.name,
+      source: { kind: 'user', templateId: result.entry.id },
+      isModified: false,
+    });
+    templateGallery.refresh();
+    toast(uniqueName !== baseName
+      ? t('toasts.templateImportedRenamed', { file: file.name, name: uniqueName })
+      : t('toasts.templateImported', { name: result.entry.name }));
+    return;
+  }
+
+  // Multi-import: keep editor untouched and never trigger unsaved-changes warning.
+  const existingState = loadUserTemplates(localStorage);
+  let working = existingState.items;
+  let savedCount = 0;
+  const renamed = [];
+  const errors = [];
+
+  for (const file of files) {
+    let text;
+    try {
+      text = await file.text();
+    } catch (e) {
+      errors.push(`${file.name}: ${e?.message ?? String(e)}`);
+      continue;
+    }
+    let validated;
+    try {
+      validated = parseTemplateJson(text);
+    } catch (e) {
+      errors.push(`${file.name}: ${e.message}`);
+      continue;
+    }
+    const baseName = baseNameFromFilename(file.name);
+    const uniqueName = makeUniqueTemplateName(working, baseName);
+    const result = upsertUserTemplate(working, uniqueName, validated);
+    if (!saveUserTemplates(localStorage, result.items)) {
+      errors.push(`${file.name}: ${t('gallery.storageFull')}`);
+      continue;
+    }
+    working = result.items;
+    savedCount += 1;
+    if (uniqueName !== baseName) renamed.push(`${file.name} → ${uniqueName}`);
+  }
+
+  templateGallery.refresh();
+  if (savedCount > 0) {
+    const suffix = renamed.length ? ` (${renamed.join(', ')})` : '';
+    toast(t('toasts.templatesMultiImported', { count: savedCount, suffix }));
+  }
+  if (errors.length > 0) {
+    showError(t('dialog.errorMultiImportTitle'), errors.join('\n\n'));
   }
 }
 
@@ -450,24 +811,43 @@ function exportTemplate() {
     new Blob([`${JSON.stringify(template, null, 2)}\n`], { type: 'application/json' }),
     `etikett-${widthMm}x${heightMm}.json`,
   );
+  store.markExplicitlySaved();
+  updateDraftStatus();
 }
 
-async function openFile(file) {
-  if (isSvgFile(file) || /\.(png|jpe?g|gif|webp|bmp|tiff?)$/i.test(file.name)) {
-    await importSvgFile(file);
-    return;
-  }
-  const text = await file.text();
-  const trimmed = text.replace(/^\uFEFF/, '').trimStart();
-  const isJson = /\.json$/i.test(file.name);
-  if (isJson && !trimmed.startsWith('[')) {
-    importTemplate(text, file.name);
-  } else if (isJson || /\.(csv|tsv|txt)$/i.test(file.name)) {
-    showView('batch');
-    batch.importText(text, file.name);
-  } else {
+async function openFiles(fileList) {
+  const files = [...(fileList ?? [])].filter(Boolean);
+  if (!files.length) return;
+  const templateJsonFiles = [];
+  for (const file of files) {
+    if (isSvgFile(file) || /\.(png|jpe?g|gif|webp|bmp|tiff?)$/i.test(file.name)) {
+      await importSvgFile(file);
+      continue;
+    }
+    if (/\.json$/i.test(file.name)) {
+      try {
+        const text = await file.text();
+        const trimmed = text.replace(/^\uFEFF/, '').trimStart();
+        if (trimmed.startsWith('[')) {
+          showView('batch');
+          batch.importText(text, file.name);
+        } else {
+          templateJsonFiles.push(file);
+        }
+      } catch (e) {
+        showError(t('dialog.errorImportRejectedTitle', { name: file.name }), e?.message ?? String(e));
+      }
+      continue;
+    }
+    if (/\.(csv|tsv|txt)$/i.test(file.name)) {
+      const text = await file.text();
+      showView('batch');
+      batch.importText(text, file.name);
+      continue;
+    }
     toast(t('dialog.errorUnsupportedFileType', { name: file.name }), 'error');
   }
+  if (templateJsonFiles.length) await importTemplateFiles(templateJsonFiles);
 }
 
 // Only file drops are intercepted; dragging text into inputs keeps working.
@@ -478,11 +858,10 @@ window.addEventListener('dragover', (event) => {
 window.addEventListener('drop', (event) => {
   if (!hasFiles(event)) return;
   event.preventDefault();
-  const [file] = event.dataTransfer.files;
-  if (file) openFile(file);
+  if (event.dataTransfer.files?.length) openFiles(event.dataTransfer.files);
 });
 
-// ---- header New / Templates menu ----------------------------------------------
+// ---- header New / Save menus --------------------------------------------------
 
 const newMenu = $('#new-menu');
 const newMenuList = $('#new-menu-list');
@@ -494,74 +873,81 @@ function closeNewMenu() {
 
 function renderNewMenu() {
   const locale = getLocale();
-  newMenuList.replaceChildren(
-    h('button', {
+  const drafts = loadRecentDrafts(localStorage).items;
+  const userTemplates = loadUserTemplates(localStorage).items;
+  const draftButtons = drafts.map((entry) => {
+    const resolved = resolveRecentDraft(entry, userTemplates, BUILT_IN_TEMPLATES, builtInTemplate);
+    if (!resolved) return null;
+    const isResume = resolved.mode === 'resume';
+    const modeLabel = t(isResume ? 'drafts.modeResume' : 'drafts.modeCopy', {}, locale);
+    const ts = formatDraftTimestamp(entry.updatedAt);
+    const displayName = entry.name || resolved.name || t('drafts.unnamed', {}, locale);
+    return h('button', {
       type: 'button',
-      class: 'menu-item',
+      class: 'menu-item menu-draft-item',
       role: 'menuitem',
-      dataset: { tooltipKey: 'actions.open-gallery' },
-      onclick: () => {
+      onclick: async () => {
         closeNewMenu();
-        templateGallery.open();
+        const ok = await confirmReplaceDraft();
+        if (!ok) return;
+        const fresh = resolveRecentDraft(entry, loadUserTemplates(localStorage).items, BUILT_IN_TEMPLATES, builtInTemplate);
+        if (!fresh) {
+          toast(t('drafts.unavailableError'), 'error');
+          renderNewMenu();
+          return;
+        }
+        openTemplateInEditor(fresh.template, {
+          name: fresh.name || displayName,
+          source: fresh.source,
+          isModified: fresh.mode === 'resume',
+          draftId: entry.id,
+        });
+        toast(t(fresh.mode === 'resume' ? 'drafts.resumedToast' : 'drafts.openedCopyToast', { name: fresh.name || displayName }));
       },
-    }, t('header.menuGallery', {}, locale)),
-    h('div', { class: 'menu-sep' }),
+    },
+    h('span', { class: 'menu-draft-title' }, displayName),
+    h('span', { class: 'menu-draft-meta' }, [modeLabel, ts].filter(Boolean).join(' · ')));
+  }).filter(Boolean);
+
+  newMenuList.replaceChildren(
     h('div', { class: 'menu-heading' }, t('header.menuBlankHeading', {}, locale)),
     ...PRESETS.map((preset) => h('button', {
       type: 'button',
       class: 'menu-item',
       role: 'menuitem',
       dataset: { tooltipKey: 'dynamic.menuNewPreset', presetSize: preset.name, tooltipParam: preset.name },
-      onclick: () => {
+      onclick: async () => {
         closeNewMenu();
+        const ok = await confirmReplaceDraft();
+        if (!ok) return;
         store.setSettings({ preset: preset.id });
-        store.replaceTemplate(createDefaultTemplate(preset.id));
-        showView('edit');
-        showSidebar('label');
-        toast(t('toasts.newTemplateCreated', { name: preset.name }), 'info', undoToastAction());
+        openTemplateInEditor(createDefaultTemplate(preset.id), {
+          name: preset.name,
+          source: { kind: 'free' },
+          isModified: false,
+        });
+        toast(t('toasts.newTemplateCreated', { name: preset.name }));
       },
     }, t('header.menuNewPreset', { name: preset.name }, locale))),
     h('div', { class: 'menu-sep' }),
-    h('div', { class: 'menu-heading' }, t('header.menuSingleHeading', {}, locale)),
-    ...BUILT_IN_TEMPLATES.filter((entry) => entry.format === 'single').map((entry) => h('button', {
-      type: 'button',
-      class: 'menu-item',
-      role: 'menuitem',
-      dataset: { tooltipKey: 'dynamic.menuBuiltIn', templateId: entry.id },
-      onclick: () => loadBuiltIn(entry),
-    }, getTemplateName(entry, locale))),
+    h('div', { class: 'menu-heading' }, t('drafts.recentHeading', {}, locale)),
+    ...(draftButtons.length
+      ? draftButtons
+      : [h('div', { class: 'menu-empty' }, t('drafts.empty', {}, locale))]),
     h('div', { class: 'menu-sep' }),
-    h('div', { class: 'menu-heading' }, t('header.menuDoubleHeading', {}, locale)),
-    ...BUILT_IN_TEMPLATES.filter((entry) => entry.format === 'double').map((entry) => h('button', {
-      type: 'button',
-      class: 'menu-item',
-      role: 'menuitem',
-      dataset: { tooltipKey: 'dynamic.menuBuiltIn', templateId: entry.id },
-      onclick: () => loadBuiltIn(entry),
-    }, getTemplateName(entry, locale))),
+    h('div', { class: 'menu-note' }, t('drafts.browserOnlyNote', {}, locale)),
   );
-}
-
-function loadBuiltIn(entry) {
-  closeNewMenu();
-  const name = getTemplateName(entry);
-  try {
-    store.replaceTemplate(validateTemplate(builtInTemplate(entry)));
-    showView('edit');
-    showSidebar('label');
-    toast(t('toasts.templateLoaded', { name }), 'info', undoToastAction());
-  } catch (e) {
-    showError(t('dialog.errorInvalidTemplateTitle', { name }), e.message);
-  }
 }
 
 document.addEventListener('click', (event) => {
   if (newMenu.open && !newMenu.contains(event.target)) closeNewMenu();
+  if (saveMenu?.open && !saveMenu.contains(event.target)) closeSaveMenu();
   if (mobileMoreMenu?.open && !mobileMoreMenu.contains(event.target)) closeMobileMoreMenu();
 });
 document.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape') return;
   if (newMenu.open) closeNewMenu();
+  if (saveMenu?.open) closeSaveMenu();
   if (mobileMoreMenu?.open) closeMobileMoreMenu();
 });
 
@@ -595,9 +981,9 @@ function addElement(type) {
 
 const fileInput = $('#template-file');
 fileInput.addEventListener('change', async () => {
-  const [file] = fileInput.files;
+  const files = [...(fileInput.files ?? [])];
   fileInput.value = '';
-  if (file) importTemplate(await file.text(), file.name);
+  if (files.length) await importTemplateFiles(files);
 });
 
 if (svgFileInput) {
@@ -621,7 +1007,8 @@ function cycleZoom() {
 
 const actions = {
   import: () => fileInput.click(),
-  export: exportTemplate,
+  export: () => { closeSaveMenu(); exportTemplate(); },
+  'save-custom': () => { closeSaveMenu(); promptSaveCustomTemplate(); },
   'open-gallery': () => templateGallery.open(),
   'open-symbols': () => symbolPicker.open(),
   'import-svg': () => svgFileInput?.click(),
@@ -632,6 +1019,7 @@ const actions = {
   },
   'more-gallery': () => { closeMobileMoreMenu(); templateGallery.open(); },
   'more-import': () => { closeMobileMoreMenu(); fileInput.click(); },
+  'more-save-custom': () => { closeMobileMoreMenu(); promptSaveCustomTemplate(); },
   'more-export': () => { closeMobileMoreMenu(); exportTemplate(); },
   'more-printer': () => { closeMobileMoreMenu(); showSidebar('printer', { focusMobile: true }); },
   'more-install': () => { closeMobileMoreMenu(); pwaInstallBtn?.click(); },
@@ -793,6 +1181,7 @@ window.addEventListener('storage', (event) => {
 // ---- state changes ------------------------------------------------------------
 
 let warnedStorage = false;
+let draftSyncTimer = null;
 store.subscribe((reason) => {
   if (reason === 'settings') {
     gridSelect.value = String(store.state.settings.gridMm);
@@ -801,11 +1190,20 @@ store.subscribe((reason) => {
     renderLanguageSetting();
     renderTooltipSettings();
   }
-  if (reason !== 'recordOptions') editor.render();
+  if (reason !== 'recordOptions' && reason !== 'draftMeta') editor.render();
   if (reason === 'preview' || reason === 'template' || reason === 'selection') inspector.render();
   if (reason === 'template') {
     printer.refresh();
     updateLabelBadge();
+    updateDraftStatus();
+    clearTimeout(draftSyncTimer);
+    draftSyncTimer = setTimeout(() => {
+      syncCurrentDraftSnapshot();
+      renderNewMenu();
+    }, 300);
+  }
+  if (reason === 'draftMeta') {
+    updateDraftStatus();
   }
   if (reason === 'template' || reason === 'records') batch.invalidate();
   if (reason === 'records' || reason === 'activeRecord') updateRecordNav();
@@ -826,6 +1224,7 @@ renderLanguageSetting();
 showSidebar(currentSidebar);
 inspector.render();
 updateLabelBadge();
+updateDraftStatus();
 updateToolbar();
 updateRecordNav();
 setMobileView('canvas');
@@ -846,6 +1245,7 @@ onLocaleChange((locale) => {
   updateZoomReadout({ scale: editor.getScale(), isFit: editor.isFit() });
   updateRecordNav();
   updateLabelBadge();
+  updateDraftStatus();
   renderLanguageSetting();
   renderTooltipSettings();
   symbolPicker.refreshLocale();

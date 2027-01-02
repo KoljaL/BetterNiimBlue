@@ -100,16 +100,18 @@ function drawText(ctx, text) {
 
 function drawRect(ctx, item) {
   const { outer, inner, sw, fill } = item;
+  const strokeColor = item.strokeColor ?? '#000000';
+  const fillColor = fill === 'black' ? '#000000' : fill === 'white' ? '#ffffff' : null;
   if (item.lineStyle !== 'solid') {
-    if (fill !== 'none') {
-      ctx.fillStyle = fill === 'black' ? '#000000' : '#ffffff';
+    if (fillColor) {
+      ctx.fillStyle = fillColor;
       ctx.beginPath();
       roundRectPath(ctx, item.fillShape);
       ctx.fill();
     }
     if (item.strokePath.sw > 0) {
       const pattern = strokePattern(item.lineStyle);
-      ctx.strokeStyle = '#000000';
+      ctx.strokeStyle = strokeColor;
       ctx.lineWidth = item.strokePath.sw;
       ctx.lineCap = pattern.lineCap;
       ctx.setLineDash(pattern.dashArray);
@@ -119,18 +121,22 @@ function drawRect(ctx, item) {
     }
     return;
   }
-  if (fill === 'white') {
-    ctx.fillStyle = '#ffffff';
+  if (fillColor && sw > 0 && fillColor === strokeColor) {
+    ctx.fillStyle = fillColor;
     ctx.beginPath();
-    roundRectPath(ctx, sw > 0 ? (inner ?? outer) : outer);
-    ctx.fill();
-  }
-  ctx.fillStyle = '#000000';
-  ctx.beginPath();
-  if (fill === 'black') {
     roundRectPath(ctx, outer);
     ctx.fill();
-  } else if (sw > 0) {
+    return;
+  }
+  if (fillColor && (sw === 0 || inner)) {
+    ctx.fillStyle = fillColor;
+    ctx.beginPath();
+    roundRectPath(ctx, sw > 0 ? inner : outer);
+    ctx.fill();
+  }
+  if (sw > 0) {
+    ctx.fillStyle = strokeColor;
+    ctx.beginPath();
     roundRectPath(ctx, outer);
     if (inner) roundRectPath(ctx, inner);
     ctx.fill('evenodd');
@@ -138,14 +144,15 @@ function drawRect(ctx, item) {
 }
 
 function drawLine(ctx, line) {
+  const color = line.color ?? '#000000';
   if (line.rect) {
-    ctx.fillStyle = '#000000';
+    ctx.fillStyle = color;
     ctx.fillRect(line.rect.x, line.rect.y, line.rect.w, line.rect.h);
     return;
   }
   ctx.lineCap = line.lineCap;
   ctx.setLineDash(line.dashArray);
-  ctx.strokeStyle = '#000000';
+  ctx.strokeStyle = color;
   ctx.lineWidth = line.width;
   ctx.beginPath();
   ctx.moveTo(line.x1, line.y1);
@@ -164,7 +171,7 @@ function drawEllipse(ctx, item) {
   if (item.ellipse.sw > 0) {
     const { cx, cy, rx, ry, sw } = item.ellipse;
     const pattern = strokePattern(item.lineStyle);
-    ctx.strokeStyle = '#000000';
+    ctx.strokeStyle = item.strokeColor ?? '#000000';
     ctx.lineWidth = sw;
     ctx.lineCap = pattern.lineCap;
     ctx.setLineDash(pattern.dashArray);
@@ -188,14 +195,14 @@ function drawCode(ctx, item) {
 
 function drawSvg(ctx, item) {
   const { x, y, w, h } = item.box;
+  const bg = item.svg?.background;
+  if (bg === 'white' || bg === 'black') {
+    ctx.fillStyle = bg === 'white' ? '#ffffff' : '#000000';
+    ctx.fillRect(x, y, w, h);
+  }
   const raster = item.svg?.raster;
   if (raster?.canvas) {
     ctx.drawImage(raster.canvas, x, y, w, h);
-    return;
-  }
-  if (item.svg?.invert) {
-    ctx.fillStyle = '#000000';
-    ctx.fillRect(x, y, w, h);
   }
 }
 
@@ -208,9 +215,9 @@ export function drawScene(ctx, scene) {
       ctx.translate(-item.rotationCenter.x, -item.rotationCenter.y);
     }
     if (item.type === 'text') {
-      if (item.invertedBackground) {
-        const b = item.invertedBackground;
-        ctx.fillStyle = '#000000';
+      if (item.textBackground) {
+        const b = item.textBackground;
+        ctx.fillStyle = b.color;
         ctx.fillRect(b.x, b.y, b.w, b.h);
       }
       drawText(ctx, item.text);
